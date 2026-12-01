@@ -10,3 +10,4 @@ exports/
 
 # built standalone preview (regenerate with npm run build:standalone)
 dist/
+__pycache__/
