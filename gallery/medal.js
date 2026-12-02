@@ -37,8 +37,9 @@ function layout() {
   else frames = [{ x: cxm - 172, y: 280, w: 96, h: 171 }, { x: cxm - 54, y: 280, w: 96, h: 171 }, { x: cxm - 62, y: 104, w: 236, h: 133 }, { x: cxm + 64, y: 280, w: 108, h: 144 }, { x: cxm - 180, y: 498, w: 140, h: 105 }];
   L = { wide, cxm, frames, hook: wide ? { x: cxm - 520, y: 150 } : { x: 76, y: 104 }, bib: wide ? { x: cxm + 530, y: 250 } : { x: cxm + 100, y: 562 },
     bench: { x: wide ? cxm : cxm - 40, y: VH - (wide ? 150 : 190) }, floor: VH - (wide ? 96 : 120) };
-  const key = `${Math.round(VW)}x${Math.round(VH)}`, q = clamp(S * G.DPR, 1, 2.5);
-  if (!SPR || SPR.key !== key) SPR = { key, room: G.spr(VW, VH, drawRoom, q), litter: G.spr(600, 150, drawLitter, q), line: G.spr(600, 190, drawTreeline, q) };
+  const key = `${R3 ? '3d' : ''}${Math.round(VW)}x${Math.round(VH)}`, q = clamp(S * G.DPR, 1, 2.5);
+  if (!SPR || SPR.key !== key) SPR = R3 ? { key } : { key, room: G.spr(VW, VH, drawRoom, q), litter: G.spr(600, 150, drawLitter, q), line: G.spr(600, 190, drawTreeline, q) };
+  if (R3) { R3.inset = { l: 0, t: G.W > G.H ? 46 : 84, r: 0, b: 0 }; R3.size(); if (M.phase !== 'room' && R3.my.made) runCam(true); }
   $('mui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
 }
 function drawRoom(g, w, h) {
@@ -118,7 +119,7 @@ function setStep() {
   $('mdist').hidden = p === 'room';
 }
 function startRun() {
-  const r = R((Math.random() * 1e9) | 0); M.obs = []; let x = 760;
+  touched = true; const r = R((Math.random() * 1e9) | 0); M.obs = []; let x = 760;
   while (x < TOTAL - 520) { M.obs.push({ x, kind: r() < .68 ? 'cone' : 'pile', hit: false }); x += 400 + r() * 300; }
   Object.assign(M, { phase: 'run', dist: 0, v: 0, y: 0, vy: 0, fy: 0, fvy: 0, ph: 0, slow: 0, ft: 0, mt: 0 }); parts.length = says.length = 0; setStep(); tone(660, .1, 'sine', .06); tone(880, .16, 'sine', .06, .12);
 }
@@ -207,9 +208,106 @@ function drawRunScene(g, t) {
   if (!G.RM) { const lr = R(5); for (let i = 0; i < 18; i++) { const lw = VW + 120, lh = VH, x = wrap(lr() * lw - d * 1.1 - t * 30, lw) - 60, y = wrap(lr() * lh + t * (26 + lr() * 30), lh), s = 2.4 + lr() * 2.4; g.save(); g.translate(x + Math.sin(t * 1.4 + i) * 14, y); g.rotate(t * 2 + i); g.fillStyle = ['#e2ae40', '#cf7436', '#f0d066', '#b9602e'][i % 4]; ell(g, 0, 0, s, s * .45); g.fill(); g.restore(); } }
   if (M.phase === 'medal') { const k = sm(M.mt, 0, 1.1); g.fillStyle = `rgba(28,39,72,${.45 * k})`; g.fillRect(0, 0, VW, VH); g.globalCompositeOperation = 'lighter'; const my = Math.max(150, VH * .27); glow(g, VW / 2, my, 240 * k, '255,220,140', .4 * k); g.globalCompositeOperation = 'source-over'; g.save(); g.translate(VW / 2, my); g.rotate(Math.sin(t * 1.6) * .05); medal(g, 0, 0, lerp(.1, 1.1, k), false); g.restore(); }
 }
+/* ------------------------------------------------------------------ the same room as a stage set (rooms3d.js)
+   The model is the room and the bed of the park outside. This adds what changes: the pictures in their frames, the medal on its hook
+   (painted as ever, on a real one), the bib, the moth; and the run itself, where the path, the trees and whatever is in the way
+   are moved past the two of them, who are the same runners on cut-outs. */
+let R3 = null, touched = false, hooked = false;
+const PXU = 7.6, AUT = [[.85, .65, .23], [.78, .42, .2], [.91, .78, .38], [.95, .81, .38], [.91, .39, .11]];      /* the painted run's pixels to one of the model's units; leaf colours */
+function pop3(where, n, s) { if (G.RM) return; for (let i = 0; i < n; i++) R3.fx.spawn('crumb', where, { c: AUT[i % 5], s: s || 1.6, r: .3 }); }
+function moth3(g, w, h, t) {
+  g.translate(w / 2, h / 2); g.scale(w / 98, h / 98); g.globalCompositeOperation = 'lighter'; glow(g, 0, 0, 46, '255,214,130', .34 + .08 * Math.sin(t * 6)); g.globalCompositeOperation = 'source-over';
+  const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill();
+}
+function ground3(g) {                                                           /* the park from above, 600 by 440 of the run's pixels, made to repeat along the path */
+  const r = R(815), w = 600, far = 144, near = 251, h = 440;
+  g.fillStyle = '#93a04e'; g.fillRect(0, 0, w, far); g.fillStyle = '#869843'; g.fillRect(0, near, w, h - near);
+  for (let i = 0; i < 640; i++) { const x = r() * w, y = r() < .5 ? r() * far : near + r() * (h - near), c = ['#a6b25a', '#7f8f40', '#b4bd68', '#748538'][r() * 4 | 0], a = 5 + r() * 9, b = 2 + r() * 3, rot = r() * 3; for (const o of [-w, 0, w]) dab(g, x + o, y, a, b, rot, c, .5); }
+  g.globalAlpha = 1; g.fillStyle = '#a29aa6'; g.fillRect(0, far, w, near - far);
+  for (let i = 0; i < 240; i++) { const x = r() * w, y = far + 4 + r() * (near - far - 8), a = 6 + r() * 16, b = 1.6 + r() * 3, c = r() < .5 ? '#aca4b0' : '#948c9a'; for (const o of [-w, 0, w]) dab(g, x + o, y, a, b, 0, c, .35); }
+  g.globalAlpha = 1; g.fillStyle = 'rgba(70,64,80,.3)'; g.fillRect(0, far, w, 3); g.fillRect(0, near - 3, w, 3); g.fillStyle = 'rgba(253,251,244,.82)'; g.fillRect(0, (far + near) / 2 - 1.5, w, 3);
+  g.save(); g.translate(0, far - 22); drawLitter(g, w, 150); g.restore(); g.globalAlpha = 1;
+}
+function park3(R) {
+  const my = R.my, T3 = R.T3, cx0 = my.cx = R.at('park').x, tex = (c, rep) => { const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; t.wrapS = T3.RepeatWrapping; t.repeat.x = rep; return t; };
+  const gc = document.createElement('canvas'); gc.width = 1024; gc.height = 1024; const g = gc.getContext('2d'); g.scale(1024 / 600, 1024 / 440); ground3(g);
+  my.gtex = tex(gc, 158 / (600 / PXU)); const gm = new T3.Mesh(new T3.PlaneGeometry(158, 58).rotateX(-Math.PI / 2), new T3.MeshStandardMaterial({ map: my.gtex, roughness: .95 })); gm.position.set(cx0, .08, 5); gm.receiveShadow = true; R.root.add(gm);
+  const lc = document.createElement('canvas'); lc.width = 1024; lc.height = 256; const lg = lc.getContext('2d'); lg.scale(1024 / 600, 256 / 190); drawTreeline(lg, 600, 190);
+  lg.globalAlpha = 1; lg.globalCompositeOperation = 'destination-in'; const fade = lg.createLinearGradient(0, 0, 0, 190); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(.34, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,1)'); lg.fillStyle = fade; lg.fillRect(0, 0, 600, 190);
+  my.ltex = tex(lc, 158 / 118); const lm = new T3.Mesh(new T3.PlaneGeometry(158, 37), new T3.MeshBasicMaterial({ map: my.ltex, transparent: true, toneMapped: false, depthWrite: false })); lm.position.set(cx0, 18, -24.4); R.root.add(lm);
+  my.trees = []; for (let i = 0; i < 6; i++) { const src = R.named['tree' + (i % 4)], o = i < 4 ? src : src.clone(); if (i >= 4) src.parent.add(o); o.position.z = -(13 + (i * 5 % 3) * 3.4); o.rotation.y = i * 1.7; my.trees.push(o); }
+  const course = my.course = new T3.Group(); R.root.add(course); my.obs = new T3.Group(); course.add(my.obs);
+  course.add(R.named.arch); R.named.arch.position.set((TOTAL + 100) / PXU, 0, 1.5);
+  for (let km = 1; km <= 4; km++) { const o = R.named['km' + km]; course.add(o); o.position.set(TOTAL * km / 5 / PXU, 0, -7.6); }
+  for (let i = 1; i <= 6; i++) { const o = R.named.cone.clone(); o.scale.setScalar(.8); o.position.set((TOTAL + 60 - i * 96) / PXU, 0, -4.3); course.add(o); }
+  R.named.cone.visible = false; R.named.pile.visible = false;
+  my.who = { f: R.person('f', { at: [0, 0, 0], h: 16.4, turn: .3, state: { outfit: 'run', run: true } }), j: R.person('j', { at: [0, 0, 3], h: 17.6, turn: .3, state: { outfit: 'run', run: true } }) };
+  my.big = R.actor({ at: [cx0, 0, 8], w: 23.8, h: 23.8, cw: 560, ch: 560, shadow: false, turn: 1, draw: (g2, w, h) => { g2.globalCompositeOperation = 'lighter'; glow(g2, 280, 276, 270, '255,220,140', .4); g2.globalCompositeOperation = 'source-over'; medal(g2, 280, 276, 2.1, false); } });
+  my.big.mesh.material.alphaTest = .01; my.big.mesh.material.depthWrite = false; my.big.mesh.material.depthTest = false; my.big.mesh.renderOrder = 8; my.big.mesh.visible = false;
+  my.sun0 = R.sun.position.clone(); my.tgt0 = R.sun.target.position.clone(); my.light0 = [R.hemi.intensity, R.sun.intensity]; my.v = new T3.Vector3(); my.v2 = new T3.Vector3();
+}
+function runCam(snap) {                                                         /* out in the park: the stretch around the two of them, its near edge along the bottom of the view */
+  const R = R3, land = G.W > G.H, tan = Math.tan(R.camera.fov * Math.PI / 360), fw = Math.max(120, G.W - R.inset.l - R.inset.r);
+  R.focus([R.my.cx, land ? 15.5 : 33, 0], 1, 0, land ? 1.4 : 1.34); R.goal.d = (land ? 84 : 50) * R.K * G.H / (2 * tan * fw); if (snap) R.snap();
+}
+function set3() {
+  const R = R3, my = R.my, quiet = () => M.phase === 'room' && $('mview').hidden && $('mcard').hidden;
+  R.tap = name => { if (!quiet()) return; if (name === 'run') startRun(); else if (name === 'medal') { my.look = !my.look; if (my.look) R.focus(R.at('medal'), .36); else R.home(); tone(1568, .3, 'sine', .05); tone(2349, .3, 'sine', .03, .04); } };
+  R.miss = () => { if (my.look) { my.look = false; R.home(); } };
+  my.look = false; my.phase = 'room'; my.earned = M.earned; my.fresh = 3;
+  if (!hooked) { hooked = true; G.k3.cv3.addEventListener('pointerdown', e => { if (active && R3 && M.phase === 'run' && $('mcard').hidden && $('mview').hidden) { jump(); e.preventDefault(); } }); }
+  if (my.made) { R.home(); R.snap(); return; } my.made = true;
+  ITEMS.forEach((c, i) => R.hang(c.id, `media/${c.id}.jpg`, { tap: () => { if (quiet()) watch(i); }, tip: c.label, play: c.kind === 'clip' }));
+  const mz = R.at('medal'), hk = R.at('hook'), bb = R.at('bib');
+  my.face = R.actor({ parent: R.named.medal, at: [0, mz.y - hk.y - 204 / 49, .58], w: 400 / 49, h: 400 / 49, cw: 400, ch: 400, face: false, shadow: false, draw: g => medal(g, 200, 196, 2.1, false) });
+  my.bib = R.actor({ at: [bb.x, bb.y - 2.6, bb.z], w: 7.24, h: 5.17, cw: 280, ch: 200, face: false, shadow: false, draw: g => bib(g, 140, 98, '1502', 2) });
+  my.moth = R.actor({ at: [hk.x + 5, hk.y - 2, hk.z + 3], w: 12.9, h: 12.9, cw: 128, ch: 128, shadow: false, turn: 1, draw: moth3 }); my.moth.mesh.material.alphaTest = .01; my.moth.mesh.material.depthWrite = false; my.moth.mesh.renderOrder = 7;
+  my.painted = [my.face, my.bib];
+  park3(R);
+}
+function frame3(dt) {
+  const R = R3, my = R.my, t = G.time, p = M.phase, out = p !== 'room', land = G.W > G.H, cx0 = my.cx, jx = cx0 - (land ? 19 : 8), still = M.phase !== 'run' && M.v < 30, fin = p === 'finish' || p === 'medal';
+  if (p !== my.phase) {
+    if (p === 'room') { my.look = false; R.home(); if (G.RM || my.phase === 'medal') R.snap(); R.hush(); }
+    else if (my.phase === 'room') runCam(G.RM);
+    if (p === 'finish') R.fx.burst('confetti', R.world([jx + 9, 25, 2]), 60, 1.4, { s: 1.5 });
+    if (p === 'medal') my.spark = false;
+    my.phase = p;
+  }
+  /* the wall: the medal on its hook once it is earned, the frames and the shoes only while she is in the room */
+  R.named.medal.visible = M.earned; R.named.ghost.visible = !M.earned;
+  if (M.earned && !my.earned) { const m = R.mover('medal'); m.kick = 1; pop3(R.world(R.at('medal')), 30, 2); } my.earned = M.earned;
+  { const m = R.mover('shoes'); m.hot.on = !out; m.on = out ? 0 : 1; for (const c of ITEMS) R.frames[c.id].hot.on = !out; R.mover('medal').hot.on = !out; }
+  if (my.fresh > 0) { my.fresh--; for (const a of my.painted) a.live = true; my.big.live = true; } else { for (const a of my.painted) a.live = false; my.big.live = false; }
+  /* the park: everything on the course slides past, the trees come round again, the ground runs under their feet */
+  for (const e of R.emit('park', 'leaf')) e.on = out ? 1 : 0;
+  R.sun.position.copy(my.sun0); R.sun.target.position.copy(my.tgt0); if (out) { R.sun.position.x += cx0 * R.K; R.sun.target.position.x += cx0 * R.K; }
+  for (const who of ['j', 'f']) my.who[who].mesh.visible = out; my.big.mesh.visible = p === 'medal';
+  if (out) {
+    if (my.obsFor !== M.obs) { my.obsFor = M.obs; for (const c of my.obs.children.slice()) my.obs.remove(c); for (const o of M.obs) { const m = (o.kind === 'cone' ? R.named.cone : R.named.pile).clone(); m.visible = true; m.position.set(o.x / PXU, 0, 1.5); my.obs.add(m); o.m3 = m; } }
+    const d = M.dist / PXU; my.course.position.x = jx - d; my.gtex.offset.x = wrap(M.dist / 600, 1); my.ltex.offset.x = wrap(d * .3 / 118, 1);
+    my.trees.forEach((o, i) => { o.position.x = cx0 + wrap(i * 31 + (i * 7 % 5) * 2.2 - d, 186) - 93; });
+    for (const o of M.obs) if (o.m3 && o.kind === 'cone') o.m3.rotation.z = lerp(o.m3.rotation.z, o.hit ? -1.45 : 0, 1 - Math.exp(-dt * 12));
+    const on = p === 'medal' || (fin && M.ft > 1.5), wob = M.slow > 0 && !G.RM ? Math.sin(t * 30) * .4 : 0;
+    for (const [who, x, z, y, ph, air] of [['j', jx + wob, 3, M.y, M.ph, M.y > 0], ['f', jx - 52 / PXU, 0, M.fy, M.ph + 1.9, M.fy > 0]]) { const a = my.who[who]; a.mesh.position.set(x, y / PXU, z); Object.assign(a.state, { phase: ph, run: true, air, cheer: still, medal: on }); }
+    for (const q of says) if (!q.s3) { q.s3 = true; R.say(my.who.j, q.text, 1.8); }
+    for (const o of M.obs) if (o.hit && !o.p3) { o.p3 = true; pop3(R.world([jx + 2, 2, 2]), 8); }
+    if (!R.zoomed || G.RM) runCam(G.RM); else { R.goal.th = 0; }
+    /* the medal, held up in front of everything once they are over the line */
+    const k = p === 'medal' ? sm(M.mt, 0, 1.1) : 0; R.hemi.intensity = my.light0[0] * (1 - .42 * k); R.sun.intensity = my.light0[1] * (1 - .42 * k);
+    if (p === 'medal') { const cam = R.camera, S2 = Math.min(G.W / 430, G.H / 720), tan = Math.tan(cam.fov * Math.PI / 360), a = my.big;
+      my.v.set(0, land ? .36 : .3, .5).unproject(cam).sub(cam.position).normalize(); const D = R.cam.d * .62; my.v.multiplyScalar(D).add(cam.position); R.root.worldToLocal(my.v);
+      const sc = lerp(.1, 1.1, k) * (168 * S2 * 2 * tan * D / G.H / R.K / .63) / 23.8; a.mesh.scale.setScalar(sc); a.mesh.position.set(my.v.x, my.v.y - 23.8 * sc * .507, my.v.z); a.mesh.rotation.z = G.RM ? 0 : Math.sin(t * 1.6) * .05;
+      if (!my.spark && M.mt > .5) { my.spark = true; R.fx.burst('spark', R.root.localToWorld(my.v2.copy(my.v)), 26, 1.2, { s: 1.6 }); } }
+  } else { R.hemi.intensity = my.light0[0]; R.sun.intensity = my.light0[1]; }
+  /* the moth keeps to the hook indoors, and to the two of them outside */
+  { const hk = R.at('hook'), m = my.moth.mesh.position, tx = out ? jx + 9 + Math.sin(t * .9) * 1.6 : hk.x + 6.2 + Math.sin(t * .8) * 1.4, ty = (out ? 19 : hk.y - 1) + Math.sin(t * 2.1) * 1.2 - 6.45, tz = out ? 4 : hk.z + 2.4, e = 1 - Math.exp(-dt * 2.4);
+    if (Math.abs(m.x - tx) > 60) m.set(tx, ty, tz); else m.set(lerp(m.x, tx, e), lerp(m.y, ty, e), lerp(m.z, tz, e)); }
+  R.frame(dt);
+}
 function frame(dt) {
-  if (!L || !SPR) return;
-  L.jx = Math.min(VW * .34, 260); update(dt);
+  if (!L || !SPR) return; if (!R3 && !touched && M.phase === 'room' && $('mview').hidden && G.room3 && G.room3.ready('medal')) { G.scenes.medal.leave(); G.scenes.medal.enter(); return; }
+  L.jx = Math.min(VW * .34, 260); update(dt); if (R3) { frame3(dt); return; }
   const t = G.time, g = cx; g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   if (M.phase === 'room') drawRoomScene(g, t); else drawRunScene(g, t);
   for (const q of parts) { g.save(); g.translate(q.x, q.y); g.rotate(q.r); g.globalAlpha = Math.min(1, q.life * 1.6); g.fillStyle = q.c; ell(g, 0, 0, q.s, q.s * .5); g.fill(); g.restore(); } g.globalAlpha = 1;
@@ -222,7 +320,7 @@ function frame(dt) {
 /* ------------------------------------------------------------------ the clip viewer, input and wiring */
 const vid = $('mvid'), pic = $('mimg');
 function watch(i) {
-  const c = ITEMS[i], photo = c.kind === 'photo'; $('mcap').textContent = ''; $('mview').hidden = false; vid.hidden = photo; pic.hidden = !photo;
+  touched = true; const c = ITEMS[i], photo = c.kind === 'photo'; $('mcap').textContent = ''; $('mview').hidden = false; vid.hidden = photo; pic.hidden = !photo;
   if (photo) { pic.classList.toggle('wide', !c.tall); pic.alt = c.title; pic.src = `media/${c.id}.jpg`; }
   else { vid.classList.toggle('wide', !c.tall); vid.muted = !G.sound; vid.loop = true; vid.poster = `media/${c.id}.jpg`; vid.src = `media/${c.id}.mp4`; const p = vid.play(); if (p && p.catch) p.catch(() => { /* she can press play herself */ }); }
   $('mclose').focus();
@@ -254,8 +352,8 @@ $('mview').addEventListener('click', e => { if (e.target === $('mview')) closeVi
 
 G.scenes.medal = {
   frame, resize: layout,
-  enter() { active = true; $('mui').hidden = false; layout(); if (M.phase !== 'room') M.phase = 'room'; setStep(); soundLabel(); moth.x = L.hook.x + 70; moth.y = L.hook.y + 30; if (document.fonts && document.fonts.load) { document.fonts.load('700 14px Nunito'); document.fonts.load('800 15px Nunito'); } },
-  leave() { active = false; if (!$('mview').hidden) closeView(); $('mcard').hidden = true; $('mui').hidden = true; },
-  debug: { M, get L() { return L; }, get S() { return S; }, startRun, jump, TOTAL }
+  enter() { active = true; touched = false; $('mui').hidden = false; R3 = G.room3 ? G.room3.open('medal', 'The medal room, as a small stage set. The frames on the wall, the running shoes on the bench and the medal on its hook can be tapped.') : null; if (M.phase !== 'room') M.phase = 'room'; layout(); if (R3) set3(); setStep(); soundLabel(); moth.x = L.hook.x + 70; moth.y = L.hook.y + 30; if (document.fonts && document.fonts.load) { document.fonts.load('700 14px Nunito'); document.fonts.load('800 15px Nunito').then(() => { if (R3) R3.my.fresh = 3; }).catch(() => { /* the fallback face is fine */ }); } },
+  leave() { active = false; if (!$('mview').hidden) closeView(); $('mcard').hidden = true; $('mui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { M, get L() { return L; }, get S() { return S; }, get R3() { return R3; }, startRun, jump, watch, TOTAL }
 };
 })();
