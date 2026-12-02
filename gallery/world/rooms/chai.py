@@ -34,7 +34,7 @@ def build():
     mark('stove', 0, CY - .4, CT); mark('glass', 0, CY - 1.2, CT); mark('shaker', 5.6, CY - .6, CT); mark('jug', 6.8, CY - .6, CT)
     b.box(pk('#8a5c38'), -17, CY - .2, CT, 12.4, 4.4, .4, bev=.1, seg=1)
     b.box(pk('#e6d2aa'), 17, CY + 1.6, CT, 15.4, 5.6, .5, bev=.12, seg=1)
-    with b.at(5.2, CY + 3.7, CT):                                                                                                   # the ice bucket
+    with b.at(-11.8, CY + 4, CT):                                                                                                   # the ice bucket
         b.lathe(mt(STEEL), 0, 0, 0, [(1.6, 0), (2.1, 3), (2.2, 3), (2.2, 3.2), (1.9, 3.2), (1.5, .2), (0, .2)], 16)
         for k in range(9): a = k * 2.4; b.box(cl('#f4fbfd'), math.cos(a) * 1.05, math.sin(a) * 1.05, 2.5 + (k % 3) * .3, .8, .8, .8, rot=a)
     b.done('room')

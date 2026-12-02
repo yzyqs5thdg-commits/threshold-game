@@ -352,8 +352,13 @@ function set3() {
   R.tap = name => { if (!$('cdone').hidden) return; touched = true; const m = /^(spice|milk):(\w+)$/.exec(name);
     if (m) { const c = chips().find(q => q.id === m[2]); if (c && ((m[1] === 'spice' && C.step === 'spice') || (m[1] === 'milk' && C.step === 'milk'))) pick3(c); else tone(520, .05, 'triangle', .03); }
     else if (name === 'stove') act(); };
-  if (my.made) return; my.made = true; const st = R.at('stove'), gl = R.at('glass'); my.sx = -5; my.sz = st.z; my.gx0 = 2.6; my.gz = gl.z; my.v = new T3.Vector3();
-  for (const k of ['hob', 'flame', 'pan', 'moka']) N[k].position.x = my.sx;
+  if (my.made) return; my.made = true; const st = R.at('stove'), gl = R.at('glass'); my.sx = -4.4; my.sz = st.z; my.gx0 = 4; my.gz = gl.z; my.v = new T3.Vector3(); my.lift = 0; my.out = {};
+  for (const k of ['hob', 'flame']) N[k].position.x = my.sx;
+  /* the things the model can move by itself are moved through it: each is put where the page wants it after the model has had its say */
+  R.mover('pan').after = m => { m.o.position.x = my.sx; m.o.position.y += my.lift; }; R.mover('moka').after = m => { m.o.position.x = my.sx; };
+  R.mover('shaker').after = m => { m.o.position.copy(my.shP); m.o.rotation.z = my.shR; }; R.mover('jug').after = m => { m.o.position.copy(my.jgP); m.o.rotation.z = my.jgR; };
+  for (const id in MILK) { const m = R.mover('mk_' + id); my.out[id] = 0; if (m) m.after = q => { q.o.position.z += my.out[id]; }; }
+  my.shP = new T3.Vector3(); my.jgP = new T3.Vector3(); my.shR = my.jgR = 0;
   const std = (c, o) => new T3.MeshStandardMaterial(Object.assign({ color: c, roughness: .45 }, o));
   /* what is in the pan: the chai, and the froth that comes up as it boils */
   my.tea = new T3.Mesh(new T3.CircleGeometry(3.3, 32).rotateX(-Math.PI / 2), std(0xa8642e)); my.tea.receiveShadow = true; N.pan.add(my.tea);
@@ -373,7 +378,7 @@ function set3() {
   /* the shaker is dragged up and down; the jug is held */
   R.hot(N.shaker, { name: 'shaker', tip: 'Drag it up and down', pad: 1.5, drag: { start: (h, p) => { if (C.step !== 'shake' || !p) return; touched = true; C.drag = { y0: p.y, last: p.y, off: 0 }; }, move: (h, p) => { if (!C.drag || !p) return; const d = Math.abs(p.y - C.drag.last) * 18; C.drag.last = p.y; C.drag.off = clamp(-(p.y - C.drag.y0) * 18, -70, 50); C.shake = Math.min(1, C.shake + d / 1100); if (d > 6) tone(1500 + Math.random() * 1400, .03, 'triangle', .03); }, end: () => { C.drag = null; } } });
   R.hot(N.jug, { name: 'jug', tip: 'Hold to whip', pad: 1.4, drag: { start: () => { if (C.step === 'foam') { touched = true; C.holding = true; } }, end: () => { C.holding = false; } } });
-  my.pos = { shaker: new T3.Vector3(7.2, CT3, my.gz + .4), jug: new T3.Vector3(8.4, CT3, my.gz + .4) }; my.acc = 0;
+  my.pos = { shaker: new T3.Vector3(8.4, CT3, my.gz + .4), jug: new T3.Vector3(8.6, CT3, my.gz + .4) }; my.acc = 0;
 }
 function pour3(x, y, col, w) { const R = R3, my = R.my; if (G.RM) return; my.acc += 1.6; while (my.acc > 1) { my.acc -= 1; R.fx.spawn('pour', R.world(my.v.set(x + (Math.random() - .5) * .3, y + Math.random() * .6, my.gz + (Math.random() - .5) * .3)), { c: lin3(col), s: w }); } }
 function frame3(dt) {
@@ -381,33 +386,33 @@ function frame3(dt) {
   tray3();
   /* the stove, and what stands on it */
   const lit = cooking ? C.flame : mok && C.lit && C.brew < 1; N.flame.visible = lit; for (const e of R.emit('flame')) e.on = lit ? 1 : 0;
-  N.pan.visible = cooking; N.moka.visible = mok; N.pan.position.y = lerp(N.pan.position.y, CT3 + 1.1 + (C.lifted ? 1.5 : 0), k); R.mover('pan').hot.on = cooking; R.mover('moka').hot.on = mok;
+  N.pan.visible = cooking; N.moka.visible = mok; my.lift = lerp(my.lift, C.lifted ? 1.5 : 0, k); R.mover('pan').hot.on = cooking; R.mover('moka').hot.on = mok;
   for (const e of R.emit('pan', 'steam')) e.on = cooking ? .5 + C.level : 0; for (const e of R.emit('moka', 'steam')) e.on = mok && C.brew > .5 ? 1 : 0;
   if (cooking) { const lv = clamp(C.level, 0, 1.02), c = lin3(chaiCol()); my.tea.position.y = lerp(1.2, 3.8, lv) + (s === 'boil' && !C.lifted ? Math.sin(t * 18) * .03 * lv * still : 0); my.tea.material.color.setRGB(c[0], c[1], c[2]); my.froth.material.opacity = sm(C.level, .6, .95) * .85; my.froth.scale.setScalar(1 - .5 * sm(C.level, .6, 1));
     if (s === 'boil' && !C.lifted && !C.over && !G.RM && Math.random() < dt * (2 + C.level * 9)) R.fx.burst('bubble', R.world([my.sx + (Math.random() - .5) * 4, CT3 + 1.1 + my.tea.position.y, my.sz + (Math.random() - .5) * 4]), 1, .2); }
   my.spill.visible = C.over > 0 && cooking; if (my.spill.visible) my.spill.scale.setScalar(.62 + .38 * C.over);
   /* the glass and what is in it */
-  { const g = my.glass, gx = my.gx0 + C.gx / 22; g.visible = later; g.position.x = gx; let y = .16; const ls = C.inShaker ? [] : layersOf();
+  { const g = my.glass, gx = my.gx0; g.visible = later; g.position.x = gx; let y = .16; const ls = C.inShaker ? [] : layersOf();
     my.lay.forEach((m, i) => { const l = i < 3 ? ls[i] : null, f = i < 3 ? (l ? l.f : 0) : (C.inShaker ? 0 : .13 * C.D.foam), c = i < 3 ? (l ? lin3(l.c) : null) : lin3(foamCol()); m.visible = f > .004; if (!m.visible) return; const h = f * (GH - .5), r0 = lerp(RB, RT, y / GH) - .1, r1 = lerp(RB, RT, (y + h) / GH) - .1; m.position.y = y; m.scale.set((r0 + r1) / 2, h, (r0 + r1) / 2); m.material.color.setRGB(c[0], c[1], c[2]); m.material.emissive.setRGB(c[0] * .12, c[1] * .12, c[2] * .12); y += h; });
     my.top = CT3 + y; my.straw.visible = s === 'done';
     if (s === 'pour') { const p = C.pour, col = p < .33 ? chaiCol() : p < .68 ? hex(MILK[C.milk][0]) : hex('#3b2318'); if ((p > .01 && p < .3) || (p > .35 && p < .65) || (p > .7 && p < .99)) pour3(gx + (p < .33 ? -.6 : p < .68 ? 0 : .6), CT3 + GH + 5, col, p > .68 ? .7 : 1); }
     /* the shaker: shaken where it stands, then tipped over the glass */
     const sh = s === 'shake' || s === 'spour', sp = C.spour, tip = sh ? sm(sp, 0, .25) * (1 - sm(sp, .85, 1)) : 0; N.shaker.visible = s === 'mode' || sh; R.mover('shaker').hot.on = s === 'shake';
-    N.shaker.position.set(my.pos.shaker.x - tip * 3.1 + (C.drag ? Math.sin(t * 40) * .06 * still : 0), CT3 - C.shY / 18 + tip * 8.6, my.pos.shaker.z); N.shaker.rotation.z = tip * 2;
+    my.shP.set(my.pos.shaker.x - tip * 2.7 + (C.drag ? Math.sin(t * 40) * .06 * still : 0), CT3 - C.shY / 18 + tip * 8.6, my.pos.shaker.z); my.shR = tip * 2;
     if (s === 'spour' && sp > .15 && sp < .9) pour3(gx + .5, CT3 + GH + 3.6, layersOf()[0].c, 1);
     /* the jug: held to whip, then tipped over the glass */
     const fo = s === 'foam' || s === 'fpour', fp = C.fpour, ft = s === 'fpour' ? sm(fp, 0, .25) * (1 - sm(fp, .85, 1)) : 0; N.jug.visible = fo; R.mover('jug').hot.on = s === 'foam';
-    N.jug.position.set(my.pos.jug.x - ft * 4.2 + (C.holding ? Math.sin(t * 70) * .05 * still : 0), CT3 + ft * 9.6, my.pos.jug.z); N.jug.rotation.z = ft * 1.75;
+    my.jgP.set(my.pos.jug.x - ft * 2.6 + (C.holding ? Math.sin(t * 70) * .05 * still : 0), CT3 + ft * 9.6, my.pos.jug.z); my.jgR = ft * 1.75;
     if (s === 'fpour' && fp > .2 && fp < .9) pour3(gx + .5, CT3 + GH + 4, foamCol(), 1.3);
     if (s === 'done' && !G.RM && Math.random() < dt * 5) R.fx.burst('spark', R.world([gx + (Math.random() - .5) * 7, CT3 + 2 + Math.random() * 8, my.gz + (Math.random() - .5) * 2]), 1, .2); }
   /* the milks: the one chosen stands forward */
-  for (const id in MILK) { const o = N['mk_' + id]; if (o) o.position.z = lerp(o.position.z, (my.mz == null ? (my.mz = o.position.z) : my.mz) + (C.milk === id && !cooking && !mok ? 1.5 : 0), k); }
+  for (const id in MILK) my.out[id] = lerp(my.out[id], C.milk === id && !cooking && !mok ? 1.5 : 0, k);
   /* a bar for whatever is being waited on, and a ring round whatever wants tapping */
   { const show = (mok && C.lit && C.brew < 1) ? [C.brew, my.sx] : s === 'shake' ? [C.shake, my.pos.shaker.x] : s === 'foam' && C.whip > 0 ? [C.whip, my.pos.jug.x] : null; my.meter.mesh.visible = !!show; if (show) { my.mv = show[0]; my.meter.mesh.position.x = show[1]; }
-    const pu = .5 + .5 * Math.sin(t * 5), want = (s === 'boil' && C.level > .72 && !C.lifted && !C.over) || (mok && C.brew >= 1) ? [my.sx, CT3 + 4, my.sz, 5.4] : s === 'shake' && !C.drag && C.shake < .05 ? [my.pos.shaker.x, CT3 + 4, my.pos.shaker.z, 4.6] : s === 'foam' && !C.holding && C.whip < .05 ? [my.pos.jug.x, CT3 + 3, my.pos.jug.z, 4.2] : null;
+    const pu = .5 + .5 * Math.sin(t * 5), want = (s === 'boil' && C.level > .72 && !C.lifted && !C.over) || (mok && C.brew >= 1) ? [my.sx, CT3 + 4.4, my.sz, 4.9] : s === 'shake' && !C.drag && C.shake < .05 ? [my.pos.shaker.x, CT3 + 4, my.pos.shaker.z, 4.6] : s === 'foam' && !C.holding && C.whip < .05 ? [my.pos.jug.x, CT3 + 3, my.pos.jug.z, 4.2] : null;
     my.ring.visible = !!want; if (want) { my.ring.position.set(want[0], want[1], want[2]); my.ring.quaternion.copy(R.camera.quaternion); my.ring.scale.setScalar(want[3] * (1 + .05 * pu)); my.ring.material.opacity = .5 + .4 * pu; } }
   /* the view: the stove while something is on it, then the glass */
-  { const want = (tall ? 't' : 'w') + (later ? 'g' : 's'); if (my.cam !== want) { my.cam = want; if (tall) R.focus([later ? 4.6 : my.sx, CT3 + 4.6, 0], .44, 0); else R.focus([later ? 3 : -2.5, CT3 + 5, 0], .72, 0); } }
+  { const v = !later ? 's' : s === 'milk' ? 'm' : 'g', want = (tall ? 't' : 'w') + v; if (my.cam !== want) { my.cam = want; if (tall) R.focus([later ? 5.4 : my.sx, CT3 + 4.6, 0], .44, 0); else R.focus([v === 's' ? -2.5 : v === 'm' ? 8 : 5, CT3 + 5, 0], v === 'm' ? .82 : .72, 0); } }
   N.moth.position.set((later ? 0 : my.sx - 7) + Math.sin(t * .8) * .9, CT3 + 9 + Math.sin(t * 2.1) * .5, 2);
   R.frame(dt);
 }
