@@ -32,6 +32,7 @@ const TREES = (() => { const r = R(1857), a = []; for (let x = 60; x < TOTAL + 2
 function layout() {
   S = Math.min(G.W / 430, G.H / 720); if (G.H > G.W * 1.3) S *= 1.25; VW = G.W / S; VH = G.H / S; HZ = VH - 262; BASE = VH - 152; camInit = false;
   if (!SPR) build(); $('gui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
+  if (R3) { const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 96 : 50, r: 0, b: 58 }; R3.size(); R3.my.cam = ''; }
 }
 function build() {
   const q = clamp(S * G.DPR, 1, 2);
@@ -98,7 +99,7 @@ function open(m) {
 function closeView() { vid.pause(); vid.removeAttribute('src'); vid.load(); pic.removeAttribute('src'); $('gview').hidden = true; view = null; }
 function update(dt) {
   const t = G.time, free = $('gview').hidden && $('gend').hidden; let want = 0;
-  if (free) { if (keyDir) { want = keyDir; target = null; pending = null; } else if (target != null) { const dx = target - P.x; if (Math.abs(dx) < 6) { target = null; if (pending) open(pending); } else want = Math.sign(dx); } }
+  if (free) { if (keyDir) { want = keyDir; target = null; pending = null; } else if (target != null) { const dx = target - P.x; if (Math.abs(dx) < Math.max(6, Math.abs(P.v) * dt * 1.2)) { if (Math.abs(dx) >= 6) P.x = target; target = null; if (pending) open(pending); } else want = Math.sign(dx); } }
   P.v = lerp(P.v, want * 150, 1 - Math.exp(-dt * 9)); if (Math.abs(P.v) < 1 && !want) P.v = 0; if (want) P.dir = want;
   P.x = clamp(P.x + P.v * dt, 90, TOTAL - 160); P.phase += Math.abs(P.v) * dt * .064;
   const camT = clamp(P.x - VW * (VW < 700 ? .5 : .44 - .08 * P.dir), 0, TOTAL - VW); camX = camInit ? lerp(camX, camT, 1 - Math.exp(-dt * 3)) : camT; camInit = true;
@@ -112,7 +113,8 @@ function tile(g, s, yTop, off) { if (!s.pat) s.pat = g.createPattern(s, 'repeat'
 function band(g, y, h, arr) { const gr = g.createLinearGradient(0, 0, VW, 0); for (let k = 0; k <= 6; k++) gr.addColorStop(k / 6, rgb(mixS(arr, seasonAt(camX + VW * k / 6)))); g.fillStyle = gr; g.fillRect(0, y, VW, h); }
 function treeFor(tr) { const se = seasonAt(tr.x), i = Math.min(3, Math.floor(se) + (tr.j < se - Math.floor(se) ? 1 : 0)); return i === 0 ? [SPR.pink, SPR.white, SPR.fresh, SPR.pink2][tr.k * 4 | 0] : i === 1 ? (tr.k < .5 ? SPR.green : SPR.green2) : i === 2 ? (tr.k < .55 ? SPR.gold : SPR.rust) : (tr.k < .5 ? SPR.bare : SPR.bare2); }
 function frame(dt) {
-  if (!SPR) return; update(dt);
+  if (!SPR) return; if (!R3 && !touched && !busy() && G.room3 && G.room3.ready('garden')) { G.scenes.garden.leave(); G.scenes.garden.enter(); return; }
+  update(dt); if (R3) { frame3(dt); return; }
   const t = G.time, g = cx, k = S * G.DPR, sc = seasonAt(camX + VW / 2), dusk = sm(sc, 2.45, 3), sx = wx => wx - camX, on = x => x > -260 && x < VW + 260;
   g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   /* sky, clouds, the buildings beyond the trees */
@@ -154,20 +156,49 @@ function frame(dt) {
   G.paper(g, .3 + .1 * dusk);
 }
 
+/* ------------------------------------------------------------------ the same walk as a stage set (rooms3d.js)
+   The model is the park, a year long. This walks the two of them along its path, floats a token over each of the thirteen things that hold
+   a picture, and turns the sky and the light with the season they are in: by the snow it is dusk and the lamps are lit. */
+let R3 = null, touched = false;
+const POS3 = .055, WALK3 = 7.4, X3 = px => (px - TOTAL / 2) * POS3;
+function set3() {
+  const R = R3, my = R.my, T3 = R.T3; my.cam = ''; my.skyKey = '';
+  R.tap = name => { if (busy()) return; touched = true; const q = /^m:(\w+)$/.exec(name), m = q && MARKS.find(k => k.id === q[1]); if (m) { if (Math.abs(m.x - P.x) < 150) open(m); else { pending = m; target = m.x; } } };
+  if (my.made) return; my.made = true;
+  { const pad = new T3.Mesh(new T3.BoxGeometry(TOTAL * POS3 + 60, .2, 44), new T3.MeshBasicMaterial({ visible: false })); pad.position.set(0, 0, 6); R.root.add(pad); const go = (h, p) => { if (!p || busy()) return; touched = true; pending = null; target = clamp(p.x / POS3 + TOTAL / 2, 90, TOTAL - 160); }; R.hot(pad, { name: '', free: true, pad: 1, drag: { y: 0, start: go, move: go } }); }
+  my.j = R.person('j', { at: [X3(P.x), 0, WALK3], h: 17, state: { dir: P.dir, outfit: 'skirt' } }); my.f = R.person('f', { at: [X3(P.x) - 3, 0, WALK3 - .7], h: 16.4, state: { dir: P.dir, outfit: 'skirt' } });
+  my.tok = MARKS.map((m, i) => { const at = R.at('t_' + m.id), a = R.actor({ at: [at.x, at.y, at.z], w: 7.7, h: 7.7, cw: 256, ch: 256, turn: 1, shadow: false, draw: (g, w, h, t) => { g.scale(2, 2); token(g, 64, 64, Math.round(seasonAt(m.x)), seen.has(m.id), t, i); } }); a.x = at.x; return a; });
+  my.moth = R.actor({ at: [0, 12, WALK3], w: 2.6, h: 2.6, cw: 96, ch: 96, shadow: false, turn: 1, draw: (g, w, h, t) => { const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.translate(w / 2, h / 2); g.scale(1.9, 1.9); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill(); } }); my.moth.mesh.geometry.translate(0, -1.3, 0); my.mothP = new T3.Vector3(X3(P.x) + 3, 13, WALK3);
+  { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; my.sky = { g: c.getContext('2d'), tex }; R.scene.background = tex; }
+  my.base = { sun: R.sun.color.clone(), sunI: R.sun.intensity, hemi: R.hemi.color.clone(), hemiI: R.hemi.intensity, gold: new T3.Color(0xffd29a), dusk: new T3.Color(0x8a90e8) }; my.lamps = -1;
+}
+function frame3(dt) {
+  const R = R3, my = R.my, t = G.time, tall = G.H > G.W * 1.05, x = X3(P.x), walk = Math.min(1, Math.abs(P.v) / 60), outfit = seasonAt(P.x) < 1.6 ? 'skirt' : 'coat';
+  my.j.mesh.position.set(x, 0, WALK3); Object.assign(my.j.state, { dir: P.dir, phase: P.phase, walk, outfit }); my.f.mesh.position.set(x - P.dir * 6.2, 0, WALK3 - 1.1); Object.assign(my.f.state, { dir: P.dir, phase: P.phase + 1.4, walk, outfit });
+  { const want = tall ? 'tall' : 'wide'; if (my.cam !== want) { my.cam = want; if (tall) R.focus([x, 13.5, 2], .56, 0); else R.home(); my.snap = true; } const half = tall ? 16 : 28; R.goal.t.x = clamp(x + P.dir * (tall ? 2 : 6), X3(0) + half, X3(TOTAL) - half) * R.K; if (my.snap) { my.snap = false; R.snap(); } }
+  const cx3 = R.cam.t.x / R.K; for (const a of my.tok) a.mesh.visible = Math.abs(a.x - cx3) < 46;
+  { const v = my.v || (my.v = new R.T3.Vector3()); v.set(x + P.dir * 3.4 + Math.sin(t * 1.1) * .9, 13.6 + Math.sin(t * 2.3) * .8, WALK3 + .6); my.mothP.lerp(v, 1 - Math.exp(-dt * 2.6)); my.moth.mesh.position.copy(my.mothP); }
+  /* the year: the sky and the light go with wherever the view is in it */
+  { const sc = seasonAt(cx3 / POS3 + TOTAL / 2), dusk = sm(sc, 2.45, 3), gold = sm(sc, 1.6, 2.2) * (1 - dusk), key = Math.round(sc * 60) + ''; if (key !== my.skyKey) { my.skyKey = key; const g = my.sky.g, sg = g.createLinearGradient(0, 0, 0, 128), top = mix(mixS(C.skyT, sc), [40, 48, 104], dusk * .5), low = mix(mixS(C.skyB, sc), [120, 110, 160], dusk * .45); sg.addColorStop(0, rgb(top)); sg.addColorStop(.75, rgb(low)); sg.addColorStop(1, rgb(low)); g.fillStyle = sg; g.fillRect(0, 0, 4, 128); my.sky.tex.needsUpdate = true;
+      R.sun.color.copy(my.base.sun).lerp(my.base.gold, gold * .6).lerp(my.base.dusk, dusk * .6); R.sun.intensity = my.base.sunI * (1 - .5 * dusk); R.hemi.color.copy(my.base.hemi).lerp(my.base.gold, gold * .25).lerp(my.base.dusk, dusk * .5); R.hemi.intensity = my.base.hemiI * (1 - .4 * dusk);
+      const lamps = Math.round(dusk * 30) / 30; if (lamps !== my.lamps) { my.lamps = lamps; R.relight(lamps); } } }
+  R.frame(dt);
+}
+
 /* ------------------------------------------------------------------ input and wiring */
 const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S]; };
 const busy = () => !active || !$('gview').hidden || !$('gend').hidden;
 cv.addEventListener('pointerdown', e => {
-  if (busy()) return; const [x, y] = pt(e), wx = x + camX, m = MARKS.find(m => Math.abs(wx - m.x) < 60 && y > BASE - m.ty - 50 && y < BASE + 10);
+  if (busy() || R3) return; touched = true; const [x, y] = pt(e), wx = x + camX, m = MARKS.find(m => Math.abs(wx - m.x) < 60 && y > BASE - m.ty - 50 && y < BASE + 10);
   if (m) { if (Math.abs(m.x - P.x) < 150) open(m); else { pending = m; target = m.x; } return; }
   down = true; pending = null; target = clamp(wx, 90, TOTAL - 160);
 });
-cv.addEventListener('pointermove', e => { if (down && !busy()) target = clamp(pt(e)[0] + camX, 90, TOTAL - 160); });
+cv.addEventListener('pointermove', e => { if (down && !R3 && !busy()) target = clamp(pt(e)[0] + camX, 90, TOTAL - 160); });
 addEventListener('pointerup', () => { down = false; }); addEventListener('pointercancel', () => { down = false; });
 const KEYS = { ArrowRight: 1, d: 1, D: 1, ArrowLeft: -1, a: -1, A: -1 };
 addEventListener('keydown', e => {
   if (!active || e.metaKey || e.ctrlKey) return; if (!$('gview').hidden) { if (e.key === 'Escape') closeView(); return; }
-  if (busy()) return; if (KEYS[e.key]) { keyDir = KEYS[e.key]; e.preventDefault(); } else if ((e.key === ' ' || e.key === 'Enter') && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); if (near) open(near); }
+  if (busy()) return; touched = true; if (KEYS[e.key]) { keyDir = KEYS[e.key]; e.preventDefault(); } else if ((e.key === ' ' || e.key === 'Enter') && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); if (near) open(near); }
 });
 addEventListener('keyup', e => { if (KEYS[e.key] === keyDir) keyDir = 0; });
 const soundLabel = () => { $('gsound').textContent = G.sound ? 'Sound on' : 'Sound off'; $('gsound').setAttribute('aria-pressed', G.sound); };
@@ -179,8 +210,8 @@ $('gstay').addEventListener('click', () => { $('gend').hidden = true; }); $('gba
 
 G.scenes.garden = {
   frame, resize: layout,
-  enter() { active = true; $('gui').hidden = false; layout(); stepKey = ''; setStep(); soundLabel(); moth.x = P.x + 60; moth.y = VH - FEET - 190; },
-  leave() { active = false; if (!$('gview').hidden) closeView(); $('gend').hidden = true; target = null; keyDir = 0; down = false; P.v = 0; $('gui').hidden = true; },
-  debug: { P, MARKS, seen, open, get S() { return S; }, get camX() { return camX; }, set camInit(v) { camInit = v; } }
+  enter() { active = true; touched = false; $('gui').hidden = false; R3 = G.room3 ? G.room3.open('garden', 'Central Park as one long walk through a year: blossom, the lake and its bridge, autumn leaves, snow at dusk. The two of them walk the path together. Tap the path to walk; tap anything with a glowing token over it.') : null; layout(); if (R3) set3(); stepKey = ''; setStep(); soundLabel(); moth.x = P.x + 60; moth.y = VH - FEET - 190; },
+  leave() { active = false; if (!$('gview').hidden) closeView(); $('gend').hidden = true; target = null; keyDir = 0; down = false; P.v = 0; $('gui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { get R3() { return R3; }, go(px) { pending = null; target = px; }, P, MARKS, seen, open, get S() { return S; }, get camX() { return camX; }, set camInit(v) { camInit = v; } }
 };
 })();

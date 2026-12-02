@@ -16,6 +16,7 @@ function layout() {
   L = { wide, fw, fh, floor: fh - (wide ? 110 : 44), fx: fw * (wide ? .56 : .34), sc: clamp((fh - (wide ? 250 : 150)) / 122, 1.5, 3.6), mx: fw * (wide ? .2 : .74), my: wide ? fh * .4 : fh * .5, mr: wide ? clamp(fw * .11, 50, 76) : clamp(fw * .17, 44, 64) };
   SPR = { room: G.spr(VW, VH, drawRoom, clamp(S * G.DPR, 1, 2.5)) };
   $('wui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
+  if (R3) { R3.inset = wide ? { l: 0, t: 50, r: Math.max(0, G.W - pr.left + 8), b: 0 } : { l: 0, t: 56, r: 0, b: Math.max(0, G.H - pr.top + 8) }; R3.size(); R3.my.cam = ''; }
 }
 function drawRoom(g, w, h) {
   const r = R(909), fl = L.floor, wd = L.wide;
@@ -75,7 +76,8 @@ function drawRoom(g, w, h) {
     g.fillStyle = '#fbf6ea'; g.beginPath(); g.moveTo(plx - 22, ply - 40); g.lineTo(plx + 22, ply - 40); g.lineTo(plx + 16, ply); g.lineTo(plx - 16, ply); g.fill(); g.fillStyle = '#e8a0a8'; g.fillRect(plx - 21, ply - 28, 42, 6); }
 }
 function frame(dt) {
-  if (!L || !SPR) return; const t = G.time, g = cx; spin = Math.max(0, spin - dt * 2.4);
+  if (!L || !SPR) return; if (!R3 && G.room3 && G.room3.ready('wardrobe')) { G.scenes.wardrobe.leave(); G.scenes.wardrobe.enter(); return; }
+  const t = G.time, g = cx; spin = Math.max(0, spin - dt * 2.4); if (R3) { frame3(dt); return; }
   g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   g.drawImage(SPR.room, 0, 0, VW, VH);
   /* the hand mirror: her face close up, so the make-up shows */
@@ -91,11 +93,41 @@ function frame(dt) {
   if (!G.RM) { const r = R(3); for (let i = 0; i < 9; i++) { const a = r() * TAU + t * .3, d = (50 + r() * 34) * L.sc, tw = .5 + .5 * Math.sin(t * 3 + i * 2); g.fillStyle = `rgba(255,246,214,${tw * .8})`; g.beginPath(); g.arc(L.fx + Math.cos(a) * d, L.floor - 56 * L.sc + Math.sin(a) * d * .9, 1.4 + tw * 1.4, 0, TAU); g.fill(); } }
   G.paper(g, .3);
 }
+function choose(key, id) { G.setLook(key, id); spin = 1; tone(784, .1, 'sine', .05); tone(1047, .16, 'sine', .04, .07); render(); if (R3 && !G.RM) { const at = R3.at('stand'); R3.fx.burst('spark', R3.world([at.x, at.y + 9, at.z + 1]), 16, 2.6); } }
+/* ------------------------------------------------------------------ the same room as a stage set (rooms3d.js)
+   The model is the dressing room. This stands her on the stand, hangs her own clothes on the rail (each can be tapped to put it on),
+   and shows her face in the mirror so the make-up can be seen. */
+let R3 = null;
+function set3() {
+  const R = R3, my = R.my, T3 = R.T3; my.cam = '';
+  R.tap = () => {};
+  if (my.made) return; my.made = true;
+  const at = R.at('stand'); my.j = R.person('j', { at: [at.x, at.y, at.z], h: 19, turn: .35, state: { dir: 1, outfit: 'coat' } });
+  /* the rail: one garment for each outfit, in its own colours */
+  const a = R.at('rail0'), b = R.at('rail1'), outs = G.wardrobe.outfit.filter(o => o.c), col = c => new T3.Color(c).convertSRGBToLinear();
+  my.rail = outs.map((o, i) => { const grp = new T3.Group(), u = outs.length > 1 ? i / (outs.length - 1) : .5, len = 7 + (i % 3) * 2.4; grp.position.set(a.x + (b.x - a.x) * u, a.y, a.z); R.root.add(grp);
+    const hook = new T3.Mesh(new T3.TorusGeometry(.34, .06, 5, 12, Math.PI * 1.4), new T3.MeshStandardMaterial({ color: 0xd9a03c, metalness: .3, roughness: .4 })); hook.position.y = .2; grp.add(hook);
+    const bar = new T3.Mesh(new T3.BoxGeometry(2.7, .16, .2), new T3.MeshStandardMaterial({ color: col('#b98a58') })); bar.position.y = -.5; grp.add(bar);
+    const body = new T3.Mesh(new T3.CylinderGeometry(1.25, 1.75, len, 14, 1), new T3.MeshStandardMaterial({ color: col(o.c.top), roughness: .8 })); body.scale.z = .22; body.position.y = -.6 - len / 2; body.castShadow = true; grp.add(body);
+    if (o.c.dark || o.c.trim) { const band = new T3.Mesh(new T3.CylinderGeometry(1.34, 1.42, .5, 14, 1), new T3.MeshStandardMaterial({ color: col(o.c.trim || o.c.dark), roughness: .8 })); band.scale.z = .24; band.position.y = -.6 - len * .34; grp.add(band); }
+    grp.rotation.y = (i % 2 ? 1 : -1) * .12; return { o, grp, z0: a.z, out: 0, hot: R.hot(body, { name: 'out:' + o.id, tip: o.name, pad: 1.1, tap: () => choose('outfit', o.id) }) }; });
+  /* the mirror: her face close up */
+  { const c = document.createElement('canvas'); c.width = c.height = 360; my.mir = { c, g: c.getContext('2d') }; my.mir.fr = R.hang('mirror', c, { tap: () => { tab = 'make'; render(); tone(660, .08, 'sine', .04); }, tip: 'Make-up' }); if (my.mir.fr) { my.mir.fr.mesh.material.transparent = true; my.mir.fr.mesh.material.alphaTest = .5; } }
+}
+function frame3(dt) {
+  const R = R3, my = R.my, t = G.time, tall = G.H > G.W, st = my.j.state; st.dir = spin > .5 ? -1 : 1; st.phase = spin * 6; st.walk = spin > 0 ? .6 : 0;
+  for (const q of my.rail) { const on = G.look.outfit === q.o.id; q.out += ((on ? 1 : 0) - q.out) * (1 - Math.exp(-dt * 8)); q.grp.position.z = q.z0 + q.out * 1.3; q.grp.rotation.z = Math.sin(t * 1.2 + q.grp.position.x) * .02 * (G.RM ? 0 : 1); }
+  { const g = my.mir.g, mr = 176, hr = mr * .62; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 360, 360); g.save(); g.beginPath(); g.arc(180, 180, mr, 0, TAU); g.clip(); const mg = g.createLinearGradient(0, 0, 0, 360); mg.addColorStop(0, '#dcecf2'); mg.addColorStop(1, '#f6eee6'); g.fillStyle = mg; g.fillRect(0, 0, 360, 360);
+    g.fillStyle = G.people.j.skin; g.fillRect(180 - hr * .9, 180 + hr * 1.5, hr * 1.8, mr); G.headFront(g, 'j', { x: 180, y: 180 - hr * .08, r: hr, len: hr * 2.6, blink: !G.RM && (t % 3.4) < .13 });
+    g.fillStyle = 'rgba(255,255,255,.2)'; g.beginPath(); g.moveTo(180 - mr * .7, 4); g.lineTo(180 - mr * .3, 4); g.lineTo(4, 180 + mr * .2); g.lineTo(4, 180 - mr * .3); g.fill(); g.restore(); if (my.mir.fr && my.mir.fr.tex) my.mir.fr.tex.needsUpdate = true; }
+  { const want = tall ? 't' : 'w'; if (my.cam !== want) { my.cam = want; const at = R.at('stand'); if (tall) R.focus([at.x - 4.5, 14, at.z], .7, 0); else R.home(); R.snap(); } }
+  R.frame(dt);
+}
 function render() {
   const body = $('wbody'); body.textContent = '';
   for (const [key, title] of TABS[tab]) {
     const h = document.createElement('h3'); h.textContent = title; body.append(h); const row = document.createElement('div'); row.className = 'chips';
-    for (const o of G.wardrobe[key]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-pressed', G.look[key] === o.id); const sw = o.sw || (o.c && o.c.top); if (sw) { const d = document.createElement('span'); d.className = 'sw'; d.style.background = sw; b.append(d); } b.append(o.name); b.addEventListener('click', () => { G.setLook(key, o.id); spin = 1; tone(784, .1, 'sine', .05); tone(1047, .16, 'sine', .04, .07); render(); }); row.append(b); }
+    for (const o of G.wardrobe[key]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-pressed', G.look[key] === o.id); const sw = o.sw || (o.c && o.c.top); if (sw) { const d = document.createElement('span'); d.className = 'sw'; d.style.background = sw; b.append(d); } b.append(o.name); b.addEventListener('click', () => choose(key, o.id)); row.append(b); }
     body.append(row);
   }
   for (const b of document.querySelectorAll('#wtabs button')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
@@ -104,8 +136,8 @@ for (const b of document.querySelectorAll('#wtabs button')) b.addEventListener('
 $('wdone').addEventListener('click', () => G.go('map'));
 G.scenes.wardrobe = {
   frame, resize: layout,
-  enter() { active = true; $('wui').hidden = false; layout(); render(); if (document.fonts && document.fonts.load) document.fonts.load('700 14px Nunito'); },
-  leave() { active = false; $('wui').hidden = true; },
-  debug: { get L() { return L; } }
+  enter() { active = true; $('wui').hidden = false; R3 = G.room3 ? G.room3.open('wardrobe', 'A dressing room: Jana on a low stand, her clothes on a rail behind her, a dressing table and a mirror ringed with bulbs that shows her face. The clothes on the rail and the mirror can be tapped.') : null; if (R3) set3(); layout(); render(); if (document.fonts && document.fonts.load) document.fonts.load('700 14px Nunito'); },
+  leave() { active = false; $('wui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { get L() { return L; }, get R3() { return R3; } }
 };
 })();
