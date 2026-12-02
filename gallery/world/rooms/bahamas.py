@@ -122,12 +122,12 @@ def marina(b, cx):
 
 def build():
     random.seed(242); W, D, H = 470, 60, 30; begin(W, D, H); b = Build()
-    b.box(wa('#27a4c4'), 0, 6, -3, W + 40, 96, 3)                                                                                 # the sea
-    for k in range(60): x = random.uniform(-W / 2, W / 2); y = random.uniform(-20, 40); b.box(pl('#c9f2ee'), x, y, .02, random.uniform(1.4, 4), .12, .02)
+    b.box(wa('#27a4c4'), 0, -14, -3, W + 200, 150, 3)                                                                                 # the sea
+    for k in range(80): x = random.uniform(-W / 2 - 60, W / 2 + 60); y = random.uniform(-60, 44); b.box(pl('#c9f2ee'), x, y, .02, random.uniform(1.4, 4), .12, .02)
     stops = {sid: X(px) for sid, px in STOPS}
     villa(b, stops['home'], False); cafe(b, stops['cafe']); sandbar(b, stops['water']); nap(b, stops['nap']); frog(b, stops['frog']); villa(b, stops['sunset'], True); marina(b, stops['marina'])
     for sid, x in stops.items(): mark('s_' + sid, x, LANE, 0)
-    for x, y, s in ((-150, 30, 1.2), (-92, 34, .8), (-34, 30, 1), (22, 36, .7), (82, 31, 1.1), (145, 35, .9), (205, 30, 1)):          # far-off cays, to give the water some distance
+    for x, y, s in ((-150, 30, 1.2), (-92, 34, .8), (-34, 30, 1), (22, 36, .7), (82, 31, 1.1), (145, 35, .9), (243, 33, 1), (-246, 32, .9)):          # far-off cays, to give the water some distance
         with b.at(x, y, 0, sy=.5, s=s): b.lathe(M('sand', '#eadfb8'), 0, 0, 0, [(7, -.4), (5.6, .3), (0, .9)], 16)
         palm(b, x + 1, y, .5, 5.5 * s, .2, rz=random.uniform(0, 6), nuts=False); bush(b, x - 2.4 * s, y, .4, .7 * s, '#4f9a50')
     b.done('room')

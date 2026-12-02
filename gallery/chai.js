@@ -39,6 +39,7 @@ const ell = (g, x, y, rx, ry, a0 = 0, a1 = TAU) => { g.beginPath(); g.ellipse(x,
 /* ------------------------------------------------------------------ the room */
 function layout() {
   S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S;
+  if (R3) { const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 96 : 50, r: 0, b: tall ? 150 : 110 }; R3.size(); R3.my.cam = ''; }
   L = { wide: VW >= 760, cxm: VW / 2, ct: VH - 420, base: VH - 284, trayY: VH - 166, K: 1.3 };
   const key = `${Math.round(VW)}x${Math.round(VH)}`; if (!SPR || SPR.key !== key) SPR = { key, room: G.spr(VW, VH, drawRoom, clamp(S * G.DPR, 1, 2.5)) };
   $('cui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
@@ -230,7 +231,7 @@ function chips() {
   const on = id => s === 'spice' ? !!C.spices[id] : s === 'moka' ? C.shots === id : s === 'milk' ? C.milk === id : s === 'foam' ? !!C.foamAdd[id] : false;
   return list.map((o, i) => ({ ...o, kind, x: VW / 2 + ((two ? i % per : i) - (per - 1) / 2) * cw, y: L.trayY + (two ? ((i / per | 0) ? 42 : -42) : 0), w: cw - 8, h: two ? 76 : 122, sc: two ? .8 : 1.15, on: on(o.id) }));
 }
-function say(text, x, y) { says.push({ text, x: clamp(x, 110, VW - 110), y, life: 2.2 }); }
+function say(text, x, y) { if (R3) { R3.say(R3.world([R3.my.sx, CT3 + 8.6, R3.my.sz]), text, 2.2); return; } says.push({ text, x: clamp(x, 110, VW - 110), y, life: 2.2 }); }
 function drop(cols, n) { if (G.RM) return; for (let i = 0; i < n; i++) parts.push({ x: L.cxm + (Math.random() - .5) * 90, y: L.base - 190 - Math.random() * 40, vx: (Math.random() - .5) * 30, vy: 60 + Math.random() * 60, life: .7, c: cols[Math.random() * cols.length | 0], s: 2 + Math.random() * 2 }); }
 function setStep(s) {
   C.step = s; const key = s === 'moka' && C.lit ? (C.brew >= 1 ? 'ready' : 'brew') : s; $('cstep').textContent = STEP[key];
@@ -289,7 +290,8 @@ function tag(g, text, x, y, a) {
 }
 function frame(dt) {
   if (!L || !SPR) return;
-  update(dt);
+  if (!R3 && !touched && C.step === 'spice' && $('cdone').hidden && G.room3 && G.room3.ready('chai')) { G.scenes.chai.leave(); G.scenes.chai.enter(); return; }
+  update(dt); if (R3) { frame3(dt); return; }
   const t = G.time, g = cx, s = C.step, x = L.cxm, b = L.base;
   g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   g.drawImage(SPR.room, 0, 0, VW, VH);
@@ -329,10 +331,91 @@ function frame(dt) {
   G.paper(g, .26);
 }
 
+/* ------------------------------------------------------------------ the same counter as a stage set (rooms3d.js)
+   The model is the counter and everything on it. This fills the pan and the glass, lights the stove, lifts and tips the things that pour,
+   and puts what is on offer on a row of buttons instead of the painted board (the jars and cartons themselves can be tapped too). */
+let R3 = null, touched = false, TRAY = null;
+const CT3 = 9, GH = 7, RT = 1.95, RB = 1.55, SW3 = { rose: '#e98fa6', saffron: '#d9541a', cinnamon: '#8f5226', cardamom: '#9db86a', cheese: '#ffedc0', salt: '#fbfaf4', fsaffron: '#f6cb5e' };
+const lin3 = c => [Math.pow(c[0] / 255, 2.2), Math.pow(c[1] / 255, 2.2), Math.pow(c[2] / 255, 2.2)];
+function pick3(c) {
+  const R = R3, my = R.my, was = C.step === 'spice' && !!C.spices[c.id]; pick(c);
+  if (C.step === 'spice' && C.spices[c.id] && !was) { const m = R.mover('sp_' + c.id); if (m) m.kick = 1; if (!G.RM) R.fx.burst('crumb', R.world([my.sx + (Math.random() - .5), CT3 + 7, my.sz]), 12, .7, { c: lin3(hex(SW3[c.id])) }); }
+  if (c.kind === 'one' && C.step === 'milk') { const m = R.mover('mk_' + c.id); if (m) m.kick = 1; }
+}
+function tray3() {
+  if (!TRAY) { const el = document.createElement('div'); el.id = 'ctray'; el.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:var(--paper);border-radius:18px;padding:10px 12px;max-width:min(620px,94vw);box-shadow:0 6px 18px rgba(40,22,12,.25);pointer-events:auto;align-self:center;margin-bottom:10px'; $('cbar').insertBefore(el, $('cnext')); TRAY = { el, key: '' }; }
+  const cs = chips(), key = C.step + '|' + cs.map(c => c.id + (c.on ? 1 : 0)).join(','); if (TRAY.key === key) return; TRAY.key = key; TRAY.el.textContent = ''; TRAY.el.hidden = !cs.length;
+  for (const c of cs) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; if (c.kind !== 'act') b.setAttribute('aria-pressed', c.on); const sw = SW3[c.id] || (MILK[c.id] && MILK[c.id][2]); if (sw) { const d = document.createElement('span'); d.className = 'sw'; d.style.background = sw; b.append(d); } b.append(c.label); b.addEventListener('click', () => { touched = true; pick3(c); }); TRAY.el.append(b); }
+}
+function set3() {
+  const R = R3, my = R.my, T3 = R.T3, N = R.named; my.cam = '';
+  R.tap = name => { if (!$('cdone').hidden) return; touched = true; const m = /^(spice|milk):(\w+)$/.exec(name);
+    if (m) { const c = chips().find(q => q.id === m[2]); if (c && ((m[1] === 'spice' && C.step === 'spice') || (m[1] === 'milk' && C.step === 'milk'))) pick3(c); else tone(520, .05, 'triangle', .03); }
+    else if (name === 'stove') act(); };
+  if (my.made) return; my.made = true; const st = R.at('stove'), gl = R.at('glass'); my.sx = -5; my.sz = st.z; my.gx0 = 2.6; my.gz = gl.z; my.v = new T3.Vector3();
+  for (const k of ['hob', 'flame', 'pan', 'moka']) N[k].position.x = my.sx;
+  const std = (c, o) => new T3.MeshStandardMaterial(Object.assign({ color: c, roughness: .45 }, o));
+  /* what is in the pan: the chai, and the froth that comes up as it boils */
+  my.tea = new T3.Mesh(new T3.CircleGeometry(3.3, 32).rotateX(-Math.PI / 2), std(0xa8642e)); my.tea.receiveShadow = true; N.pan.add(my.tea);
+  my.froth = new T3.Mesh(new T3.RingGeometry(1.2, 3.3, 32).rotateX(-Math.PI / 2), std(0xe6c9a0, { transparent: true, opacity: 0, roughness: .9 })); my.froth.position.y = .03; my.tea.add(my.froth);
+  my.spill = new T3.Mesh(new T3.RingGeometry(3.3, 5.6, 36).rotateX(-Math.PI / 2), std(0xd9a86a, { transparent: true, opacity: .9, roughness: .8 })); my.spill.position.set(my.sx, CT3 + .68, my.sz); my.spill.visible = false; R.root.add(my.spill);
+  /* the glass: its shell, the ice, up to three layers of drink and the foam, and a striped straw when it is done */
+  { const g = my.glass = new T3.Group(); g.position.set(my.gx0, CT3, my.gz); R.root.add(g);
+    const shell = new T3.Mesh(new T3.LatheGeometry([new T3.Vector2(0, .02), new T3.Vector2(RB, .02), new T3.Vector2(RT, GH), new T3.Vector2(RT - .08, GH), new T3.Vector2(RB - .06, .14), new T3.Vector2(0, .14)], 28), std(0xeef8fb, { transparent: true, opacity: .26, roughness: .06, depthWrite: false, side: T3.DoubleSide })); shell.renderOrder = 6; g.add(shell);
+    my.lay = [0, 1, 2, 3].map(() => { const m = new T3.Mesh(new T3.CylinderGeometry(1, 1, 1, 28, 1), std(0xffffff, { roughness: .3 })); m.geometry.translate(0, .5, 0); m.visible = false; m.renderOrder = 4; g.add(m); return m; });
+    const r = G.R(5); my.ice = Array.from({ length: 7 }, (q, i) => { const s = .8 + r() * .3, m = new T3.Mesh(new T3.BoxGeometry(s, s, s), std(0xf4fbfd, { transparent: true, opacity: .5, roughness: .1, depthWrite: false })); m.position.set((r() - .5) * 1.7, .7 + i * .82, (r() - .5) * 1.7); m.rotation.set(r() * 3, r() * 3, r() * 3); m.renderOrder = 5; g.add(m); return m; });
+    my.straw = new T3.Mesh(new T3.CylinderGeometry(.16, .16, 9.4, 8), std(0xf6ecd6)); my.straw.position.set(.5, 5.4, 0); my.straw.rotation.z = -.2; my.straw.visible = false; g.add(my.straw);
+    for (let i = 0; i < 6; i++) { const b = new T3.Mesh(new T3.CylinderGeometry(.17, .17, .5, 8), std(0xc9463b)); b.position.y = -3.6 + i * 1.5; my.straw.add(b); }
+    g.traverse(o => { if (o.isMesh && o !== shell) o.castShadow = true; }); }
+  /* a bar under whatever is being waited on */
+  my.meter = R.actor({ at: [0, CT3 + .2, my.sz + 6.2], w: 9.6, h: 1.4, cw: 384, ch: 56, shadow: false, turn: 0, draw: g => { g.scale(2.2, 2.2); meter(g, 87, 13, my.mv || 0, null); } }); my.meter.mesh.rotation.x = -.5; my.meter.mesh.visible = false;
+  my.ring = new T3.Mesh(new T3.RingGeometry(1, 1.08, 48), new T3.MeshBasicMaterial({ color: 0xfffadc, transparent: true, opacity: .8, depthTest: false, toneMapped: false, side: T3.DoubleSide })); my.ring.renderOrder = 8; R.root.add(my.ring);
+  /* the shaker is dragged up and down; the jug is held */
+  R.hot(N.shaker, { name: 'shaker', tip: 'Drag it up and down', pad: 1.5, drag: { start: (h, p) => { if (C.step !== 'shake' || !p) return; touched = true; C.drag = { y0: p.y, last: p.y, off: 0 }; }, move: (h, p) => { if (!C.drag || !p) return; const d = Math.abs(p.y - C.drag.last) * 18; C.drag.last = p.y; C.drag.off = clamp(-(p.y - C.drag.y0) * 18, -70, 50); C.shake = Math.min(1, C.shake + d / 1100); if (d > 6) tone(1500 + Math.random() * 1400, .03, 'triangle', .03); }, end: () => { C.drag = null; } } });
+  R.hot(N.jug, { name: 'jug', tip: 'Hold to whip', pad: 1.4, drag: { start: () => { if (C.step === 'foam') { touched = true; C.holding = true; } }, end: () => { C.holding = false; } } });
+  my.pos = { shaker: new T3.Vector3(7.2, CT3, my.gz + .4), jug: new T3.Vector3(8.4, CT3, my.gz + .4) }; my.acc = 0;
+}
+function pour3(x, y, col, w) { const R = R3, my = R.my; if (G.RM) return; my.acc += 1.6; while (my.acc > 1) { my.acc -= 1; R.fx.spawn('pour', R.world(my.v.set(x + (Math.random() - .5) * .3, y + Math.random() * .6, my.gz + (Math.random() - .5) * .3)), { c: lin3(col), s: w }); } }
+function frame3(dt) {
+  const R = R3, my = R.my, N = R.named, t = G.time, s = C.step, tall = G.H > G.W * 1.05, k = 1 - Math.exp(-dt * 9), still = G.RM ? 0 : 1, cooking = s === 'spice' || s === 'boil', mok = s === 'moka', later = !cooking && !mok;
+  tray3();
+  /* the stove, and what stands on it */
+  const lit = cooking ? C.flame : mok && C.lit && C.brew < 1; N.flame.visible = lit; for (const e of R.emit('flame')) e.on = lit ? 1 : 0;
+  N.pan.visible = cooking; N.moka.visible = mok; N.pan.position.y = lerp(N.pan.position.y, CT3 + 1.1 + (C.lifted ? 1.5 : 0), k); R.mover('pan').hot.on = cooking; R.mover('moka').hot.on = mok;
+  for (const e of R.emit('pan', 'steam')) e.on = cooking ? .5 + C.level : 0; for (const e of R.emit('moka', 'steam')) e.on = mok && C.brew > .5 ? 1 : 0;
+  if (cooking) { const lv = clamp(C.level, 0, 1.02), c = lin3(chaiCol()); my.tea.position.y = lerp(1.2, 3.8, lv) + (s === 'boil' && !C.lifted ? Math.sin(t * 18) * .03 * lv * still : 0); my.tea.material.color.setRGB(c[0], c[1], c[2]); my.froth.material.opacity = sm(C.level, .6, .95) * .85; my.froth.scale.setScalar(1 - .5 * sm(C.level, .6, 1));
+    if (s === 'boil' && !C.lifted && !C.over && !G.RM && Math.random() < dt * (2 + C.level * 9)) R.fx.burst('bubble', R.world([my.sx + (Math.random() - .5) * 4, CT3 + 1.1 + my.tea.position.y, my.sz + (Math.random() - .5) * 4]), 1, .2); }
+  my.spill.visible = C.over > 0 && cooking; if (my.spill.visible) my.spill.scale.setScalar(.62 + .38 * C.over);
+  /* the glass and what is in it */
+  { const g = my.glass, gx = my.gx0 + C.gx / 22; g.visible = later; g.position.x = gx; let y = .16; const ls = C.inShaker ? [] : layersOf();
+    my.lay.forEach((m, i) => { const l = i < 3 ? ls[i] : null, f = i < 3 ? (l ? l.f : 0) : (C.inShaker ? 0 : .13 * C.D.foam), c = i < 3 ? (l ? lin3(l.c) : null) : lin3(foamCol()); m.visible = f > .004; if (!m.visible) return; const h = f * (GH - .5), r0 = lerp(RB, RT, y / GH) - .1, r1 = lerp(RB, RT, (y + h) / GH) - .1; m.position.y = y; m.scale.set((r0 + r1) / 2, h, (r0 + r1) / 2); m.material.color.setRGB(c[0], c[1], c[2]); m.material.emissive.setRGB(c[0] * .12, c[1] * .12, c[2] * .12); y += h; });
+    my.top = CT3 + y; my.straw.visible = s === 'done';
+    if (s === 'pour') { const p = C.pour, col = p < .33 ? chaiCol() : p < .68 ? hex(MILK[C.milk][0]) : hex('#3b2318'); if ((p > .01 && p < .3) || (p > .35 && p < .65) || (p > .7 && p < .99)) pour3(gx + (p < .33 ? -.6 : p < .68 ? 0 : .6), CT3 + GH + 5, col, p > .68 ? .7 : 1); }
+    /* the shaker: shaken where it stands, then tipped over the glass */
+    const sh = s === 'shake' || s === 'spour', sp = C.spour, tip = sh ? sm(sp, 0, .25) * (1 - sm(sp, .85, 1)) : 0; N.shaker.visible = s === 'mode' || sh; R.mover('shaker').hot.on = s === 'shake';
+    N.shaker.position.set(my.pos.shaker.x - tip * 3.1 + (C.drag ? Math.sin(t * 40) * .06 * still : 0), CT3 - C.shY / 18 + tip * 8.6, my.pos.shaker.z); N.shaker.rotation.z = tip * 2;
+    if (s === 'spour' && sp > .15 && sp < .9) pour3(gx + .5, CT3 + GH + 3.6, layersOf()[0].c, 1);
+    /* the jug: held to whip, then tipped over the glass */
+    const fo = s === 'foam' || s === 'fpour', fp = C.fpour, ft = s === 'fpour' ? sm(fp, 0, .25) * (1 - sm(fp, .85, 1)) : 0; N.jug.visible = fo; R.mover('jug').hot.on = s === 'foam';
+    N.jug.position.set(my.pos.jug.x - ft * 4.2 + (C.holding ? Math.sin(t * 70) * .05 * still : 0), CT3 + ft * 9.6, my.pos.jug.z); N.jug.rotation.z = ft * 1.75;
+    if (s === 'fpour' && fp > .2 && fp < .9) pour3(gx + .5, CT3 + GH + 4, foamCol(), 1.3);
+    if (s === 'done' && !G.RM && Math.random() < dt * 5) R.fx.burst('spark', R.world([gx + (Math.random() - .5) * 7, CT3 + 2 + Math.random() * 8, my.gz + (Math.random() - .5) * 2]), 1, .2); }
+  /* the milks: the one chosen stands forward */
+  for (const id in MILK) { const o = N['mk_' + id]; if (o) o.position.z = lerp(o.position.z, (my.mz == null ? (my.mz = o.position.z) : my.mz) + (C.milk === id && !cooking && !mok ? 1.5 : 0), k); }
+  /* a bar for whatever is being waited on, and a ring round whatever wants tapping */
+  { const show = (mok && C.lit && C.brew < 1) ? [C.brew, my.sx] : s === 'shake' ? [C.shake, my.pos.shaker.x] : s === 'foam' && C.whip > 0 ? [C.whip, my.pos.jug.x] : null; my.meter.mesh.visible = !!show; if (show) { my.mv = show[0]; my.meter.mesh.position.x = show[1]; }
+    const pu = .5 + .5 * Math.sin(t * 5), want = (s === 'boil' && C.level > .72 && !C.lifted && !C.over) || (mok && C.brew >= 1) ? [my.sx, CT3 + 4, my.sz, 5.4] : s === 'shake' && !C.drag && C.shake < .05 ? [my.pos.shaker.x, CT3 + 4, my.pos.shaker.z, 4.6] : s === 'foam' && !C.holding && C.whip < .05 ? [my.pos.jug.x, CT3 + 3, my.pos.jug.z, 4.2] : null;
+    my.ring.visible = !!want; if (want) { my.ring.position.set(want[0], want[1], want[2]); my.ring.quaternion.copy(R.camera.quaternion); my.ring.scale.setScalar(want[3] * (1 + .05 * pu)); my.ring.material.opacity = .5 + .4 * pu; } }
+  /* the view: the stove while something is on it, then the glass */
+  { const want = (tall ? 't' : 'w') + (later ? 'g' : 's'); if (my.cam !== want) { my.cam = want; if (tall) R.focus([later ? 4.6 : my.sx, CT3 + 4.6, 0], .44, 0); else R.focus([later ? 3 : -2.5, CT3 + 5, 0], .72, 0); } }
+  N.moth.position.set((later ? 0 : my.sx - 7) + Math.sin(t * .8) * .9, CT3 + 9 + Math.sin(t * 2.1) * .5, 2);
+  R.frame(dt);
+}
+
 /* ------------------------------------------------------------------ input and wiring */
 const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S]; };
 cv.addEventListener('pointerdown', e => {
-  if (!active || !L || !$('cdone').hidden) return; const [px, py] = pt(e), s = C.step;
+  if (!active || R3 || !L || !$('cdone').hidden) return; touched = true; const [px, py] = pt(e), s = C.step;
   const c = chips().find(c => Math.abs(px - c.x) < c.w / 2 + 3 && Math.abs(py - c.y) < c.h / 2 + 3); if (c) { pick(c); return; }
   const x = L.cxm + (px - L.cxm) / L.K, y = L.base + 18 + (py - L.base - 18) / L.K;
   if ((s === 'boil' || s === 'moka') && Math.abs(x - L.cxm) < 130 && y > L.base - 210 && y < L.base + 30) { act(); return; }
@@ -340,7 +423,7 @@ cv.addEventListener('pointerdown', e => {
   if (s === 'foam' && Math.abs(x - (L.cxm + 84)) < 80 && y > L.base - 220 && y < L.base + 40) { C.holding = true; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* fine without capture */ } e.preventDefault(); }
 });
 cv.addEventListener('pointermove', e => {
-  if (!active || !C.drag) return; const [, y] = pt(e), d = Math.abs(y - C.drag.last);
+  if (!active || R3 || !C.drag) return; const [, y] = pt(e), d = Math.abs(y - C.drag.last);
   C.drag.last = y; C.drag.off = clamp(y - C.drag.y0, -70, 50); C.shake = Math.min(1, C.shake + d / 1100);
   if (d > 6) tone(1500 + Math.random() * 1400, .03, 'triangle', .03);
 });
@@ -348,22 +431,22 @@ const letGo = () => { C.drag = null; C.holding = false; };
 cv.addEventListener('pointerup', letGo); cv.addEventListener('pointercancel', letGo);
 addEventListener('keydown', e => {
   if (!active || e.metaKey || e.ctrlKey || !$('cdone').hidden) return;
-  const cs = chips(), i = '123456'.indexOf(e.key); if (i >= 0 && cs[i]) { pick(cs[i]); return; }
+  touched = true; const cs = chips(), i = '123456'.indexOf(e.key); if (i >= 0 && cs[i]) { if (R3) pick3(cs[i]); else pick(cs[i]); return; }
   if (e.key !== ' ' && e.key !== 'Enter') return; if (e.target && e.target.tagName === 'BUTTON') return; e.preventDefault();
   if (C.step === 'boil' || (C.step === 'moka' && C.brew >= 1)) act(); else if (C.step === 'shake') { if (!e.repeat) { C.shake = Math.min(1, C.shake + .13); C.shY = -40; tone(1500 + Math.random() * 1400, .03, 'triangle', .03); } } else if (C.step === 'foam') C.holding = true; else if (!$('cnext').hidden) next();
 });
 addEventListener('keyup', e => { if (active && (e.key === ' ' || e.key === 'Enter')) C.holding = false; });
 const soundLabel = () => { $('csound').textContent = G.sound ? 'Sound on' : 'Sound off'; $('csound').setAttribute('aria-pressed', G.sound); };
 $('csound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); });
-$('cnext').addEventListener('click', next);
+$('cnext').addEventListener('click', () => { touched = true; next(); });
 $('cleave').addEventListener('click', () => G.go('map'));
 $('cagain').addEventListener('click', () => { $('cdone').hidden = true; C = fresh(); steam.length = parts.length = says.length = 0; setStep('spice'); });
 $('cback').addEventListener('click', () => { $('cdone').hidden = true; C = fresh(); G.go('map'); });
 
 G.scenes.chai = {
   frame, resize: layout,
-  enter() { active = true; $('cui').hidden = false; layout(); setStep(C.step); soundLabel(); moth.x = L.cxm - 150; moth.y = L.base - 210; if (document.fonts && document.fonts.load) document.fonts.load('700 14px Nunito'); },
-  leave() { active = false; letGo(); $('cui').hidden = true; },
-  debug: { get C() { return C; }, get L() { return L; }, get S() { return S; }, chips, next, act, pick }
+  enter() { active = true; touched = false; $('cui').hidden = false; R3 = G.room3 ? G.room3.open('chai', 'A morning counter: the stove and its pan, the moka pot, jars of spice, cartons of milk, a shaker and a jug. What is on the stove, the jars, the cartons, the shaker and the jug can be tapped.') : null; layout(); if (R3) set3(); if (TRAY) TRAY.el.hidden = true, TRAY.key = ''; setStep(C.step); soundLabel(); moth.x = L.cxm - 150; moth.y = L.base - 210; if (document.fonts && document.fonts.load) document.fonts.load('700 14px Nunito'); },
+  leave() { active = false; letGo(); $('cui').hidden = true; if (R3) { R3.close(); R3 = null; } if (TRAY) TRAY.el.hidden = true; },
+  debug: { get R3() { return R3; }, pick3: c => pick3(c), get C() { return C; }, get L() { return L; }, get S() { return S; }, chips, next, act, pick }
 };
 })();

@@ -315,7 +315,7 @@ function set3() {
   /* the day: a sky the page repaints, a sun that goes down behind the water, stars */
   { const c = document.createElement('canvas'); c.width = 4; c.height = 160; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; my.sky = { g: c.getContext('2d'), tex }; R.scene.background = tex; }
   { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,252,236,1)'); gr.addColorStop(.16, 'rgba(255,244,214,.95)'); gr.addColorStop(.24, 'rgba(255,224,180,.4)'); gr.addColorStop(1, 'rgba(255,214,160,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    my.sun = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, fog: false })); my.sun.scale.setScalar(46); R.root.add(my.sun); }
+    my.sun = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, fog: false })); my.sun.scale.setScalar(30); R.root.add(my.sun); }
   { const r = G.R(41), n = 120, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = (r() - .5) * 620; pos[i * 3 + 1] = 12 + r() * 70; pos[i * 3 + 2] = -90; } const geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.BufferAttribute(pos, 3));
     my.stars = new T3.Points(geo, new T3.PointsMaterial({ color: 0xfffaeb, size: 2.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false })); R.root.add(my.stars); }
   my.base = { sun: R.sun.color.clone(), sunI: R.sun.intensity, hemi: R.hemi.color.clone(), hemiI: R.hemi.intensity, gold: new T3.Color(0xffc27a), pink: new T3.Color(0xff9aa8), night: new T3.Color(0x7f92ff) }; my.lamps = -1;
@@ -338,7 +338,7 @@ function frame3(dt) {
   { const key = Math.round(T * 200) + ''; if (key !== my.skyKey) { my.skyKey = key; const g = my.sky.g, sg = g.createLinearGradient(0, 0, 0, 160); sg.addColorStop(0, rgb(k4(SKY.top, T))); sg.addColorStop(.5, rgb(k4(SKY.mid, T))); sg.addColorStop(.86, rgb(k4(SKY.hor, T))); sg.addColorStop(1, rgb(k4(SEA.b, T))); g.fillStyle = sg; g.fillRect(0, 0, 4, 160); my.sky.tex.needsUpdate = true;
       R.sun.color.copy(my.base.sun).lerp(my.base.gold, gold * .6).lerp(my.base.pink, pink * .65).lerp(my.base.night, night * .7); R.sun.intensity = my.base.sunI * (1 - .12 * pink - .6 * night); R.hemi.color.copy(my.base.hemi).lerp(my.base.gold, gold * .3).lerp(my.base.pink, pink * .45).lerp(my.base.night, night * .6); R.hemi.intensity = my.base.hemiI * (1 - .1 * pink - .5 * night); }
     const lamps = Math.round(Math.max(night, lit) * 40) / 40; if (lamps !== my.lamps) { my.lamps = lamps; R.relight(lamps); }
-    const sx = R.cam.t.x / R.K + 20 - 12 * T, sy = lerp(52, -6, sm(T / .9)); my.sun.position.set(sx, sy, -80); my.sun.material.opacity = sm(sy, -5, 6) * (1 - night); my.sun.material.color.setRGB(1, 1 - .25 * pink, 1 - .35 * pink); my.stars.material.opacity = night * (.8 + .2 * Math.sin(t * 2.1) * st); }
+    const sx = R.cam.t.x / R.K + 20 - 12 * T, sy = lerp(52, -6, sm(T / .9)); my.sun.position.set(sx, sy, -80); my.sun.material.opacity = .85 * sm(sy, -5, 6) * (1 - night); my.sun.material.color.setRGB(1, 1 - .25 * pink, 1 - .35 * pink); my.stars.material.opacity = night * (.8 + .2 * Math.sin(t * 2.1) * st); }
   R.frame(dt);
 }
 
