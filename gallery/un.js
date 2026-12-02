@@ -30,6 +30,7 @@ function layout() {
   L = { wide, cxm, gw, gt, gb, sw: wide ? 150 : 96, sh: wide ? 96 : 76, sy: gb - (wide ? 150 : 130), desk: VH - 196, jx: cxm - (wide ? 120 : 84), fx: cxm + (wide ? 120 : 84) };
   const key = `${Math.round(VW)}x${Math.round(VH)}`; if (!SPR || SPR.key !== key) SPR = { key, hall: G.spr(VW, VH, drawHall, clamp(S * G.DPR, 1, 2.5)) };
   $('uui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
+  if (R3) { const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 118 : 50, r: 0, b: tall ? 64 : 50 }; R3.size(); R3.my.ph = ''; }
 }
 function drawHall(g, w, h) {
   const r = R(1945), cxm = L.cxm, gw = L.gw, gt = L.gt, gb = L.gb;
@@ -87,20 +88,69 @@ function show() {
   vid.pause(); vid.hidden = photo; pic.hidden = !photo; $('unav').hidden = a.items.length < 2; $('up').disabled = view.i === 0; $('un').disabled = view.i === a.items.length - 1;
   if (photo) { vid.removeAttribute('src'); vid.load(); pic.alt = it.title; pic.src = `media/un_${it.id}.jpg`; } else { pic.removeAttribute('src'); vid.muted = !G.sound; vid.loop = true; vid.poster = `media/un_${it.id}.jpg`; vid.src = `media/un_${it.id}.mp4`; const p = vid.play(); if (p && p.catch) p.catch(() => { /* she can press play herself */ }); }
 }
-function closeView() { vid.pause(); vid.removeAttribute('src'); vid.load(); pic.removeAttribute('src'); $('uview').hidden = true; view = null; advance(); }
+function closeView() { const again = view && view.again; vid.pause(); vid.removeAttribute('src'); vid.load(); pic.removeAttribute('src'); $('uview').hidden = true; view = null; if (!again) advance(); }
 function advance() { if (U.i < AGENDA.length - 1) { U.i++; U.state = 'read'; U.vote = null; U.raise = 0; U.t = 0; setStep(); } }
 function update(dt) {
   const t = G.time; U.t += dt; U.gavel = Math.max(0, U.gavel - dt * 4);
   if (U.state === 'tally') {
     U.raise = Math.min(1, U.raise + dt * 3);
-    if (U.t > 1.1 && !U.banged) { U.banged = true; U.gavel = 1; U.done = U.i + 1; says.push({ text: U.i === AGENDA.length - 1 ? 'Adopted unanimously.' : LINES[U.vote], life: 2.4 }); tone(140, .12, 'square', .08); tone(110, .16, 'square', .06, .14); setStep(); }
+    if (U.t > 1.1 && !U.banged) { U.banged = true; U.gavel = 1; U.done = U.i + 1; { const text = U.i === AGENDA.length - 1 ? 'Adopted unanimously.' : LINES[U.vote]; if (R3) { R3.say(R3.world([0, 16.4, -14]), text, 2.4); if (!G.RM) R3.fx.burst('spark', R3.world([2.9, 10.9, -14.6]), 12, .5); } else says.push({ text, life: 2.4 }); } tone(140, .12, 'square', .08); tone(110, .16, 'square', .06, .14); setStep(); }
     if (U.t > 3 && $('uview').hidden && $('uend').hidden) { const a = AGENDA[U.i]; if (a.items.length) { view = { a, i: 0 }; $('uview').hidden = false; show(); $('uclose').focus(); } else if (!U.endShown) { U.endShown = true; U.state = 'over'; setStep(); $('uend').hidden = false; $('ustay').focus(); [523, 659, 784, 1047].forEach((f, i) => tone(f, .9, 'sine', .05, i * .22)); } }
   }
   for (let i = says.length - 1; i >= 0; i--) { says[i].life -= dt; if (says[i].life <= 0) says.splice(i, 1); }
   moth.x = L.cxm + Math.sin(t * .8) * 6; moth.y = L.gb - 62 + Math.sin(t * 2.1) * 5;
 }
+/* ------------------------------------------------------------------ the same hall as a stage set (rooms3d.js)
+   The model is the hall. This adds the two delegates behind their desk (painted, each on a cut-out whose lower edge the desk hides),
+   the chair and its gavel, what the two screens say, and on the wall a small frame for each resolution once it has been adopted. */
+let R3 = null;
+const PW = 200, PH = 250, PU = .058;
+function delegate3(g, who, t) {
+  const j = who === 'j', x = PW / 2, y = PH, d = j ? 1 : -1, k = G.people[who], raise = j ? (U.vote === 'favour' ? U.raise : 0) : U.raise, top = j ? (G.janaTop() ? G.janaTop().top : '#fdfbf4') : '#1c1c22';
+  if (raise > 0) { const hx = x - d * 64, hy = y - 96 - 86 * sm(raise) + Math.sin(t * 9) * 2 * raise * (G.RM ? 0 : 1); g.lineCap = 'round'; g.strokeStyle = j ? top : k.skin; g.lineWidth = 17; g.beginPath(); g.moveTo(x - d * 44, y - 46); g.lineTo(hx, hy + 22); g.stroke(); g.fillStyle = k.skin; g.beginPath(); g.arc(hx, hy + 8, 10.5, 0, TAU); g.fill(); }
+  g.fillStyle = top; g.beginPath(); g.moveTo(x - 56, y); g.quadraticCurveTo(x - 54, y - 62, x - 20, y - 66); g.lineTo(x + 20, y - 66); g.quadraticCurveTo(x + 54, y - 62, x + 56, y); g.closePath(); g.fill();
+  if (!j) { g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 1; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(x + i * 10, y - 62); g.lineTo(x + i * 11, y); g.stroke(); } }
+  g.fillStyle = k.skin; g.beginPath(); g.moveTo(x - 22, y - 66); g.quadraticCurveTo(x, y - 46, x + 22, y - 66); g.fill(); g.fillRect(x - 8, y - 86, 16, 22);
+  g.strokeStyle = '#2f62c0'; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 12, y - 68); g.lineTo(x + d * 3, y - 44); g.lineTo(x + 12, y - 68); g.stroke(); g.fillStyle = '#5f9fd8'; rr(g, x + d * 3 - 9, y - 46, 18, 23, 2); g.fill(); g.fillStyle = '#fdfbf4'; g.fillRect(x + d * 3 - 6, y - 42, 12, 9);
+  const expr = U.state === 'tally' ? (j && U.vote === 'against' ? 'smile' : 'joy') : 'smile';
+  G.headFront(g, who, { x, y: y - 114 + Math.sin(t * 1.6 + (j ? 0 : 1)) * 1.2 * (G.RM ? 0 : 1), r: 32, len: 78, expr, blink: !G.RM && ((t + (j ? 0 : 1.7)) % 3.6) < .12 });
+}
+function board3(s, title, big, col) {
+  const key = title + '|' + big; if (s.key === key) return; s.key = key; const g = s.g, w = 420, h = 252;
+  g.fillStyle = '#0b0c10'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#8fb4ff'; g.font = `800 30px ${UI}`; g.fillText(title, w / 2, h * .25);
+  g.fillStyle = col; let fs = 92; g.font = `800 ${fs}px ${UI}`; while (g.measureText(big).width > w - 40 && fs > 20) { fs -= 2; g.font = `800 ${fs}px ${UI}`; } g.fillText(big, w / 2, h * .63); if (s.fr && s.fr.tex) s.fr.tex.needsUpdate = true;
+}
+const busy = () => !$('uview').hidden || !$('uend').hidden;
+function set3() {
+  const R = R3, my = R.my, T3 = R.T3; my.ph = '';
+  R.tap = name => { if (busy()) return; if (name === 'favour' || name === 'against' || name === 'abstain') { vote(name); return; } if (name === 'gavel') { if (U.state !== 'tally') { U.gavel = 1; tone(140, .12, 'square', .08); } return; }
+    const m = /^frame:r(\d)$/.exec(name); if (m && +m[1] < U.done && U.state !== 'tally' && AGENDA[+m[1]].items.length) { view = { a: AGENDA[+m[1]], i: 0, again: true }; $('uview').hidden = false; show(); $('uclose').focus(); tone(660, .1, 'sine', .05); } };
+  if (my.made) { for (const s of my.scr) s.key = ''; return; } my.made = true; my.hung = [];
+  my.scr = [0, 1].map(i => { const c = document.createElement('canvas'); c.width = 420; c.height = 252; const s = { c, g: c.getContext('2d'), key: '' }; s.fr = R.hang('scr' + i, c, { tap: false }); return s; });
+  for (const who of ['j', 'f']) { const at = R.at(who === 'j' ? 'pj' : 'pf'); my[who] = R.actor({ at: [at.x, at.y, at.z], w: PW * PU, h: PH * PU, cw: PW * 3, ch: PH * 3, turn: .3, draw: (g, w, h, t) => { g.scale(3, 3); delegate3(g, who, t); } }); }
+  R.mover('gavel').after = m => { m.o.rotation.x = .28 + 1.06 * U.gavel; };
+  my.moth = R.actor({ at: [0, 13, -14], w: 2.6, h: 2.6, cw: 96, ch: 96, shadow: false, turn: 1, draw: (g, w, h, t) => { const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.translate(w / 2, h / 2); g.scale(1.9, 1.9); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill(); } }); my.moth.mesh.geometry.translate(0, -1.3, 0);
+  { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    my.mothGlow = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), color: 0xffd682, blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); my.mothGlow.scale.setScalar(4.8); my.mothGlow.renderOrder = 6; R.root.add(my.mothGlow); }
+}
+function frame3(dt) {
+  const R = R3, my = R.my, t = G.time, s = U.state, tally = s === 'tally' || s === 'over';
+  /* on a tall screen: close on the two of them and the chair, stepping back once the gavel has come down to show the wall */
+  { const v = G.H > G.W * 1.1 && !(tally && U.banged && U.t > 1.7) ? 'near' : 'set'; if (my.ph !== v) { my.ph = v; if (v === 'near') R.focus([0, 12.6, -5], .6, 0, 1.15); else R.home(); if (G.RM) R.snap(); } }
+  board3(my.scr[0], 'RESOLUTION', `${U.i + 1} / ${AGENDA.length}`, '#fbf6ea');
+  { const res = !tally ? ['THE VOTE', '· · ·', '#8fb4ff'] : U.vote === 'favour' ? ['IN FAVOUR', '2 – 0', '#7fe08a'] : U.vote === 'against' ? ['TIE, CHAIR DECIDES', '1 – 1', '#ffb53c'] : ['ONE ABSTENTION', '1 – 0', '#7fe08a']; board3(my.scr[1], res[0], res[1], res[2]); }
+  /* what has been adopted hangs on the wall from then on */
+  for (let i = 0; i < AGENDA.length; i++) { if (i >= U.done) { if (my.hung[i]) my.hung[i].mesh.visible = false; continue; } const it = AGENDA[i].items[0];
+    if (!my.hung[i]) { if (it) my.hung[i] = R.hang('r' + i, `media/un_${it.id}.jpg`, { tap: () => R.tap('frame:r' + i), play: it.media === 'clip' }); else { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#fbf3df'; g.fillRect(0, 0, 160, 160); g.fillStyle = '#d8504a'; g.beginPath(); g.moveTo(80, 124); g.bezierCurveTo(10, 78, 36, 28, 80, 58); g.bezierCurveTo(124, 28, 150, 78, 80, 124); g.fill(); my.hung[i] = R.hang('r' + i, c, { tap: false }); }
+      if (my.hung[i] && U.state === 'tally' && !G.RM) R.fx.burst('spark', my.hung[i].mesh.getWorldPosition(new R.T3.Vector3()), 12, .4); }
+    if (my.hung[i]) my.hung[i].mesh.visible = true; }
+  for (const k of ['favour', 'against', 'abstain']) R.mover('vote_' + k).hot.on = s === 'read';
+  my.moth.mesh.position.set(Math.sin(t * .8) * 1.4, 13 + Math.sin(t * 2.1) * .45, -14 + Math.cos(t * .6) * .6); my.mothGlow.position.copy(my.moth.mesh.position); my.mothGlow.material.opacity = .42 + .1 * Math.sin(t * 6);
+  R.frame(dt);
+}
 function frame(dt) {
-  if (!L || !SPR) return; update(dt);
+  if (!L || !SPR) return; if (!R3 && !busy() && U.state !== 'tally' && G.room3 && G.room3.ready('un')) { G.scenes.un.leave(); G.scenes.un.enter(); return; }
+  update(dt); if (R3) { frame3(dt); return; }
   const t = G.time, g = cx, cxm = L.cxm, a = AGENDA[U.i]; g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   g.drawImage(SPR.hall, 0, 0, VW, VH);
   /* the ring of lights, the glow on the gold */
@@ -142,8 +192,8 @@ vid.addEventListener('error', () => { if (!$('uview').hidden && vid.getAttribute
 
 G.scenes.un = {
   frame, resize: layout,
-  enter() { active = true; $('uui').hidden = false; layout(); if (U.state === 'tally') { U.state = 'read'; U.vote = null; } setStep(); soundLabel(); if (document.fonts && document.fonts.load) document.fonts.load('800 13px Nunito'); },
-  leave() { active = false; if (!$('uview').hidden) { vid.pause(); $('uview').hidden = true; view = null; } $('uend').hidden = true; $('uui').hidden = true; },
-  debug: { U, AGENDA, vote }
+  enter() { active = true; $('uui').hidden = false; R3 = G.room3 ? G.room3.open('un', 'The General Assembly hall as a small stage set: the gold wall and the rostrum, and the two delegates at their desk at the front. The three voting buttons on the desk, the gavel and the frames on the wall can be tapped.') : null; layout(); if (R3) set3(); if (U.state === 'tally') { U.state = 'read'; U.vote = null; } setStep(); soundLabel(); if (document.fonts && document.fonts.load) document.fonts.load('800 13px Nunito'); },
+  leave() { active = false; if (!$('uview').hidden) { vid.pause(); $('uview').hidden = true; view = null; } $('uend').hidden = true; $('uui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { U, AGENDA, vote, get R3() { return R3; } }
 };
 })();

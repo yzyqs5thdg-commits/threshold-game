@@ -39,7 +39,7 @@ function layout() {
     win: wide ? { x: cxm - 140, y: 66, w: 280, h: 176 } : { x: 16, y: 130, w: 150, h: 130 },
     fr: wide ? { vest: { x: cxm - 350, y: 84, w: 112, h: 150 }, boat: { x: cxm + 238, y: 84, w: 112, h: 150 } } : { vest: { x: VW - 196, y: 130, w: 80, h: 107 }, boat: { x: VW - 98, y: 130, w: 80, h: 107 } },
     fl: wide ? { x: cxm - 400, y: ty + 96 } : { x: 46, y: ty + 168 }, cd: wide ? { x: cxm + 400, y: ty + 96 } : { x: VW - 46, y: ty + 168 } };
-  if (R3) { SPR = { key: '3d' }; R3.inset = G.W > G.H ? { l: 0, t: 46, r: 0, b: 0 } : { l: 0, t: 112, r: 0, b: 0 }; R3.size(); R3.my.ph = ''; return; }
+  if (R3) { SPR = { key: '3d' }; R3.inset = G.W > G.H ? { l: 0, t: 62, r: 0, b: 0 } : { l: 0, t: 112, r: 0, b: 0 }; R3.size(); R3.my.ph = ''; return; }
   const key = `${Math.round(VW)}x${Math.round(VH)}`; if (!SPR || SPR.key !== key) SPR = { key, room: G.spr(VW, VH, drawRoom, clamp(S * G.DPR, 1, 2.5)) };
 }
 /* out of the window: the bridge at sunset */
@@ -145,8 +145,9 @@ function set3() {
   my.ring = new T3.Mesh(new T3.RingGeometry(1, 1.06, 48), new T3.MeshBasicMaterial({ color: 0xffecaa, transparent: true, opacity: .8, depthTest: false, toneMapped: false, side: T3.DoubleSide })); my.ring.renderOrder = 8; R.root.add(my.ring);
 }
 function frame3(dt) {
-  const R = R3, my = R.my, t = G.time, s = T.state, tall = G.H > G.W, pu = .5 + .5 * Math.sin(t * 5), at = R.at('dish');
-  if (my.ph !== 'set') { my.ph = 'set'; if (tall) R.focus([0, 14.6, 0], .92, 0, 1.14); else R.home(); }
+  const R = R3, my = R.my, t = G.time, s = T.state, pu = .5 + .5 * Math.sin(t * 5), at = R.at('dish');
+  /* on a tall screen: close in on the two of them while a course is on the table, and step back to the whole wall when the next is on its way */
+  { const v = G.H > G.W * 1.1 && (s === 'wait' || s === 'lift') ? 'near' : 'set'; if (my.ph !== v) { my.ph = v; if (v === 'near') R.focus([0, 12.5, 3], .64, 0); else R.home(); if (G.RM) R.snap(); } }
   R.named.cloche.visible = s === 'arrive' ? T.t > .2 : s === 'wait' || (s === 'lift' && T.t < .8); R.mover('cloche').hot.on = s === 'wait'; my.dish.mesh.visible = s === 'lift' || s === 'over';
   /* a course that has been served hangs on the rail from then on */
   for (let i = 0; i < COURSES.length; i++) { const on = i < T.done; if (on && !my.hung[i]) { my.hung[i] = R.hang('c' + i, `media/tb_${COURSES[i].items[0].id}.jpg`, { tap: () => R.tap('frame:c' + i) }); if (my.hung[i] && !$('tbview').hidden) R.fx.burst('spark', my.hung[i].mesh.getWorldPosition(new R.T3.Vector3()), 10, .3); } if (my.hung[i]) my.hung[i].mesh.visible = on; }

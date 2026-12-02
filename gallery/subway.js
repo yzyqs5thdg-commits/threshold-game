@@ -145,7 +145,7 @@ function set3() {
   my.duo = R.actor({ at: [pr.x, pr.y - .55, pr.z], w: 230 / 19.8, h: 290 / 19.8, cw: 460, ch: 580, turn: .2, draw: pair3 });
   my.moth = R.actor({ at: [mo.x, mo.y - 6.45, mo.z], w: 12.9, h: 12.9, cw: 128, ch: 128, shadow: false, turn: 1, draw: moth3 }); my.moth.mesh.material.alphaTest = .01; my.moth.mesh.material.depthWrite = false; my.moth.mesh.renderOrder = 7;
   /* the route map takes taps: behind where the train is for the stop before, ahead of it for the next */
-  my.zone = [-1, 1].map(d => { const m = new T3.Mesh(new T3.PlaneGeometry(1, 1), new T3.MeshBasicMaterial({ visible: false })); m.position.set(0, mp.y, mp.z + .5); R.root.add(m); return R.hot(m, { name: d < 0 ? 'prev' : 'next', tip: d < 0 ? 'Back a stop' : 'Next stop', free: true, pad: 1, tap: () => { if (!busy()) ride(C.at + d); } }); });
+  my.zone = [-1, 1].map(d => { const m = new T3.Mesh(new T3.PlaneGeometry(10, 10), new T3.MeshBasicMaterial({ visible: false })); m.position.set(0, mp.y, mp.z + .5); R.root.add(m); return R.hot(m, { name: d < 0 ? 'prev' : 'next', tip: d < 0 ? 'Back a stop' : 'Next stop', free: true, pad: 1, tap: () => { if (!busy()) ride(C.at + d); } }); });
   /* the tunnel: lamps and ribs that come round again, and three cables */
   const flat = (w, h, c) => new T3.Mesh(new T3.PlaneGeometry(w, h), new T3.MeshBasicMaterial({ color: col(c), toneMapped: false })); my.lamps = []; my.ribs = []; my.tun = tun;
   for (let k = 0; k < 11; k++) { const m = flat(1.2, .34, '#ffdc96'); m.position.set(0, tun.y + 17.6, tun.z + .2); R.root.add(m); my.lamps.push(m); } for (let k = 0; k < 6; k++) { const m = flat(1.5, 30, '#3a3d48'); m.position.set(0, tun.y + 12, tun.z + .1); R.root.add(m); my.ribs.push(m); }
@@ -163,7 +163,7 @@ function frame3(dt) {
   /* the sign and the map */
   { const text = m ? `NEXT STOP: ${ST[m.to].name.toUpperCase()}` : `THIS IS: ${ST[C.at].name.toUpperCase()}`; if (text !== my.ledKey) { my.ledKey = text; led3(my.led.getContext('2d'), text); R.frames.led.tex.needsUpdate = true; }
     const key = `${C.at}|${m ? C.pos.toFixed(3) : ''}|${seen.size}|${wide}`; if (key !== my.mapKey) { my.mapKey = key; map3(my.map.getContext('2d'), wide); R.frames.map.tex.needsUpdate = true; }
-    const x0 = -31, x1 = 31, xa = lerp(-28.45, 28.45, C.at / (n - 1)); my.zone.forEach((h, k) => { const a = k ? xa + .9 : x0, b = k ? x1 : xa - .9; h.on = !m && b - a > 1; h.o.position.x = (a + b) / 2; h.o.scale.set(Math.max(.5, b - a), 3.4, 1); }); }
+    const x0 = -31, x1 = 31, xa = lerp(-28.45, 28.45, C.at / (n - 1)); my.zone.forEach((h, k) => { const a = k ? xa + .9 : x0, b = k ? x1 : xa - .9; h.on = !m && (k ? C.at < n - 1 : C.at > 0); h.o.position.x = (a + b) / 2; h.o.scale.set(Math.max(.5, b - a) / 10, .34, 1); }); }
   /* the car: the straps swing and it shakes a little at speed; on a tall screen the view stays on the two of them and the posters */
   R.mover('straps').on = C.speed; R.root.position.y = G.k3.GROUND + (G.RM ? 0 : Math.sin(t * 31) * .012 * C.speed);
   { const k = ST[m ? m.to : C.at].items.length, want = wide || k > 2 ? 'home' : k > 1 ? 'two' : 'near'; if (want !== my.cam) { my.cam = want; if (want === 'home') R.home(); else R.focus([want === 'two' ? 5.5 : -5.5, R.at('floor').y + 10.4, 0], want === 'two' ? .76 : .47); if (G.RM) R.snap(); } }

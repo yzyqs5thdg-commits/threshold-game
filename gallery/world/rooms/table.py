@@ -17,7 +17,7 @@ def build():
         with on_wall(b, 'back', (i - 5) * 5.3, 27.4): picture(b, f'c{i}', 3.8, 3.8, col=('#6b4428', '#8a5c38')[i % 2], edge=.4)
     b.box(pk('#6b4428'), 0, D / 2 - .5, 24.6, 58, 1, .3, bev=.08, seg=1)
     # ---- lights: two strings of bulbs under the beams, two white globes
-    for y in (-7, 7): beam(b, y, '#3a2a22'); [lights(b, (x0, y, H + .2), (x0 + 15.5, y, H + .2), 7, 1.5, ('#ffe0a0', '#fff0c8'), .26) for x0 in (-31, -15.5, 0, 15.5)]
+    for y in (-7,): beam(b, y, '#3a2a22'); [lights(b, (x0, y, H + .2), (x0 + 15.5, y, H + .2), 7, 1.5, ('#ffe0a0', '#fff0c8'), .26) for x0 in (-31, -15.5, 0, 15.5)]
     for x in (-21, 21): b.tube(pl(DK), [(x, -7, H + .4), (x, -7, 22.6)], .09, 4, joint=False); b.ball(gw('#fffaf0'), x, -7, 21, 1.7); b.cyl(mt(GOLD), x, -7, 22.4, .5, .4, seg=10); b.fx('glow', x, -7, 21, s=13, c=[1, .9, .7])
     # ---- the table in its gingham cloth, set for two; their chairs behind it
     ty, tw, td, th = -8, 34, 11, 7.4; ck = M('check', RED)
@@ -25,7 +25,7 @@ def build():
     b.box(ck, 0, ty, th - .1, tw, td, .1)
     for sy in (-1, 1): b.box(ck, 0, ty + sy * (td / 2 + .05), th - 2.7, tw + .2, .1, 2.7)
     for sx in (-1, 1): b.box(ck, sx * (tw / 2 + .05), ty, th - 2.7, .1, td, 2.7)
-    yp = ty + td / 2 + .8; mark('pj', -10.5, yp, 4.4); mark('pf', 10.5, yp, 4.4); mark('dish', 0, ty - .3, th)
+    yp = ty + td / 2 + .8; mark('pj', -10.5, yp, 5.5); mark('pf', 10.5, yp, 5.5); mark('dish', 0, ty - .3, th)
     for sx, wine in ((-1, '#e8a23a'), (1, '#7a1426')):
         chair(b, sx * 10.5, yp + 2.9, col='#6b4428', seat='#8a2d22', h=4.5)
         with b.at(sx * 10.5, ty + 2.3, th):
@@ -60,5 +60,5 @@ def build():
     put(f, 'flowers', -13.6, ty - 2.2, th, tap='flowers', hop=.5, swing=[AX['y'], .02, 1.1, 0, .09])
     d = Build(); door_in(d, 9, 19.5, '#6b4428', frame='#efe6d2', glass=.4, sky='#f6b070')
     ob = put(d, 'door', -W / 2, 2, 0, tap='leave', tip='Back to the map', hop=0); ob.rotation_euler = (0, 0, PI / 2)
-    camera((0, -3, 14.2), ph=1.27, w=56, h=31, lim={'d': [.4, 1.4], 'th': .5})
+    camera((0, -3, 14.4), ph=1.27, w=56, h=33, lim={'d': [.4, 1.4], 'th': .5})
     light(bg='#5a3030', bg2='#1f1318', sky='#fff0e0', ground='#b89a84', fill=.7, sun='#ffe4c4', key=1, lamps=.85)
