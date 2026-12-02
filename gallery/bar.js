@@ -90,7 +90,8 @@ function layout() {
   const fw = land ? (pr.left - cr.left) / S : VW, fh = land ? VH : (pr.top - cr.top) / S, top = land ? 58 : 66, bar = land ? fh * .6 : fh * .62;
   const ph = bar - top + (land ? 18 : 10), pw = Math.min(fw - 16, ph * 4 / 3), gs = Math.min((fh - bar) * (land ? .92 : .96), fw * .34);
   L = { land, fw, fh, top, bar, px: (fw - pw) / 2, py: top, pw, ph, gx: fw / 2, gy: fh - (land ? 22 : 8), gs, sj: fw / 2 - pw * .37, sf: fw / 2 + pw * .37, sy: bar + (fh - bar) * .34, ss: (fh - bar) * (land ? .46 : .5) };
-  SPR = { room: G.spr(VW, VH, drawRoom, clamp(S * G.DPR, 1, 2.5)) };
+  SPR = R3 ? {} : { room: G.spr(VW, VH, drawRoom, clamp(S * G.DPR, 1, 2.5)) };
+  if (R3) { R3.inset = land ? { l: 0, t: 44, r: G.W - pr.left + 8, b: 0 } : { l: 0, t: 58, r: 0, b: G.H - pr.top + 4 }; R3.size(); }
   $('zui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
 }
 function drawRoom(g, w, h) {
@@ -158,7 +159,7 @@ function render() {
   setStep();
 }
 function add(id) {
-  if (phase !== 'make' || pour) return; const M = MENU[tab]; if (M.single && !D.parts[id]) { D.parts = {}; D.total = 0; D.level = 0; }
+  if (phase !== 'make' || pour) return; touched = true; const M = MENU[tab]; if (M.single && !D.parts[id]) { D.parts = {}; D.total = 0; D.level = 0; }
   if (D.total >= CAP) { tone(180, .12, 'square', .04); return; } const n = M.single ? 2 : 1; D.parts[id] = (D.parts[id] || 0) + n; D.total += n; pour = { id, t: 0 }; for (let i = 0; i < 5; i++) tone(520 + i * 60 + D.total * 30, .06, 'sine', .03, i * .09); render();
 }
 function serve() {
@@ -177,8 +178,95 @@ function update(dt) {
   if (tipsy() > .45 && phase === 'make' && !G.RM) { hic -= dt; if (hic <= 0) { hic = 2.4 + Math.random() * 3 - tipsy(); parts.push({ hic: Math.random() < .5 ? .29 : .71, x: 0, y: 0, vx: 0, vy: 0, life: 1.1 }); tone(520, .05, 'sine', .04); tone(760, .07, 'sine', .04, .06); } }
   for (const q of parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; if (!q.hic) q.vy += 120 * dt; } parts = parts.filter(q => q.life > 0);
 }
+/* ------------------------------------------------------------------ the same bar as a stage set (rooms3d.js)
+   The room is the model; what this adds is what the game changes: the pair (painted as ever, on a cut-out behind the counter),
+   a real glass that fills, bottles that lift and pour, and the served drinks sliding across to each of them. */
+let R3 = null, touched = false;
+const BOWL = {                                  /* the inside of each glass, as [radius, height] up the bowl in glass-heights, and how wide the foot is */
+  rocks: { bowl: [[.26, .07], [.285, .3], [.31, .62]], foot: 0 },
+  balloon: { bowl: [[.04, .34], [.22, .4], [.35, .56], [.37, .7], [.33, .85], [.28, .94]], foot: .24 },
+  wine: { bowl: [[.04, .42], [.16, .48], [.24, .62], [.25, .74], [.22, .87], [.19, .95]], foot: .2 },
+  flute: { bowl: [[.03, .38], [.08, .46], [.12, .62], [.125, .8], [.105, .99]], foot: .17 }
+};
+const GARN = { lemon: ['#f6e04a', '#fbf0a0', .2], orange: ['#f6a03a', '#fbd08a', .24], lime: ['#8ac43a', '#d4eea0', .17], cucumber: ['#7ab85a', '#c8e8a8', .16] };
+function glass3(R) {
+  const T3 = R.T3, V2 = (r, y) => new T3.Vector2(r, y), col = c => new T3.Color(c).convertSRGBToLinear(), grp = new T3.Group(), X = { grp, kind: '', key: '', lvl: -1 };
+  const clear = new T3.MeshStandardMaterial({ color: 0xeef8fb, transparent: true, opacity: .3, roughness: .06, depthWrite: false, side: T3.DoubleSide }), wet = new T3.MeshStandardMaterial({ roughness: .2, transparent: true, side: T3.DoubleSide });
+  const shell = new T3.Mesh(new T3.BufferGeometry(), clear), liq = new T3.Mesh(new T3.BufferGeometry(), wet), extras = new T3.Group(); shell.renderOrder = 5; liq.renderOrder = 4; grp.add(liq, extras, shell); R.root.add(grp);
+  const radius = (bw, y) => { for (let i = 1; i < bw.length; i++) if (y <= bw[i][1]) return lerp(bw[i - 1][0], bw[i][0], (y - bw[i - 1][1]) / (bw[i][1] - bw[i - 1][1])); return bw[bw.length - 1][0]; };
+  const bit = (geo, c, o) => { const m = new T3.Mesh(geo, new T3.MeshStandardMaterial(Object.assign({ color: col(c), roughness: .5 }, o))); m.castShadow = true; extras.add(m); return m; };
+  X.set = (d, frac) => {
+    const kind = kindOf(d), B = BOWL[kind], bw = B.bowl, y0 = bw[0][1], top = bw[bw.length - 1][1];
+    if (kind !== X.kind) { X.kind = kind; X.lvl = -1; const pts = B.foot ? [V2(0, 0), V2(B.foot, 0), V2(B.foot, .015), V2(.03, .035), V2(.028, y0)] : [V2(0, 0), V2(bw[0][0] + .012, 0)]; for (const [r, y] of bw) pts.push(V2(r + .012, y)); shell.geometry.dispose(); shell.geometry = new T3.LatheGeometry(pts, 22); }
+    const yT = lerp(y0 + .01, top - .06, clamp(frac, 0, 1)), mx = mixOf(d);
+    if (Math.abs(frac - X.lvl) > .002) { X.lvl = frac; const pts = [V2(0, y0 + .008)]; for (const [r, y] of bw) if (y < yT) pts.push(V2(Math.max(.01, r - .008), Math.max(y, y0 + .008))); pts.push(V2(radius(bw, yT) - .008, yT), V2(0, yT)); liq.geometry.dispose(); liq.geometry = new T3.LatheGeometry(pts, 22); }
+    liq.visible = frac > .012; wet.color.setRGB(mx.col[0] / 255, mx.col[1] / 255, mx.col[2] / 255).convertSRGBToLinear().multiplyScalar(.9); wet.emissive.copy(wet.color).multiplyScalar(.18); wet.opacity = clamp(mx.a + .28, .72, .98);
+    const key = kind + d.ice + d.garnish + d.rim;
+    if (key !== X.key) { X.key = key; for (const c of extras.children.slice()) { c.geometry.dispose(); extras.remove(c); } X.ice = [];
+      if (d.ice === 'on') for (let i = 0; i < 3; i++) { const s = kind === 'rocks' ? .17 : .12, m = bit(new T3.BoxGeometry(s, s, s), '#f4fbfd', { transparent: true, opacity: .62, roughness: .1 }); m.rotation.set(i * .9, i * 1.7, i * .5); X.ice.push(m); }
+      const rr = bw[bw.length - 1][0] + .012;
+      if (d.rim === 'salt' || d.rim === 'chilli') { const m = bit(new T3.TorusGeometry(rr, .016, 6, 24), d.rim === 'salt' ? '#fbfaf4' : '#e8663a', { roughness: .9 }); m.rotation.x = Math.PI / 2; m.position.y = top; }
+      if (GARN[d.garnish]) { const [c, c2, r] = GARN[d.garnish], w = bit(new T3.CylinderGeometry(r, r, .03, 18), c), w2 = bit(new T3.CylinderGeometry(r * .82, r * .82, .034, 18), c2); for (const m of [w, w2]) { m.rotation.z = Math.PI / 2; m.rotation.y = .5; m.position.set(rr * .86, top + r * .35, rr * .3); } }
+      else if (d.garnish === 'olive') { const st = bit(new T3.CylinderGeometry(.008, .008, .5, 5), '#d9b98a'); st.position.set(rr * .3, top - .08, 0); st.rotation.z = -.5; const o = bit(new T3.SphereGeometry(.06, 10, 8), '#6a8a3a'); o.position.set(rr * .2, top - .15, 0); }
+      else if (d.garnish === 'mint') for (let i = 0; i < 3; i++) { const m = bit(new T3.SphereGeometry(.075, 8, 6), '#4f9a50'); m.scale.set(1, .35, 1.6); m.rotation.y = i * 2.1; m.position.set(-rr * .5 + i * .05, top + .02 + i * .02, Math.cos(i * 2.1) * .06); } }
+    (X.ice || []).forEach((m, i) => { const a = i * 2.1 + .4, r = radius(bw, yT) * .42; m.position.set(Math.cos(a) * r, Math.max(y0 + .1, yT - .03 - i * .015), Math.sin(a) * r); });
+    return mx; };
+  return X;
+}
+function bottle3(R, id) {
+  const T3 = R.T3, q = ING[id], g = new T3.Group(), col = c => new T3.Color(c).convertSRGBToLinear(), part = (geo, c, o) => { const m = new T3.Mesh(geo, new T3.MeshStandardMaterial(Object.assign({ color: col(c), roughness: .3 }, o))); m.castShadow = true; g.add(m); return m; };
+  if (q.squeeze) { const h = part(new T3.SphereGeometry(1.25, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#f6e04a', { roughness: .6 }); h.scale.set(1, 1.2, 1); h.position.y = 1.5; h.rotation.x = Math.PI; const f = part(new T3.CircleGeometry(1.2, 16), '#fbf0a0', { roughness: .6 }); f.rotation.x = -Math.PI / 2; f.position.y = 1.52; const bd = part(new T3.BoxGeometry(4.2, .3, 3.2), '#b98a5a', { roughness: .8 }); bd.position.y = .15; g.userData.lemon = [h, f]; }
+  else { part(new T3.LatheGeometry([[0, 0], [.92, 0], [.98, .25], [.98, 3.8], [.52, 4.9], [.34, 5.25], [.34, 6.4], [0, 6.4]].map(p => new T3.Vector2(p[0], p[1])), 18), q.bottle, { roughness: .2 });
+    const lab = part(new T3.CylinderGeometry(1, 1, 1.7, 18, 1, true), q.label, { roughness: .7, side: T3.DoubleSide }); lab.position.y = 2.25; const cap = part(new T3.CylinderGeometry(.4, .4, .5, 10), '#e9b44c', { metalness: .3, roughness: .4 }); cap.position.y = 6.6; }
+  R.root.add(g); const M = MENU[Object.keys(MENU).find(k => MENU[k].pour.indexOf(id) >= 0)];
+  return { id, g, show: 0, hot: R.hot(g, { name: 'pour:' + id, tip: (M.single ? '' : 'Add ') + q.name, tap: () => add(id), free: true, pad: 1.3 }) };
+}
+function cycle(key) {                                                              /* the ice bucket, the garnish board and the salt each step through the choices this drink has */
+  const o = MENU[tab].opts.find(q => q[0] === key); if (phase !== 'make' || !o) { tone(180, .1, 'square', .03); return; } touched = true; const ids = o[2].map(q => q[0]); D[key] = ids[(ids.indexOf(D[key]) + 1) % ids.length]; tone(784, .08, 'sine', .05); render();
+}
+function set3() {
+  const R = R3, my = R.my; R.tap = name => { if (name === 'serve') serve(); else if (name === 'leave') G.go('map'); else if (name === 'jukebox') { my.juke = 4.5; [392, 494, 587, 494, 659, 587, 494, 392, 440, 523, 659, 784].forEach((f, i) => tone(f, .22, 'triangle', .05, i * .2)); } else cycle(name); };
+  my.clink = false; my.zoom = false; if (my.made) return; my.made = true; my.juke = 0;
+  my.duo = R.actor({ at: R.at('duo'), w: 27, h: 20.25, cw: 800, ch: 600, turn: .3, sayY: .8, draw: (g, w, h, t) => { pair(g, 0, 0, w, h, h, t); } });
+  my.make = glass3(R); my.sv = { j: glass3(R), f: glass3(R) }; my.bottles = {}; for (const id in ING) my.bottles[id] = bottle3(R, id); my.acc = 0; my.fizz = 0;
+  my.sky = R.hemi.color.clone(); my.v = new R.T3.Vector3();
+}
+function frame3(dt) {
+  const R = R3, my = R.my, t = G.time, make = R.at('make'), M = MENU[tab], u = toast(), held = u >= .45, ORDER = [0, 3, 1, 4, 2, 5];
+  /* the bottles for whatever is being made stand to either side; the one chosen lifts over the glass and pours */
+  for (const id in my.bottles) { const B = my.bottles[id], i = M.pour.indexOf(id), on = i >= 0 && phase === 'make'; B.show = lerp(B.show, on ? 1 : 0, 1 - Math.exp(-dt * 9)); B.g.visible = B.show > .03; B.hot.on = on; if (!B.g.visible) continue;
+    const home = R.at('slot' + ORDER[Math.max(0, i) % 6]), sg = home.x < 0 ? -1 : 1, q = ING[id], k = pour && pour.id === id ? sm(clamp(pour.t / .2, 0, 1)) * (1 - sm(clamp((pour.t - .65) / .2, 0, 1))) : 0;
+    B.g.scale.setScalar(B.show * (1 + .06 * B.hot.h)); B.g.rotation.set(0, 0, 0);
+    if (q.squeeze) { B.g.position.set(lerp(home.x, make.x, k), home.y + k * 8.2, lerp(home.z, make.z, k)); B.g.userData.lemon.forEach(m => { m.visible = true; }); B.g.rotation.z = k * Math.PI * .96 * -sg; B.g.scale.y *= 1 - .12 * k * Math.abs(Math.sin(t * 16)); }
+    else { B.g.position.set(lerp(home.x, make.x + sg * 5.9, k), home.y + k * 9.6, lerp(home.z, make.z, k)); B.g.rotation.z = sg * 1.98 * k; }
+    if (k > .55 && !G.RM) { my.acc += dt * 90; const c = [q.col[0] / 255, q.col[1] / 255, q.col[2] / 255]; while (my.acc > 1) { my.acc -= 1; R.fx.spawn('pour', R.world(my.v.set(make.x + (Math.random() - .5) * .5, make.y + 6.4 + Math.random() * .8, make.z)), { c, s: .9 }); } } }
+  /* the glass being made; then each served drink slides across to its coaster, and is in their hands once the toast starts */
+  my.make.grp.visible = phase === 'make'; my.make.grp.position.copy(make); my.make.grp.scale.setScalar(5.8); const mx = my.make.set(D, D.level);
+  if (mx.fizz && D.level > .05 && phase === 'make' && !G.RM) { my.fizz += dt * 7; while (my.fizz > 1) { my.fizz -= 1; R.fx.spawn('bubble', R.world(my.v.set(make.x, make.y + 5.8 * (.2 + D.level * .5), make.z)), { r: .1, s: .4 }); } }
+  for (const who of ['j', 'f']) { const sv = served[who], X = my.sv[who]; X.grp.visible = !!sv && !held; if (!sv) continue; const k = sm(sv.u), to = R.at('serve_' + who); X.grp.position.lerpVectors(make, to, k); X.grp.scale.setScalar(lerp(5.8, 4.2, k)); X.set(sv.d, sv.frac); }
+  /* the toast: lean in to watch, a clink of sparks, and back out for the next round */
+  if (phase === 'toast' && !my.zoom) { my.zoom = true; R.focus([0, 17.5, 9], .66); } if (phase === 'make' && my.zoom) { my.zoom = false; my.clink = false; R.home(); }
+  if (phase === 'cheers' && pt0 >= .95 && !my.clink) { my.clink = true; const p = R.world([0, 16.4, 9.4]); R.fx.burst('spark', p, 22, .5); R.fx.burst('heart', p, 6, .7); }
+  for (const q of parts) if (q.hic && !q.said) { q.said = true; R.say(R.world([q.hic < .5 ? -6.6 : 6.6, 25.5, 9.6]), 'hic!', 1.1); }
+  my.juke = Math.max(0, my.juke - dt); for (const e of R.emit('jukebox', 'note')) e.on = my.juke > 0 ? 3 : 0;
+  if (!$('zbust').hidden && !G.RM) R.hemi.color.setRGB(Math.sin(t * 9) > 0 ? 1 : .25, .2, Math.sin(t * 9) > 0 ? .25 : 1); else R.hemi.color.copy(my.sky);
+  R.frame(dt);
+}
+/* the two of them, chest-up in a box px, py, pw, ph, swaying about `bar` when tipsy; once the toast is under way their glasses are in their hands */
+const toast = () => (phase === 'cheers' || phase === 'done' ? clamp(pt0 / .95, 0, 1) : 0);
+function pair(g, px, py, pw, ph, bar, t) {
+  const still = G.RM ? 0 : 1, u = toast(), held = u >= .45, P = u > 0 ? (phase === 'done' || u >= 1 ? CHEERS : G.duo.mix(IDLE, CHEERS, u)) : glad ? GOT(glad.who) : IDLE;
+  g.save(); { const lv = tipsy(), sw = (Math.sin(t * 1.3) * .022 + Math.sin(t * .7 + 1) * .012) * lv * still; g.translate(px + pw / 2, bar); g.rotate(sw); g.translate(-px - pw / 2, -bar); }
+  g.save(); g.translate(px, py); G.duo.draw(g, pw, ph, P, t); g.restore();
+  const r = ph * .19;
+  if (held) for (const [who, sg, bx] of [['j', 1, pw * .29], ['f', -1, pw * .71]]) { const sv = served[who]; if (!sv) continue; const ha = phase === 'done' ? 1 : sm((u - .45) / .55), k = G.people[who], x = px + bx + sg * (.16 + HX) * r - sg * r * .06, y = py + ph * .4 + HY * r + (1 - ha) * r * 3.6 + r * .3, gs = r * 1.08, lean = sg * (.16 + (u >= 1 ? .14 * Math.max(0, 1 - (pt0 - .95) * 3) : 0));
+    g.save(); g.translate(x, y); g.rotate(lean); glass(g, 0, 0, gs, sv.d, t, sv.frac); const gk = kindOf(sv.d), gy = gk === 'rocks' ? -gs * .22 : -gs * .2, gw = gk === 'rocks' ? gs * .7 : gs * .26; g.fillStyle = k.skin; g.strokeStyle = k.shade; g.lineWidth = Math.max(1, gs * .02); rr(g, -gw / 2, gy - gs * .09, gw, gs * .2, gs * .07); g.fill(); g.stroke(); g.beginPath(); for (let i = 1; i < 4; i++) { g.moveTo(-gw / 2, gy - gs * .09 + i * gs * .05); g.lineTo(gw / 2, gy - gs * .09 + i * gs * .05); } g.globalAlpha = .5; g.stroke(); g.globalAlpha = 1; g.restore(); }
+  g.restore();
+  return held;
+}
 function frame(dt) {
-  if (!L || !SPR || !D) return; update(dt); const t = G.time, g = cx, still = G.RM ? 0 : 1;
+  if (!L || !SPR || !D) return; if (!R3 && !touched && G.room3 && G.room3.ready('bar')) { G.scenes.bar.leave(); G.scenes.bar.enter(); return; }
+  update(dt); if (R3) { frame3(dt); return; } const t = G.time, g = cx, still = G.RM ? 0 : 1;
   g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   g.drawImage(SPR.room, 0, 0, VW, VH);
   /* three lamps over the bar */
@@ -191,13 +279,7 @@ function frame(dt) {
         for (const [lw, col] of [[6, `rgba(170,255,150,${.3 * on})`], [2.2, `rgba(226,255,214,${on})`]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.arc(nx + 10, ny - 16, 5, 0, TAU); g.moveTo(nx + 14, ny - 20); g.lineTo(nx + 26, ny - 34); g.stroke(); } } }
     if (L.candle) { const [x, y, ks] = L.candle, fl = 1 + .14 * Math.sin(t * 9) * still; g.globalCompositeOperation = 'lighter'; glow(g, x, y, 46 * ks, '255,190,110', .3 * fl); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#ffd874'; g.beginPath(); g.ellipse(x, y, 2.4 * ks, 5.4 * ks * fl, 0, 0, TAU); g.fill(); g.fillStyle = '#fff6d8'; g.beginPath(); g.ellipse(x, y + 1.4 * ks, 1.2 * ks, 2.6 * ks, 0, 0, TAU); g.fill(); } }
   /* the two of them, across the counter */
-  const u = phase === 'cheers' || phase === 'done' ? clamp(pt0 / .95, 0, 1) : 0, P = u > 0 ? (phase === 'done' || u >= 1 ? CHEERS : G.duo.mix(IDLE, CHEERS, u)) : glad ? GOT(glad.who) : IDLE;
-  g.save(); { const lv = tipsy(), sw = (Math.sin(t * 1.3) * .022 + Math.sin(t * .7 + 1) * .012) * lv * still; g.translate(L.px + L.pw / 2, L.bar); g.rotate(sw); g.translate(-L.px - L.pw / 2, -L.bar); }
-  g.save(); g.translate(L.px, L.py); G.duo.draw(g, L.pw, L.ph, P, t); g.restore();
-  const held = u >= .45, r = L.ph * .19;
-  if (held) for (const [who, sg, bx] of [['j', 1, L.pw * .29], ['f', -1, L.pw * .71]]) { const sv = served[who]; if (!sv) continue; const ha = phase === 'done' ? 1 : sm((u - .45) / .55), k = G.people[who], x = L.px + bx + sg * (.16 + HX) * r - sg * r * .06, y = L.py + L.ph * .4 + HY * r + (1 - ha) * r * 3.6 + r * .3, gs = r * 1.08, lean = sg * (.16 + (u >= 1 ? .14 * Math.max(0, 1 - (pt0 - .95) * 3) : 0));
-    g.save(); g.translate(x, y); g.rotate(lean); glass(g, 0, 0, gs, sv.d, t, sv.frac); const gk = kindOf(sv.d), gy = gk === 'rocks' ? -gs * .22 : -gs * .2, gw = gk === 'rocks' ? gs * .7 : gs * .26; g.fillStyle = k.skin; g.strokeStyle = k.shade; g.lineWidth = Math.max(1, gs * .02); rr(g, -gw / 2, gy - gs * .09, gw, gs * .2, gs * .07); g.fill(); g.stroke(); g.beginPath(); for (let i = 1; i < 4; i++) { g.moveTo(-gw / 2, gy - gs * .09 + i * gs * .05); g.lineTo(gw / 2, gy - gs * .09 + i * gs * .05); } g.globalAlpha = .5; g.stroke(); g.globalAlpha = 1; g.restore(); }
-  g.restore();
+  const held = pair(g, L.px, L.py, L.pw, L.ph, L.bar, t);
   /* the counter again over their middles, then what is on it */
   g.save(); g.beginPath(); g.rect(0, L.bar, VW, VH - L.bar); g.clip(); g.drawImage(SPR.room, 0, 0, VW, VH); g.restore();
   for (const x of [L.sj, L.sf]) { g.fillStyle = 'rgba(30,14,6,.2)'; ell(g, x + 2, L.sy + 2, L.ss * .3, L.ss * .07); g.fill(); g.fillStyle = '#efe6d2'; ell(g, x, L.sy, L.ss * .28, L.ss * .06); g.fill(); g.strokeStyle = '#c8463a'; g.lineWidth = 1.2; ell(g, x, L.sy, L.ss * .21, L.ss * .042); g.stroke(); }
@@ -211,15 +293,15 @@ function frame(dt) {
   if (!$('zbust').hidden && !G.RM) { g.fillStyle = Math.sin(t * 9) > 0 ? 'rgba(230,50,60,.2)' : 'rgba(60,90,240,.2)'; g.fillRect(0, 0, VW, VH); }
   G.paper(g, .32);
 }
-for (const b of document.querySelectorAll('#ztabs button')) b.addEventListener('click', () => { if (phase !== 'make' || tab === b.dataset.tab) return; tab = b.dataset.tab; D = empty(tab); pour = null; render(); });
+for (const b of document.querySelectorAll('#ztabs button')) b.addEventListener('click', () => { if (phase !== 'make' || tab === b.dataset.tab) return; touched = true; tab = b.dataset.tab; D = empty(tab); pour = null; render(); });
 $('zserve').addEventListener('click', serve); $('zclear').addEventListener('click', () => { if (phase === 'make') { D = empty(tab); pour = null; render(); } });
 $('zmore').addEventListener('click', again); $('zjail').addEventListener('click', () => { drunk = 0; G.go('jail', { arrested: true }); }); $('zback').addEventListener('click', () => G.go('map')); $('zleave').addEventListener('click', () => G.go('map'));
 const soundLabel = () => { $('zsound').textContent = G.sound ? 'Sound on' : 'Sound off'; $('zsound').setAttribute('aria-pressed', G.sound); };
 $('zsound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); });
 G.scenes.bar = {
   frame, resize: layout,
-  enter() { active = true; $('zui').hidden = false; soundLabel(); D = empty(tab); served = { j: null, f: null }; phase = 'make'; pour = null; glad = null; parts = []; $('zend').hidden = true; $('zbust').hidden = true; layout(); render(); if (document.fonts && document.fonts.load) { document.fonts.load('italic 600 20px Fraunces').then(() => { if (active) layout(); }).catch(() => { /* the fallback serif is fine */ }); document.fonts.load('700 14px Nunito'); } },
-  leave() { active = false; $('zend').hidden = true; $('zbust').hidden = true; $('zui').hidden = true; },
-  debug: { add, serve, get drunk() { return drunk; }, get D() { return D; }, get L() { return L; }, get phase() { return phase; }, get served() { return served; } }
+  enter() { active = true; touched = false; $('zui').hidden = false; soundLabel(); R3 = G.room3 ? G.room3.open('bar', 'The bar, from behind the counter. The two of them sit across it; the bottles, the bell, the ice and the garnishes can be tapped.') : null; if (R3) set3(); D = empty(tab); served = { j: null, f: null }; phase = 'make'; pour = null; glad = null; parts = []; $('zend').hidden = true; $('zbust').hidden = true; layout(); render(); if (document.fonts && document.fonts.load) { document.fonts.load('italic 600 20px Fraunces').then(() => { if (active) layout(); }).catch(() => { /* the fallback serif is fine */ }); document.fonts.load('700 14px Nunito'); } },
+  leave() { active = false; $('zend').hidden = true; $('zbust').hidden = true; $('zui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { get R3() { return R3; },  add, serve, get drunk() { return drunk; }, get D() { return D; }, get L() { return L; }, get phase() { return phase; }, get served() { return served; } }
 };
 })();

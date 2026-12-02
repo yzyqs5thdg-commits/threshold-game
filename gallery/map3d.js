@@ -19,7 +19,8 @@ const places = {}, mats = new Set(), cam = { th: .0, ph: .86, d: 44, t: new T3.V
 const ANIM = W.anims || {}, X = { taps: [], named: {}, proxies: [], ocean: null, far: null, deep: null, clouds: [], gulls: [], boat: null, stars: null, dome: null, beam: null, glows: [], hemi: null, sun: null, movers: [], who: {} };
 
 /* ------------------------------------------------------------------ the page around it */
-const cv3 = document.createElement('canvas'); cv3.id = 'scene3d'; cv3.hidden = true; cv3.setAttribute('aria-label', 'A map of the island in three dimensions. Each place is also a button.');
+const MAPLABEL = 'A map of the island in three dimensions. Each place is also a button.'; let lastMap = 0, lost = false;
+const cv3 = document.createElement('canvas'); cv3.id = 'scene3d'; cv3.hidden = true; cv3.setAttribute('aria-label', MAPLABEL);
 const labels = document.createElement('div'); labels.id = 'm3labels'; labels.hidden = true;
 G.cv.after(cv3, labels);
 
@@ -132,6 +133,29 @@ function dress(m) {
   m.customProgramCacheKey = () => 'look' + look + (em || '') + (cloth ? kind : '');
 }
 
+/* Take a model in: smooth its normals, say what casts a shadow, and set every material up for its kind. */
+function adopt(root, mats) {
+  root.traverse(o => { if (!o.isMesh) return; const land = o.material.name === 'land'; if (land) o.geometry.computeVertexNormals(); else o.geometry = creased(o.geometry, 42); const k = kindOf(o.material); o.castShadow = !land && !/^(clear|beam|glass|glassd|glow|bulb|neon|water|flag|hang|sway|lit)$/.test(k); o.receiveShadow = k !== 'beam' && k !== 'lit'; if (k === 'clear' || k === 'beam') o.renderOrder = 2; mats.add(o.material); });
+  for (const m of mats) { if (m.userData.kind) continue; const k = m.userData.kind = kindOf(m), c0 = m.userData.c0 = m.color.clone(); m.flatShading = false; m.metalness = k === 'metal' ? .3 : 0; m.side = T3.DoubleSide; m.roughness = k === 'metal' ? .38 : /^(glass|glassd|curtain|water|clear)$/.test(k) ? .18 : k === 'land' ? .95 : .82;
+    if (k === 'clear') { m.transparent = true; m.opacity = .42; m.depthWrite = false; } if (k === 'beam') { m.transparent = true; m.opacity = .16; m.depthWrite = false; m.blending = T3.AdditiveBlending; m.emissive.copy(m.color); m.fog = false; }
+    if (k === 'lit') { m.emissive.copy(c0); m.emissiveIntensity = .92; m.color.copy(c0).multiplyScalar(.12); }                      /* a screen, or the sky through a window: it shows its own colour whatever the light */
+    dress(m); m.needsUpdate = true; }
+  return mats;
+}
+/* How the lit kinds look for a given hour: n is 0 by day and 1 at night (indoors, how far the lamps are up). */
+function mood(mats, n) {
+  NIGHT.value = n;
+  for (const m of mats) { const k = m.userData.kind, c0 = m.userData.c0;
+    if (k === 'glass') { m.color.copy(c0).lerp(C(0xffd98a), n); m.emissive.copy(C(0x7fb0cc).lerp(C(0xffc86a), n)); m.emissiveIntensity = lerp(.22, 1.5, n); }
+    else if (k === 'glassd') { m.emissive.copy(C(0x6f9ac0)); m.emissiveIntensity = lerp(.2, .1, n); }
+    else if (k === 'curtain') { m.emissive.copy(C(0xffd98a)); m.emissiveIntensity = n * 1.5; }
+    else if (k === 'glow') { m.emissive.copy(c0); m.emissiveIntensity = .1 + n * 1.5; }
+    else if (k === 'bulb') { m.emissive.copy(c0); m.emissiveIntensity = .3 + n * 1.5; }
+    else if (k === 'neon') { m.emissive.copy(c0); m.emissiveIntensity = .75 + n * 1.5; }
+    else if (k === 'water') { m.color.copy(c0).lerp(C(0x1c3a70), n * .7); }
+    else if (k === 'beam') { m.opacity = .05 + n * .2; } }
+}
+
 /* ------------------------------------------------------------------ building the world once the model has arrived */
 function gradient(stops) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; return t; }
 function person(who) {
@@ -143,10 +167,7 @@ function build(gltf) {
   scene = new T3.Scene(); scene.fog = new T3.Fog(0xdfeaf0, 80, 300);
   camera = new T3.PerspectiveCamera(34, 1, .5, 900);
   world = new T3.Group(); world.scale.setScalar(K); world.position.set(OX, 0, OZ); scene.add(world); world.add(gltf.scene); scene.updateMatrixWorld(true);
-  gltf.scene.traverse(o => { if (!o.isMesh) return; const land = o.material.name === 'land'; if (land) o.geometry.computeVertexNormals(); else o.geometry = creased(o.geometry, 42); const k = kindOf(o.material); o.castShadow = !land && !/^(clear|beam|glass|glassd|glow|bulb|neon|water|flag|hang|sway)$/.test(k); o.receiveShadow = k !== 'beam'; if (k === 'clear' || k === 'beam') o.renderOrder = 2; mats.add(o.material); });
-  for (const m of mats) { const k = m.userData.kind = kindOf(m); m.userData.c0 = m.color.clone(); m.flatShading = false; m.metalness = k === 'metal' ? .3 : 0; m.side = T3.DoubleSide; m.roughness = k === 'metal' ? .38 : /^(glass|glassd|curtain|water|clear)$/.test(k) ? .18 : k === 'land' ? .95 : .82;
-    if (k === 'clear') { m.transparent = true; m.opacity = .42; m.depthWrite = false; } if (k === 'beam') { m.transparent = true; m.opacity = .16; m.depthWrite = false; m.blending = T3.AdditiveBlending; m.emissive.copy(m.color); m.fog = false; }
-    dress(m); m.needsUpdate = true; }
+  adopt(gltf.scene, mats);
   /* each place becomes one group with its moving parts, so it can be picked, lifted and labelled as a whole */
   const kids = gltf.scene.children.slice(); for (const o of kids) X.named[o.name] = o;
   for (const id in W.places) { const base = X.named['place_' + id]; if (!base) continue;
@@ -195,16 +216,7 @@ function sky() {
   scene.fog.color.copy(hor); X.hemi.color.copy(mix(0xdcecff, 0x45569a)); X.hemi.groundColor.copy(mix(0xb8a888, 0x1c1c30)); X.hemi.intensity = lerp(.52, .42, n); X.sun.color.copy(mix(0xfff0d8, 0x9fb8ff)); X.sun.intensity = lerp(1.55, .5, n);
   X.sun.position.set(lerp(-34, 26, n), lerp(34, 40, n), lerp(26, 18, n));
   X.ocean.material.color.copy(mix(0x2f9ec4, 0x16305e)); X.deep.material.color.copy(mix(0x1f6a94, 0x0e2248)); X.far.material.color.copy(X.ocean.material.color).lerp(X.deep.material.color, .26); X.ocean.material.specular.copy(mix(0xcfeef6, 0x000000)); X.ocean.material.shininess = lerp(110, 5, n); X.far.material.specular.copy(mix(0x6fb0c8, 0x101a34)); X.stars.material.opacity = n; X.cloudMat.color.copy(mix(0xffffff, 0x7c88b8));
-  NIGHT.value = n;
-  for (const m of mats) { const k = m.userData.kind, c0 = m.userData.c0;
-    if (k === 'glass') { m.color.copy(c0).lerp(C(0xffd98a), n); m.emissive.copy(mix(0x7fb0cc, 0xffc86a)); m.emissiveIntensity = lerp(.22, 1.5, n); }
-    else if (k === 'glassd') { m.emissive.copy(C(0x6f9ac0)); m.emissiveIntensity = lerp(.2, .1, n); }
-    else if (k === 'curtain') { m.emissive.copy(C(0xffd98a)); m.emissiveIntensity = n * 1.5; }
-    else if (k === 'glow') { m.emissive.copy(c0); m.emissiveIntensity = .1 + n * 1.5; }
-    else if (k === 'bulb') { m.emissive.copy(c0); m.emissiveIntensity = .3 + n * 1.5; }
-    else if (k === 'neon') { m.emissive.copy(c0); m.emissiveIntensity = .75 + n * 1.5; }
-    else if (k === 'water') { m.color.copy(c0).lerp(C(0x1c3a70), n * .7); }
-    else if (k === 'beam') { m.opacity = .05 + n * .2; } }
+  mood(mats, n);
   for (const s of X.glows) s.material.opacity = n * .5; for (const cn of X.beam.children) cn.material.opacity = n * .13;
   const tint = mix(0xffffff, 0x97a2d6); for (const k in X.who) X.who[k].sp.material.color.copy(tint);
 }
@@ -223,7 +235,7 @@ function travel(id) {
   if (!ready || !active || trip || !places[id]) return; if (!G.started) G.begin();
   if (id === cur) { arrive(id); return; }
   const segs = route(cur, id); if (!segs.length) { arrive(id); return; } let total = 0; for (const s of segs) { s.at = total; total += s.cost; }
-  trip = { id, segs, total, s: 0, dur: clamp(total / 105, .9, 5), done: false }; setHover(null); say(); tone(660, .1, 'sine', .06); tone(880, .16, 'sine', .05, .1);
+  trip = { id, segs, total, s: 0, dur: clamp(total / 105, .9, 5), done: false }; setHover(null); say(); if (G.room3) G.room3.want(id); tone(660, .1, 'sine', .06); tone(880, .16, 'sine', .05, .1);
 }
 function arrive(id) { trip = { id, segs: [], total: 0, s: 0, dur: 0, done: true, wait: .75 }; cur = id; visited.add(id); goal.t.copy(places[id].pos); goal.t.y = 1.2; goal.d = Math.min(goal.d, 12.5); goal.ph = Math.max(goal.ph, 1); say(); burst('spark', places[id].pos.clone().setY(places[id].top * .6), 16, 1.6); }
 function movePair(dt, t) {
@@ -281,8 +293,7 @@ addEventListener('keydown', e => {
 });
 
 /* ------------------------------------------------------------------ smoke, steam, petals, sparks and lamplight
-   Two clouds of points (one that glows, one that does not), fed by emitters the model lists: each is fixed to an object and moves with it. */
-const FXS = { scale: { value: 1 }, sets: [], em: [], glows: [], dim: 1 };
+   Two clouds of points (one that glows, one that does not), fed by emitters the model lists. The rooms have their own (rooms3d.js). */
 const FXK = {
   smoke: { n: 2.2, life: [2.6, 3.6], v: [.06, .5, 0], jit: .05, s: [.24, .95], col: [.84, .84, .88], a: .5, cell: 0, dark: 1 },
   steam: { n: 3, life: [1.3, 2], v: [.03, .55, 0], jit: .06, s: [.16, .62], col: [1, 1, 1], a: .55, cell: 0, dark: 1 },
@@ -294,6 +305,8 @@ const FXK = {
   bubble: { n: 2.5, life: [1.6, 2.4], v: [0, .3, 0], jit: .05, s: [.07, .13], col: [1, .96, .88], a: .85, cell: 7, sway: .12 },
   heart: { n: 1.6, life: [1.8, 2.6], v: [0, .34, 0], jit: .07, s: [.14, .26], col: [1, .38, .52], a: 1, cell: 2, sway: .12, hover: 1 },
   note: { n: .7, life: [2.2, 3], v: [.08, .34, 0], jit: .05, s: [.2, .27], col: [.16, .16, .22], a: .9, cell: 8, sway: .14 },
+  pour: { n: 60, life: [.3, .42], v: [0, -.5, 0], jit: .025, g: -5, s: [.07, .05], col: [1, 1, 1], a: .95, cell: 1 },
+  crumb: { n: 20, life: [.5, .8], v: [0, .5, 0], jit: .5, g: -4, s: [.05, .04], col: [1, 1, 1], a: 1, cell: 5 },
   spark: { add: 1, n: 2.5, life: [.5, .9], v: [0, .06, 0], jit: .03, s: [.06, .3], col: [1, .9, .5], a: 1, cell: 4 },
   flame: { add: 1, n: 10, life: [.3, .55], v: [0, .5, 0], jit: .05, s: [.3, .06], col: [1, .5, .14], a: .8, cell: 0 },
   fly: { add: 1, n: 2.5, life: [3, 5], v: [0, .02, 0], jit: .1, s: [.1, .1], col: [.9, 1, .4], a: 1, cell: 0, sway: .5, night: 1 }
@@ -311,44 +324,44 @@ function fxAtlas() {                                                            
   [x, y] = at(8); g.beginPath(); g.ellipse(x - 8, y + 16, 11, 8, -.4, 0, TAU); g.fill(); g.fillRect(x, y - 22, 5, 40); g.beginPath(); g.moveTo(x, y - 22); g.quadraticCurveTo(x + 22, y - 16, x + 20, y + 2); g.quadraticCurveTo(x + 14, y - 8, x, y - 8); g.fill();
   const t = new T3.CanvasTexture(c); t.minFilter = T3.LinearFilter; return t;
 }
-function fxSet(n, add) {
-  const geo = new T3.BufferGeometry(), a = { pos: new Float32Array(n * 3), col: new Float32Array(n * 4), size: new Float32Array(n), cell: new Float32Array(n) };
-  geo.setAttribute('position', new T3.BufferAttribute(a.pos, 3)); geo.setAttribute('col', new T3.BufferAttribute(a.col, 4)); geo.setAttribute('size', new T3.BufferAttribute(a.size, 1)); geo.setAttribute('cell', new T3.BufferAttribute(a.cell, 1));
-  const mat = new T3.ShaderMaterial({ uniforms: { map: { value: FXS.atlas }, scale: FXS.scale }, transparent: true, depthWrite: false, blending: add ? T3.AdditiveBlending : T3.NormalBlending,
+let fxSheet = null;
+function makeFx(scene) {
+  const F = { scale: { value: 1 }, em: [], glows: [] }; fxSheet = fxSheet || fxAtlas();
+  const mat = add => new T3.ShaderMaterial({ uniforms: { map: { value: fxSheet }, scale: F.scale }, transparent: true, depthWrite: false, blending: add ? T3.AdditiveBlending : T3.NormalBlending,
     vertexShader: 'attribute float size; attribute vec4 col; attribute float cell; varying vec4 vCol; varying float vCell; uniform float scale; void main(){ vCol = col; vCell = cell; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }',
     fragmentShader: 'uniform sampler2D map; varying vec4 vCol; varying float vCell; void main(){ vec2 uv = (vec2(mod(vCell, 4.), 3. - floor(vCell / 4.)) + vec2(gl_PointCoord.x, 1. - gl_PointCoord.y)) / 4.; float a = texture2D(map, uv).a * vCol.a; if (a < .01) discard; gl_FragColor = vec4(vCol.rgb, a); }' });
-  const pts = new T3.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 6; scene.add(pts);
-  return { n, add, a, geo, pts, next: 0, live: 0, st: new Float32Array(n * 12) };                /* per particle: velocity 3, age, life, size from and to, alpha, gravity, sway, seed, flag */
+  const points = (n, m, order) => { const geo = new T3.BufferGeometry(), a = { pos: new Float32Array(n * 3), col: new Float32Array(n * 4), size: new Float32Array(n), cell: new Float32Array(n) };
+    geo.setAttribute('position', new T3.BufferAttribute(a.pos, 3)); geo.setAttribute('col', new T3.BufferAttribute(a.col, 4)); geo.setAttribute('size', new T3.BufferAttribute(a.size, 1)); geo.setAttribute('cell', new T3.BufferAttribute(a.cell, 1));
+    const pts = new T3.Points(geo, m); pts.frustumCulled = false; pts.renderOrder = order; scene.add(pts); return { n, a, geo, pts, next: 0, st: new Float32Array(n * 12) }; };   /* per particle: velocity 3, age, life, size from and to, alpha, gravity, sway, seed, flag */
+  F.sets = [points(1500, mat(false), 6), points(700, mat(true), 6)];
+  F.spawn = (kind, p, o) => {
+    const k = FXK[kind], set = F.sets[k.add ? 1 : 0], i = set.next; set.next = (i + 1) % set.n; const st = set.st, j = i * 12, sc = (o && o.s) || 1, r = (o && o.r) || 0, c = (o && o.c) || (k.cols ? k.cols[(Math.random() * k.cols.length) | 0] : k.col), an = Math.random() * TAU, rr = r * Math.sqrt(Math.random());
+    set.a.pos[i * 3] = p.x + Math.cos(an) * rr; set.a.pos[i * 3 + 1] = p.y; set.a.pos[i * 3 + 2] = p.z + Math.sin(an) * rr;
+    st[j] = (k.v[0] + (Math.random() - .5) * 2 * k.jit) * sc; st[j + 1] = (k.v[1] + (Math.random() - .5) * k.jit) * sc; st[j + 2] = (k.v[2] + (Math.random() - .5) * 2 * k.jit) * sc; st[j + 3] = 0; st[j + 4] = lerp(k.life[0], k.life[1], Math.random());
+    st[j + 5] = k.s[0] * sc; st[j + 6] = k.s[1] * sc; st[j + 7] = k.a; st[j + 8] = (k.g || 0) * sc; st[j + 9] = (k.sway || 0) * sc; st[j + 10] = Math.random() * TAU; st[j + 11] = k.dark ? 1 : 0;
+    set.a.col[i * 4] = c[0]; set.a.col[i * 4 + 1] = c[1]; set.a.col[i * 4 + 2] = c[2]; set.a.col[i * 4 + 3] = 0; set.a.cell[i] = k.cell; };
+  F.burst = (kind, p, n, r, o) => { if (G.RM) return; for (let i = 0; i < n; i++) F.spawn(kind, p, Object.assign({ r: r == null ? .3 : r }, o)); };
+  /* an emitter is fixed to an object and moves with it; `hov` (if given) says how awake that object is, for the kinds that only show then */
+  F.add = (e, obj, hov) => { const it = { k: e.k, obj, hov, p: new T3.Vector3().fromArray(e.p), o: e, on: 1, acc: Math.random(), w: new T3.Vector3() }; (e.k === 'glow' ? F.glows : F.em).push(it); return it; };
+  /* lamplight: one soft point of light at every lamp, lantern and candle */
+  F.finish = () => { const n = F.glows.length; F.lit = points(Math.max(1, n), F.sets[1].pts.material, 5); F.glows.forEach((gl, i) => { const c = gl.o.c || [1, .86, .55]; F.lit.a.col.set([c[0], c[1], c[2], 0], i * 4); F.lit.a.size[i] = (gl.o.s || 6) * K * 2; }); F.lit.geo.attributes.size.needsUpdate = true; };
+  F.frame = (dt, t, still, night, floor) => {
+    const dim = 1 - .5 * night;
+    for (const e of F.em) { const k = FXK[e.k]; if (!k) continue; let rate = k.n * (e.o.n || 1) * still * (typeof e.on === 'function' ? e.on() : e.on); if (k.night) rate *= night; if (k.hover) rate *= e.hov ? e.hov() : 0; if (rate < .01) continue;
+      e.acc += rate * dt; if (e.acc < 1) continue; e.obj.localToWorld(e.w.copy(e.p)); if (k.above && e.w.y < floor + .2) { e.acc = 0; continue; } while (e.acc >= 1) { e.acc -= 1; F.spawn(e.k, e.w, e.o); } }
+    for (const set of F.sets) { const st = set.st, P = set.a.pos, C = set.a.col, S = set.a.size;
+      for (let i = 0; i < set.n; i++) { const j = i * 12, life = st[j + 4]; if (!life) continue; const age = (st[j + 3] += dt); if (age >= life) { st[j + 4] = 0; S[i] = 0; C[i * 4 + 3] = 0; continue; }
+        const u = age / life; st[j + 1] += st[j + 8] * dt; const sw = st[j + 9] ? Math.sin(age * 2.6 + st[j + 10]) * st[j + 9] : 0; P[i * 3] += (st[j] + sw) * dt; P[i * 3 + 1] += st[j + 1] * dt; P[i * 3 + 2] += (st[j + 2] + sw * .6) * dt;
+        S[i] = lerp(st[j + 5], st[j + 6], u); C[i * 4 + 3] = st[j + 7] * Math.min(1, u * 8) * Math.min(1, (1 - u) * 2.5) * (st[j + 11] ? dim : 1); if (st[j + 8] && P[i * 3 + 1] < floor && st[j + 1] < 0) st[j + 4] = age; }
+      set.geo.attributes.position.needsUpdate = set.geo.attributes.col.needsUpdate = set.geo.attributes.size.needsUpdate = set.geo.attributes.cell.needsUpdate = true; }
+    if (!F.lit) return; F.lit.pts.visible = night > .02 && F.glows.length > 0; if (!F.lit.pts.visible) return;
+    F.glows.forEach((gl, i) => { gl.obj.localToWorld(gl.w.copy(gl.p)); F.lit.a.pos[i * 3] = gl.w.x; F.lit.a.pos[i * 3 + 1] = gl.w.y; F.lit.a.pos[i * 3 + 2] = gl.w.z; F.lit.a.col[i * 4 + 3] = night * (.3 + .04 * Math.sin(t * 7 + i * 1.7) * still) * (typeof gl.on === 'function' ? gl.on() : gl.on); });
+    F.lit.geo.attributes.position.needsUpdate = F.lit.geo.attributes.col.needsUpdate = true; };
+  return F;
 }
-function spawn(kind, p, o) {
-  const k = FXK[kind], set = FXS.sets[k.add ? 1 : 0], i = set.next; set.next = (i + 1) % set.n; const st = set.st, j = i * 12, sc = (o && o.s) || 1, r = (o && o.r) || 0, c = (o && o.c) || (k.cols ? k.cols[(Math.random() * k.cols.length) | 0] : k.col), an = Math.random() * TAU, rr = r * Math.sqrt(Math.random());
-  set.a.pos[i * 3] = p.x + Math.cos(an) * rr; set.a.pos[i * 3 + 1] = p.y; set.a.pos[i * 3 + 2] = p.z + Math.sin(an) * rr;
-  st[j] = (k.v[0] + (Math.random() - .5) * 2 * k.jit) * sc; st[j + 1] = (k.v[1] + (Math.random() - .5) * k.jit) * sc; st[j + 2] = (k.v[2] + (Math.random() - .5) * 2 * k.jit) * sc; st[j + 3] = 0; st[j + 4] = lerp(k.life[0], k.life[1], Math.random());
-  st[j + 5] = k.s[0] * sc; st[j + 6] = k.s[1] * sc; st[j + 7] = k.a; st[j + 8] = (k.g || 0) * sc; st[j + 9] = k.sway || 0; st[j + 10] = Math.random() * TAU; st[j + 11] = k.dark ? 1 : 0;
-  set.a.col[i * 4] = c[0]; set.a.col[i * 4 + 1] = c[1]; set.a.col[i * 4 + 2] = c[2]; set.a.col[i * 4 + 3] = 0; set.a.cell[i] = k.cell;
-}
-function burst(kind, p, n, r) { if (!FXS.sets.length || G.RM) return; for (let i = 0; i < n; i++) spawn(kind, p, { r: r || .3 }); }
-function fxInit() {
-  FXS.atlas = fxAtlas(); FXS.sets = [fxSet(1500, false), fxSet(700, true)];
-  for (const e of W.fx || []) { const obj = X.named[e.o]; if (!obj) continue; const id = (/^place_([a-z]+)/.exec(e.o) || [])[1], it = { k: e.k, obj, id: places[id] ? id : null, p: new T3.Vector3().fromArray(e.p), o: e, acc: Math.random(), w: new T3.Vector3() }; (e.k === 'glow' ? FXS.glows : FXS.em).push(it); }
-  /* lamplight: one soft point of light at every lamp, lantern and candle, lit when night falls */
-  const n = FXS.glows.length, geo = new T3.BufferGeometry(); FXS.ga = { pos: new Float32Array(n * 3), col: new Float32Array(n * 4), size: new Float32Array(n), cell: new Float32Array(n) };
-  geo.setAttribute('position', new T3.BufferAttribute(FXS.ga.pos, 3)); geo.setAttribute('col', new T3.BufferAttribute(FXS.ga.col, 4)); geo.setAttribute('size', new T3.BufferAttribute(FXS.ga.size, 1)); geo.setAttribute('cell', new T3.BufferAttribute(FXS.ga.cell, 1));
-  FXS.glowPts = new T3.Points(geo, FXS.sets[1].pts.material); FXS.glowPts.frustumCulled = false; FXS.glowPts.renderOrder = 5; scene.add(FXS.glowPts);
-  FXS.glows.forEach((gl, i) => { const c = gl.o.c || [1, .86, .55]; FXS.ga.col.set([c[0], c[1], c[2], 0], i * 4); FXS.ga.size[i] = (gl.o.s || 6) * K * 2; });
-}
-function fxFrame(dt, t, still) {
-  const sea = (W.sea + .6) * K, dim = 1 - .5 * night;
-  for (const e of FXS.em) { const k = FXK[e.k]; if (!k) continue; let rate = k.n * (e.o.n || 1) * still; if (k.night) rate *= night; if (k.hover) rate *= e.id ? places[e.id].h : 0; if (rate < .01) continue;
-    e.acc += rate * dt; if (e.acc < 1) continue; e.obj.localToWorld(e.w.copy(e.p)); if (k.above && e.w.y < sea + .2) { e.acc = 0; continue; } while (e.acc >= 1) { e.acc -= 1; spawn(e.k, e.w, e.o); } }
-  for (const set of FXS.sets) { const st = set.st, P = set.a.pos, C = set.a.col, S = set.a.size;
-    for (let i = 0; i < set.n; i++) { const j = i * 12, life = st[j + 4]; if (!life) continue; const age = (st[j + 3] += dt); if (age >= life) { st[j + 4] = 0; S[i] = 0; C[i * 4 + 3] = 0; continue; }
-      const u = age / life; st[j + 1] += st[j + 8] * dt; const sw = st[j + 9] ? Math.sin(age * 2.6 + st[j + 10]) * st[j + 9] : 0; P[i * 3] += (st[j] + sw) * dt; P[i * 3 + 1] += st[j + 1] * dt; P[i * 3 + 2] += (st[j + 2] + sw * .6) * dt;
-      S[i] = lerp(st[j + 5], st[j + 6], u); C[i * 4 + 3] = st[j + 7] * Math.min(1, u * 8) * Math.min(1, (1 - u) * 2.5) * (st[j + 11] ? dim : 1); if (st[j + 8] && P[i * 3 + 1] < sea && st[j + 1] < 0) st[j + 4] = age; }
-    set.geo.attributes.position.needsUpdate = set.geo.attributes.col.needsUpdate = set.geo.attributes.size.needsUpdate = set.geo.attributes.cell.needsUpdate = true; }
-  FXS.glowPts.visible = night > .02; if (night > .02) { FXS.glows.forEach((gl, i) => { gl.obj.localToWorld(gl.w.copy(gl.p)); FXS.ga.pos[i * 3] = gl.w.x; FXS.ga.pos[i * 3 + 1] = gl.w.y; FXS.ga.pos[i * 3 + 2] = gl.w.z; FXS.ga.col[i * 4 + 3] = night * (.3 + .04 * Math.sin(t * 7 + i * 1.7) * still); });
-    FXS.glowPts.geometry.attributes.position.needsUpdate = FXS.glowPts.geometry.attributes.col.needsUpdate = true; }
-}
+let FX = null;
+const burst = (kind, p, n, r) => { if (FX) FX.burst(kind, p, n, r); };
+function fxInit() { FX = makeFx(scene); for (const e of W.fx || []) { const obj = X.named[e.o]; if (!obj) continue; const id = (/^place_([a-z]+)/.exec(e.o) || [])[1]; FX.add(e, obj, places[id] ? () => places[id].h : null); } FX.finish(); }
 
 /* ------------------------------------------------------------------ every frame */
 const v3 = new T3.Vector3(), qa = new T3.Quaternion(), ax = { x: new T3.Vector3(1, 0, 0), y: new T3.Vector3(0, 1, 0), z: new T3.Vector3(0, 0, 1) };
@@ -386,7 +399,7 @@ function frame3(dt) {
     if (a.spin) { m.ang += dt * (a.spin[1] * still + h * a.spin[2] + m.boost); o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.spin[0]), m.ang)); }
     if (a.swing) o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.swing[0]), Math.sin(t * a.swing[2] + a.swing[3]) * (a.swing[1] * still + h * a.swing[4])));
     if (a.open) o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.open[0]), a.open[1] * h)); }
-  fxFrame(dt, t, still);
+  FX.frame(dt, t, still, night, (W.sea + .6) * K);
   /* labels follow their places, and step aside for one another where they would overlap (the nearest keeps its spot) */
   const w = G.W, hh = G.H, shown = [];
   for (const id in places) { const P = places[id], b = P.label; v3.set(P.pos.x, P.top + P.h * .25, P.pos.z).project(camera); const on = v3.z < 1 && G.started; b.style.display = on ? '' : 'none'; if (!on) continue;
@@ -400,18 +413,18 @@ function frame3(dt) {
   renderer.render(scene, camera);
 }
 let ratio = 2;
-function size() { if (!renderer) return; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio)); renderer.setSize(G.W, G.H, false); camera.aspect = G.W / G.H; camera.updateProjectionMatrix(); FXS.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); const th = !touched; if (th) { frameHome(); if (!trip) { goal.d = home.d; goal.ph = home.ph; goal.t.copy(home.t); } } }
+function size() { if (!renderer) return; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio)); renderer.setSize(G.W, G.H, false); camera.aspect = G.W / G.H; camera.updateProjectionMatrix(); if (FX) FX.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); const th = !touched; if (th) { frameHome(); if (!trip) { goal.d = home.d; goal.ph = home.ph; goal.t.copy(home.t); } } }
 
 /* ------------------------------------------------------------------ in and out */
 function enter3(prev) {
-  usingFlat = false; active = true; cv3.hidden = false; labels.hidden = false; G.cv.style.visibility = 'hidden'; $('mapui').hidden = false; $('title').hidden = G.started; $('mapsky').hidden = false; $('mapsound').textContent = G.sound ? 'Sound on' : 'Sound off';
+  usingFlat = false; active = true; cv3.hidden = false; labels.hidden = false; NIGHT.value = night; cv3.setAttribute('aria-label', MAPLABEL); cv3.style.cursor = 'grab'; G.cv.style.visibility = 'hidden'; $('mapui').hidden = false; $('title').hidden = G.started; $('mapsky').hidden = false; $('mapsound').textContent = G.sound ? 'Sound on' : 'Sound off';
   if (prev && places[prev]) cur = prev; trip = null; hover = null; drag = null; ptrs.clear(); size(); placePair();
   /* come back out of the place she was just in, then settle on the view she left */
   goal.th = home.th; goal.ph = home.ph; goal.d = home.d; goal.t.copy(home.t);
   if (prev && places[prev] && G.started) { cam.t.copy(places[cur].pos); cam.t.y = 1.2; cam.d = 14; cam.ph = 1; cam.th = home.th; } else { cam.th = goal.th; cam.ph = goal.ph; cam.d = goal.d; cam.t.copy(goal.t); }
   say();
 }
-function leave3() { slow.last = 0; active = false; cv3.hidden = true; labels.hidden = true; G.cv.style.visibility = ''; $('mapui').hidden = true; $('title').hidden = true; $('mapsky').hidden = true; trip = null; }
+function leave3() { slow.last = 0; active = false; lastMap = performance.now(); cv3.hidden = true; labels.hidden = true; G.cv.style.visibility = ''; $('mapui').hidden = true; $('title').hidden = true; $('mapsky').hidden = true; trip = null; }
 $('mapsky').addEventListener('click', () => { nightGoal = nightGoal ? 0 : 1; $('mapsky').textContent = nightGoal ? 'Day' : 'Night'; $('mapsky').setAttribute('aria-pressed', !!nightGoal); tone(nightGoal ? 440 : 660, .2, 'sine', .05); });
 G.scenes.map = {
   frame(dt) { if (ready && !usingFlat) frame3(dt); else flat.frame(dt); },
@@ -423,8 +436,10 @@ G.scenes.map = {
 try {
   renderer = new T3.WebGLRenderer({ canvas: cv3, antialias: true, powerPreference: 'high-performance' });
   renderer.outputEncoding = T3.sRGBEncoding; renderer.toneMapping = T3.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T3.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
-  cv3.addEventListener('webglcontextlost', e => { e.preventDefault(); ready = false; failed = true; if (active) { leave3(); usingFlat = true; flat.enter({}); } });
+  cv3.addEventListener('webglcontextlost', e => { e.preventDefault(); ready = false; failed = true; lost = true; if (active) { leave3(); usingFlat = true; flat.enter({}); } });
   new T3.GLTFLoader().load('world/world.json', gltf => { try { build(gltf); } catch (err) { failed = true; console.warn('The 3D map could not be built; the painted map is used.', err); return; }
-    if (outer && usingFlat) { usingFlat = false; flat.leave(); enter3(null); } }, undefined, () => { failed = true; });
-} catch (err) { failed = true; }
+    if (outer && usingFlat) { usingFlat = false; flat.leave(); enter3(null); } if (G.room3) G.room3.warm(); }, undefined, () => { failed = true; if (G.room3) G.room3.warm(); });
+} catch (err) { failed = true; lost = true; }
+/* what the rooms share with the map (rooms3d.js): the one renderer and canvas, the paint, and the particles */
+G.k3 = { T3, K, C, W, GROUND: W.top * K, creased, adopt, mood, makeFx, TIME, NIGHT, cv3, get renderer() { return renderer; }, get ok() { return !!renderer && !lost; }, get ratio() { return ratio; } };
 })();

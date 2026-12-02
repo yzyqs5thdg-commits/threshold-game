@@ -75,7 +75,9 @@ function layout() {
   S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; const wide = VW >= 760, top = wide ? 70 : 104, ph = wide ? Math.min(VH * .56, 400) : Math.min((VW - 24) * .75, VH * .36), pw = ph * 4 / 3, px = wide ? Math.max(16, Math.min((VW - pw) / 2, VW - pw - 24 - 310 / S)) : (VW - pw) / 2, floor = top + ph, wall = wide && px > 190;
   L = { wide, top, px, py: top, pw, ph, floor, my: floor + (wide ? 44 : 50), mw: Math.min(pw - 20, 400), wall, sheet: wall ? { x: Math.max(18, px - 250), y: top + 16, w: Math.min(226, px - 36), h: 210 } : { x: Math.max(14, px - 6), y: floor + (wide ? 34 : 126), w: wide ? 250 : VW * .6, h: 158 }, bird: wide ? [px + pw + Math.min(150, (VW - px - pw) / 2), floor + 158, 1.25] : [VW - 40, floor + 8, .72] };
   { const gr = $('jlgrid'), left = wide ? (px + pw + 24) * S : 12, gt = wide ? (top - 6) * S : (floor + 18) * S, rowH = wide ? clamp(((ph + 10) * S - 18) / 4, 60, 108) : clamp((G.H - gt - 84 - 18) / 4, 54, 98); gr.style.left = left + 'px'; gr.style.top = gt + 'px'; gr.style.width = (wide ? G.W - left - 16 : G.W - 24) + 'px'; gr.style.gridAutoRows = rowH + 'px'; }
-  SPR = { room: G.spr(VW, VH, drawRoom, clamp(S * G.DPR, 1, 2.5)) }; if (T && T.mug) T.mug = mugSprite();
+  SPR = { room: R3 ? null : G.spr(VW, VH, drawRoom, clamp(S * G.DPR, 1, 2.5)) }; if (T && T.mug) T.mug = mugSprite();
+  if (R3) { const land = G.W > G.H * 1.1, gr = $('jlgrid'), left = land ? Math.round(Math.max(G.W * .56, G.W - 620)) : 12, gt = land ? 66 : Math.round(G.H * .46), rowH = land ? clamp((G.H - gt - 96 - 18) / 4, 56, 108) : clamp((G.H - gt - 84 - 18) / 4, 50, 98);
+    gr.style.left = left + 'px'; gr.style.top = gt + 'px'; gr.style.width = (land ? G.W - left - 16 : G.W - 24) + 'px'; gr.style.gridAutoRows = rowH + 'px'; R3.my.fit = { land, r: G.W - left + 4, b: G.H - gt + 2 }; R3.inset = { l: 0, t: land ? 40 : 92, r: 0, b: land ? 64 : 96 }; R3.size(); }
   $('jlui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
 }
 function heights(g, x, y, w, h) { g.strokeStyle = 'rgba(30,34,40,.34)'; g.fillStyle = 'rgba(30,34,40,.5)'; g.lineWidth = 1.4; g.font = `800 ${Math.max(9, h * .04)}px ${UI}`; g.textAlign = 'left'; g.textBaseline = 'bottom'; ['6\'0"', '5\'8"', '5\'4"', '5\'0"', '4\'8"'].forEach((s, i) => { const yy = y + h * (.1 + i * .17); g.beginPath(); g.moveTo(x, yy); g.lineTo(x + w, yy); g.stroke(); g.fillText(s, x + 6, yy - 2); for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(x + w - 12, yy + k * h * .0425); g.lineTo(x + w, yy + k * h * .0425); g.stroke(); } }); }
@@ -135,7 +137,7 @@ function setStep() {
   $('jlfaces').hidden = p !== 'mug'; $('jlwater').hidden = p !== 'cell'; $('jldo').hidden = p !== 'mug'; $('jlwater').textContent = `Drink water for a peek (${T.water} left)`; $('jlwater').disabled = !T.water || T.peek > 0;
   for (const b of document.querySelectorAll('#jlfaces button')) b.setAttribute('aria-pressed', b.dataset.face === T.face);
 }
-function act() { if (T.ph !== 'mug') return; T.ph = 'flash'; T.t = 0; flash = 1.25; tone(1568, .05, 'square', .05); tone(220, .12, 'triangle', .07, .03); T.mug = mugSprite(); setStep(); }
+function act() { if (T.ph !== 'mug') return; touched = true; T.ph = 'flash'; T.t = 0; flash = 1.25; tone(1568, .05, 'square', .05); tone(220, .12, 'triangle', .07, .03); T.mug = mugSprite(); setStep(); }
 function flip(i) {
   if (T.ph !== 'cell' || T.lock > 0 || T.peek > 0) return; const c = T.cards[i]; if (!c || c.up || c.done) return; c.up = true; T.pick.push(c); tone(620 + T.pick.length * 120, .07, 'sine', .05);
   if (T.pick.length === 2) { const [a, b] = T.pick, q = a.side ? b : a, e = a.side ? a : b;
@@ -156,8 +158,44 @@ function update(dt) {
   for (const q of says) q.life -= dt; says = says.filter(q => q.life > 0);
   for (const q of parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 220 * dt; } parts = parts.filter(q => q.life > 0);
 }
+/* ------------------------------------------------------------------ the same jail as a stage set (rooms3d.js)
+   The model is the room; this adds what the game changes: the pair behind the ledge (painted as ever, on a cut-out),
+   the bars sliding shut, the charge sheet on its stand, the flash, and the guard waking. */
+let R3 = null, touched = false;
+function pair3(g, w, h, t) {
+  const still = G.RM ? 0 : 1, mug = T.ph === 'mug' || T.ph === 'flash', P = mug ? faceOf().P : T.ph === 'free' || T.joy > 0 ? FREE : T.wob > .3 ? OOPS : CELL, sway = Math.sin(t * 1.4) * .012 * still * (T.arrested ? 1 + T.water * .5 : .3) + Math.sin(t * 18) * .03 * T.wob;
+  g.save(); g.translate(w / 2, h); g.rotate(sway); g.translate(-w / 2, -h); G.duo.draw(g, w, h, P, t); if (mug) placards(g, w, h); g.restore();
+}
+function sheet3(g, w, h) {
+  g.fillStyle = PAPER; g.fillRect(0, 0, w, h); g.fillStyle = '#8f949c'; rr(g, w / 2 - 44, 0, 88, 22, 6); g.fill(); const mw = T.mug ? w * .34 : 0, lh = 30;
+  g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `800 26px ${UI}`; g.fillText('CHARGES', 26, 34); g.fillStyle = '#b8262c'; g.fillRect(26, 68, 118, 4);
+  g.fillStyle = INK; g.font = `600 23px ${UI}`; let y = 88; for (const c of T.charges) { g.fillText('•', 26, y); y += wrapText(g, c, 48, y, w - 74 - (y < 88 + mw * .8 ? mw + 12 : 0), lh) * lh + 8; }
+  g.font = `italic 600 25px ${DISPLAY}`; g.fillStyle = '#2f6a4a'; wrapText(g, 'Bail: ten scallion dumplings', 26, Math.max(y + 8, h - 62), w - 48, lh);
+  if (T.mug) { g.save(); g.translate(w - mw - 22, 30); g.rotate(.04); g.fillStyle = '#fff'; g.fillRect(-6, -6, mw + 12, mw * .75 + 12); g.drawImage(T.mug, 0, 0, mw, mw * .75); g.restore(); }
+}
+function set3() {
+  const R = R3, my = R.my; my.read = false; my.freed = false; my.key = ''; my.zz = 1;
+  R.tap = name => { if (name === 'mug') act(); else if (name === 'water') water(); else if (name === 'guard') { T.awake = Math.max(T.awake, 1.8); R.say(R.named.guard, 'Coo.', 1.4); tone(420, .12, 'sine', .05); tone(360, .16, 'sine', .05, .12); } else if (name === 'frame:sheet') { my.read = !my.read; if (my.read) R.focus(R.at('sheet'), .5, .36, 1.4); else R.home(); } };
+  R.miss = () => { if (my.read) { my.read = false; R.home(); } };
+  if (my.made) return; my.made = true;
+  my.duo = R.actor({ at: R.at('duo'), w: 23.6, h: 17.7, cw: 800, ch: 600, turn: .25, draw: pair3 });
+  my.sheet = document.createElement('canvas'); my.sheet.width = 600; my.sheet.height = 576; R.hang('sheet', my.sheet, { tip: 'The charges' }); R.frames.sheet.hot.tap = null;
+  my.sky = R.hemi.color.clone();
+}
+function frame3(dt) {
+  const R = R3, my = R.my, t = G.time;
+  { const k = sm(T.door); R.named.barsl.position.x = -(1 - k) * 14.7; R.named.barsr.position.x = (1 - k) * 14.7; const q = my.fit; if (q) { R.inset.r = q.land ? q.r * k : 0; R.inset.b = q.land ? 64 : lerp(96, q.b, k); R.refit(); } }
+  R.mover('camera').hot.on = T.ph === 'mug'; R.mover('cooler').hot.on = T.ph === 'cell';
+  const key = T.ph + (T.mug ? 'm' : '') + T.charges.join('|'); if (key !== my.key && my.sheet) { my.key = key; const g = my.sheet.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); sheet3(g, 600, 576); R.frames.sheet.tex.needsUpdate = true; }
+  R.flash(flash > 0 ? Math.min(1, flash) * (G.RM ? .5 : .96) : 0);
+  if (T.lights > 0 && !G.RM) { const red = Math.sin(t * 9) > 0, k = Math.min(1, T.lights); R.hemi.color.copy(my.sky).lerp(new R.T3.Color(red ? 1 : .2, .2, red ? .2 : 1), k * .7); } else R.hemi.color.copy(my.sky);
+  if (T.ph === 'free' && !my.freed) { my.freed = true; const p = R.world(R.at('duo')).add(new R.T3.Vector3(0, 1.2, .4)); R.fx.burst('confetti', p, 70, 1.2, { s: 1.4 }); R.fx.burst('heart', p, 8, .8); } if (T.ph !== 'free') my.freed = false;
+  { const awake = T.awake > 0, m = R.mover('guard'); m.a.bob[1] = awake ? 9 : 1.6; m.a.bob[0] = awake ? .5 : .22; if (!awake && !G.RM) { my.zz -= dt; if (my.zz <= 0) { my.zz = 1.5; R.say(R.named.guard, 'z', 1.4, 'zz'); } } }
+  R.frame(dt);
+}
 function frame(dt) {
-  if (!L || !SPR || !T) return; update(dt); const t = G.time, g = cx, still = G.RM ? 0 : 1;
+  if (!L || !SPR || !T) return; if (!R3 && !touched && G.room3 && G.room3.ready('jail')) { const o = { arrested: T.arrested }; G.scenes.jail.leave(); G.scenes.jail.enter(o); return; }
+  update(dt); if (R3) { frame3(dt); return; } const t = G.time, g = cx, still = G.RM ? 0 : 1;
   g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   g.drawImage(SPR.room, 0, 0, VW, VH);
   /* the two of them */
@@ -189,8 +227,8 @@ const soundLabel = () => { $('jlsound').textContent = G.sound ? 'Sound on' : 'So
 $('jlsound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); });
 G.scenes.jail = {
   frame, resize: layout,
-  enter(o) { active = true; $('jlui').hidden = false; $('jlend').hidden = true; soundLabel(); says = []; parts = []; flash = 0; $('jlgrid').hidden = true; T = fresh(!!(o && o.arrested)); layout(); setStep(); if (T.arrested) for (let i = 0; i < 6; i++) tone(i % 2 ? 660 : 880, .22, 'sine', .04, i * .24); if (document.fonts && document.fonts.load) document.fonts.load('800 14px Nunito').then(() => { if (active) layout(); }).catch(() => { /* the fallback is fine */ }); },
-  leave() { active = false; $('jlend').hidden = true; $('jlgrid').hidden = true; $('jlui').hidden = true; },
-  debug: { act, water, flip, get T() { return T; }, get L() { return L; }, pass() { const a = T.cards.findIndex(c => !c.done && !c.up), b = T.cards.findIndex(c => !c.done && c.k === T.cards[a].k && c.side !== T.cards[a].side); flip(a); flip(b); } }
+  enter(o) { active = true; $('jlui').hidden = false; $('jlend').hidden = true; soundLabel(); says = []; parts = []; flash = 0; $('jlgrid').hidden = true; T = fresh(!!(o && o.arrested)); touched = false; R3 = G.room3 ? G.room3.open('jail', 'The jail: a cell, a camera for mugshots, the charge sheet and a sleeping guard. The camera, the sheet, the water cooler and the guard can be tapped.') : null; if (R3) set3(); layout(); setStep(); if (T.arrested) for (let i = 0; i < 6; i++) tone(i % 2 ? 660 : 880, .22, 'sine', .04, i * .24); if (document.fonts && document.fonts.load) document.fonts.load('800 14px Nunito').then(() => { if (active) layout(); }).catch(() => { /* the fallback is fine */ }); },
+  leave() { active = false; $('jlend').hidden = true; $('jlgrid').hidden = true; $('jlui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { get R3() { return R3; }, act, water, flip, get T() { return T; }, get L() { return L; }, pass() { const a = T.cards.findIndex(c => !c.done && !c.up), b = T.cards.findIndex(c => !c.done && c.k === T.cards[a].k && c.side !== T.cards[a].side); flip(a); flip(b); } }
 };
 })();
