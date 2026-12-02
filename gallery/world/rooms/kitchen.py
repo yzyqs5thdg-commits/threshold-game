@@ -86,7 +86,7 @@ def build():
     with b.at(32, 4, NZ):
         for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)): b.box(mt(STEELD), sx * 1.2, sy * 1, 0, .16, .16, 3.6)
         b.frustum(mt(STEEL), 0, 0, .4, 2.9, 2.5, 3.4, 2.2, 1.8); b.tube(mt(STEELD), [(-1, 0, 3.8), (-.7, 0, 4.6), (.7, 0, 4.6), (1, 0, 3.8)], .12, 5)
-    beam(b, PY - 1, '#5a3a26'); beam(b, -8, '#5a3a26')
+    beam(b, PY - 1, '#5a3a26'); fb = Build(); beam(fb, -8, '#5a3a26'); put(fb, 'beam_front')                    # the near beam is its own object: on a tall screen it would cross the view
     for x in (-19.5, 19.5): pendant(b, x, PY - 1, 7.4, '#d98a4c', r=2, glow=11)
     b.done('room')
     # ---- the window onto the evening, with its gingham and three pots of herbs (the page slides it along the wall)

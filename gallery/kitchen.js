@@ -44,6 +44,7 @@ function layout() {
   L = { wide, cw, ch, stH, beltH, beltY, backH: beltY, cells, bowlY: beltY + 62, tx: wide ? 30 : 14, ty: (wide ? 24 : 14) + inset };
   const key = `${Math.round(VW)}x${Math.round(VH)}`; if (!SPR || SPR.key !== key) build(key);
   $('kui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
+  if (R3) { R3.inset = { l: 0, t: G.W > G.H ? 46 : 60, r: 0, b: 0 }; R3.size(); if (R3.my.made) place3(); }
 }
 function build(key) { const q = clamp(S * G.DPR, 1, 2.5); SPR = { key, back: G.spr(VW, L.backH, drawBack, q), counter: G.spr(VW, L.beltH + L.stH, drawCounter, q) }; }
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
@@ -252,7 +253,14 @@ function drawBowl(g, b, x, y) {
   g.fillStyle = '#fdf8ec'; ell(g, 0, 0, 80, 40); g.fill(); g.strokeStyle = 'rgba(63,111,168,.7)'; g.lineWidth = 1.4; ell(g, 0, 0, 77.5, 38); g.stroke();
   gr = g.createLinearGradient(0, -30, 0, 36); gr.addColorStop(0, '#c9bca4'); gr.addColorStop(1, '#efe6d2'); g.fillStyle = gr; ell(g, 0, 3, 70, 33); g.fill();
   if (b.base) {
-    g.save(); ell(g, 0, 5, 66, 30); g.clip(); broth(g, b.base, 0, 5, 66, 30);
+    g.save(); ell(g, 0, 5, 66, 30); g.clip(); fillBowl(g, b); g.restore();
+    g.strokeStyle = 'rgba(120,80,30,.25)'; g.lineWidth = 2; ell(g, 0, 5, 66, 30); g.stroke();
+  }
+  g.restore();
+}
+function fillBowl(g, b) {
+  {
+    broth(g, b.base, 0, 5, 66, 30);
     g.save(); g.translate(0, 5); drawNoodles(g, b.noodles, BROTH[b.base][2], BROTH[b.base][3]); if (b.base === 'spicy') spicyBits(g, R(b.seed), 60, 26, 8); g.restore();
     for (const it of b.items) {
       if (it.t === 's') ring(g, it.x, it.y, it.s);
@@ -260,10 +268,7 @@ function drawBowl(g, b, x, y) {
       else if (it.t === 'm') { g.lineCap = 'round'; g.lineJoin = 'round'; for (const pass of [0, 1]) { g.strokeStyle = pass ? '#fffdf6' : 'rgba(214,196,160,.8)'; g.lineWidth = pass ? 4.6 : 6.4; g.beginPath(); it.pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); } }
       else { g.fillStyle = 'rgba(214,60,24,.2)'; ell(g, 0, 5, 56, 24); g.fill(); for (const [dx, dy, dr] of it.drops) { g.fillStyle = '#c7301c'; ell(g, dx, dy, dr, dr * .66); g.fill(); g.fillStyle = 'rgba(255,196,140,.8)'; ell(g, dx - dr * .3, dy - dr * .2, dr * .3, dr * .2); g.fill(); } g.fillStyle = '#6e150c'; for (const [fx, fy] of it.flakes) g.fillRect(fx, fy, 2, 1.4); }
     }
-    g.restore();
-    g.strokeStyle = 'rgba(120,80,30,.25)'; g.lineWidth = 2; ell(g, 0, 5, 66, 30); g.stroke();
   }
-  g.restore();
 }
 function drawHeld(g, h) {
   const x = h.x, y = h.y - h.lift, r = R(31);
@@ -289,10 +294,10 @@ function ticketRows() {
   for (const t of TOPS) if ((b.tops[t] || 0) > (o.tops[t] || 0)) rows.push({ bad: o.tops[t] ? 'Too much ' + NAME[t].toLowerCase() : NAME[t] });
   return rows;
 }
-function drawTicket(g) {
+function drawTicket(g, tx = L.tx, ty = L.ty) {
   const o = K.order; if (!o) return;
   const rows = ticketRows(), w = 196, h = 74 + rows.length * 27 + 10;
-  g.save(); g.translate(L.tx + w / 2, L.ty); g.rotate(Math.sin(G.time * 1.1) * .012 * (G.RM ? 0 : 1) - .018); g.translate(-w / 2, 8);
+  g.save(); g.translate(tx + w / 2, ty); g.rotate(Math.sin(G.time * 1.1) * .012 * (G.RM ? 0 : 1) - .018); g.translate(-w / 2, 8);
   g.fillStyle = 'rgba(60,35,15,.22)'; rr(g, 4, 5, w, h, 5); g.fill(); g.fillStyle = PAPER; rr(g, 0, 0, w, h, 5); g.fill();
   g.fillStyle = INK_SOFT; g.font = `700 11px ${UI}`; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
   let lx = 16; for (const ch of ('ORDER ' + o.no)) { g.fillText(ch, lx, 26); lx += g.measureText(ch).width + 1.6; }
@@ -322,7 +327,7 @@ function announce() {
 function hud() { $('kcount').textContent = K.endless ? `Served ${K.served}` : `Served ${K.served} of ${GOAL}`; }
 
 /* ------------------------------------------------------------------ play */
-function say(text, x, y, col = INK) { K.says.push({ text, x: clamp(x, 80, VW - 80), y, life: 1.6, col }); }
+function say(text, x, y, col = INK) { if (R3) { const my = R3.my; R3.say(R3.world([clamp(my.bx || 0, -my.lay.hx, my.lay.hx), RUN_Y + 7, RUN_Z]), text, 1.6); return; } K.says.push({ text, x: clamp(x, 80, VW - 80), y, life: 1.6, col }); }
 function splash(x, y, cols, n) { if (G.RM) return; for (let i = 0; i < n; i++) K.parts.push({ x: x + (Math.random() - .5) * 60, y: y + (Math.random() - .5) * 16, vx: (Math.random() - .5) * 150, vy: -80 - Math.random() * 150, life: .7, c: cols[Math.random() * cols.length | 0], s: 2 + Math.random() * 2.6 }); }
 function add(id) {
   const b = K.bowl; if (K.state !== 'play' || !b || b.done || b.wrong || b.missed) return;
@@ -380,7 +385,8 @@ function tag(g, text, x, y, col = INK, a = 1, fs = 14) {
 }
 function frame(dt) {
   if (!L || !SPR) return;
-  update(dt);
+  if (!R3 && !touched && !K.held && $('kwin').hidden && G.room3 && G.room3.ready('kitchen')) { G.scenes.kitchen.leave(); G.scenes.kitchen.enter(); return; }
+  update(dt); if (R3) { frame3(dt); return; }
   const t = G.time, g = cx; g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   g.drawImage(SPR.back, 0, 0, VW, L.backH);
   g.drawImage(SPR.counter, 0, L.beltY, VW, L.beltH + L.stH);
@@ -412,10 +418,82 @@ function frame(dt) {
   G.paper(g, .42);
 }
 
+/* ------------------------------------------------------------------ the same kitchen as a stage set (rooms3d.js)
+   The model is the kitchen, and everything the cook handles is a thing of its own in it. This lays the worktop out (a row on a wide screen,
+   two rows on a tall one), rides the bowl along the runner, paints what is in the bowl onto its surface, hangs the ticket (painted as ever),
+   and lets each station be dragged to the bowl, or tapped. */
+let R3 = null, touched = false, TK = null;
+const RUN_Y = 11.3, RUN_Z = -13.2, WORK_Y = 8.4;
+function place3() {
+  const R = R3, my = R.my, N = R.named, tall = G.H > G.W * 1.05;
+  const lay = my.lay = tall ? { tall, hx: 12.5, st: { regular: [-10, -4.1], spicy: [0, -4.1], scallion: [10.2, -4.3], cheese: [-10, 4.7], cream: [0, 4.7], chilli: [10.2, 4.7] }, hob: [-5, -3.6], win: 7.4, tick: 'ticket_p' }
+    : { tall, hx: 27, st: { regular: [-25, 1], spicy: [-15, 1], scallion: [-5, 1.5], cheese: [5, 1.5], cream: [15, 1.5], chilli: [25, 1.5] }, hob: [-20, 1.5], win: 0, tick: 'ticket_l' };
+  N.hob.position.set(lay.hob[0], WORK_Y, lay.hob[1]); N.hatch_l.position.x = -lay.hx; N.hatch_r.position.x = lay.hx; N.bell.position.x = lay.hx + 3.4; N.window.position.x = lay.win; if (N.beam_front) N.beam_front.visible = !tall;
+  for (const k of ['regular', 'spicy']) N['pot_' + k].position.set(lay.st[k][0], WORK_Y + .92, lay.st[k][1]);
+  for (const k of ['scallion', 'cheese', 'chilli']) N['st_' + k].position.set(lay.st[k][0], WORK_Y, lay.st[k][1]);
+  const dy = { regular: 5, spicy: 5, scallion: 3.4, cheese: 3.4, cream: 0, chilli: 4 };
+  for (const id in my.prop) { const p = my.prop[id]; p.rest.set(lay.st[id][0], WORK_Y + dy[id], lay.st[id][1]); p.pos.copy(p.rest); p.o.position.copy(p.rest); const back = tall && lay.st[id][1] < 0, tg = my.tag[id].mesh; if (back) tg.position.set(lay.st[id][0], WORK_Y + 7.4, lay.st[id][1] - 2.4); else tg.position.set(lay.st[id][0], WORK_Y + .1, lay.st[id][1] + (!tall && (id === 'regular' || id === 'spicy') ? 6.2 : 4.5)); tg.rotation.x = tall ? -1.05 : -.66; }
+  { const q = clamp(S * G.DPR, 1, 3); TK.width = Math.ceil(214 * q); TK.height = Math.ceil(300 * q); TK.style.width = 214 * S + 'px'; TK.style.height = 300 * S + 'px'; TK.style.left = (L.tx - 8) * S + 'px'; TK.style.top = (L.ty - 10) * S + 'px'; TK.style.zIndex = getComputedStyle($('khud')).zIndex; my.tq = q; }
+  if (tall) R.focus([0, 10.4, -8.6], .5, 0, .52); else R.focus([0, 15.4, -6], 1, 0); R.snap(); my.carry = null;
+}
+function set3() {
+  const R = R3, my = R.my, T3 = R.T3, N = R.named;
+  R.tap = name => { if (my.prop[name]) { touched = true; auto3(name); } else if (name === 'cake' || name === 'sachet' || name === 'water') tone(name === 'water' ? 880 : 520, .08, 'triangle', .04); };
+  if (my.made) { place3(); my.soup.key = '?'; return; } my.made = true; my.prop = {}; my.tag = {}; my.bx = 0;
+  /* a pinch of scallions, a pinch of cheese: only seen on the way to the bowl */
+  const pinch = kind => { const grp = new T3.Group(), r = G.R(kind === 'scallion' ? 31 : 37);
+    for (let i = 0; i < 9; i++) { const m = kind === 'scallion' ? new T3.Mesh(new T3.TorusGeometry(.34, .11, 6, 12), R.paint(i % 3 ? 'plain_4f8f38' : 'plain_8fc46a')) : new T3.Mesh(new T3.BoxGeometry(1.2, .15, .15), R.paint(i % 3 ? 'plain_ffeaa4' : 'plain_e2b54c'));
+      m.position.set((r() - .5) * 1.9, (r() - .5) * .8, (r() - .5) * 1.5); m.rotation.set(r() * 3, r() * 3, r() * 3); m.castShadow = true; grp.add(m); } grp.visible = false; R.root.add(grp); return grp; };
+  const mk = (id, o, extra) => { my.prop[id] = Object.assign({ id, o, rest: new T3.Vector3(), pos: new T3.Vector3(), tip: 0 }, extra); };
+  mk('regular', N.ladle_regular, { scoop: N.scoop_regular }); mk('spicy', N.ladle_spicy, { scoop: N.scoop_spicy }); mk('scallion', pinch('scallion'), { hide: true }); mk('cheese', pinch('cheese'), { hide: true }); mk('cream', N.st_cream, { lean: .95 }); mk('chilli', N.spoon, { lean: -.5 });
+  N.scoop_regular.visible = N.scoop_spicy.visible = false;
+  /* each station can be dragged from (the pointer is followed on a level a little over the bowl), or tapped */
+  const hots = { regular: N.pot_regular, spicy: N.pot_spicy, scallion: N.st_scallion, cheese: N.st_cheese, cream: N.st_cream, chilli: N.st_chilli };
+  for (const id in hots) R.hot(hots[id], { name: id, tip: ST.find(q => q.id === id).label, pad: 1.15, drag: { y: RUN_Y + 5,
+    start: (h, p, e) => { if (K.state !== 'play' || !p || my.carry) return; touched = true; my.carry = { id, p: p.clone(), drag: true, lift: e && e.pointerType !== 'mouse' ? 3.2 : 0 }; my.carry.p.z -= my.carry.lift; sfx.pick(); },
+    move: (h, p) => { const c = my.carry; if (c && c.drag && c.id === id) { c.p.copy(p); c.p.z -= c.lift; c.moved = true; } },
+    end: () => { const c = my.carry; if (!c || !c.drag || c.id !== id) return; my.carry = null; if (c.moved && K.bowl && Math.abs(c.p.x - my.bx) < 6.5 && Math.abs(c.p.z - RUN_Z) < 7.5) drop3(id); } } });
+  /* a paper tag in front of each station */
+  for (const q of ST) my.tag[q.id] = R.actor({ at: [0, 0, 0], w: 7.4, h: 1.9, cw: 296, ch: 76, shadow: false, turn: 0, draw: g => { g.scale(2, 2); tag(g, q.label, 74, 19, INK, my.carry && my.carry.id === q.id ? .6 : 1, 15); } });
+  /* the ticket on its peg, the surface of the bowl, a ring round what the first two orders need next */
+  if (!TK) { TK = document.createElement('canvas'); TK.setAttribute('aria-hidden', 'true'); TK.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none'; $('kui').insertBefore(TK, $('kui').firstChild); }
+  { const c = document.createElement('canvas'); c.width = c.height = 256; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; const disc = new T3.Mesh(new T3.CircleGeometry(3.46, 40).rotateX(-Math.PI / 2), new T3.MeshStandardMaterial({ map: tex, roughness: .5, transparent: true })); disc.position.y = 2.72; disc.receiveShadow = true; disc.visible = false; N.bowl.add(disc); my.soup = { c, g: c.getContext('2d'), tex, disc, key: '' }; }
+  my.ring = new T3.Mesh(new T3.RingGeometry(4.5, 4.86, 48).rotateX(-Math.PI / 2), new T3.MeshBasicMaterial({ color: 0xffecaa, transparent: true, opacity: .8, depthWrite: false, toneMapped: false })); my.ring.renderOrder = 4; R.root.add(my.ring);
+  my.moth = new T3.Vector3(-12, 26, -10); my.hintT = 1.2;
+  place3();
+}
+function soup3(b) {
+  const s = R3.my.soup, key = b.base ? b.base + ':' + b.seed + ':' + b.items.length : ''; if (s.key === key) return; s.key = key; s.disc.visible = !!b.base; if (!b.base) return;
+  const g = s.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 256, 256); g.translate(128, 128); g.scale(126 / 66, 126 / 30); g.translate(0, -5); g.beginPath(); g.ellipse(0, 5, 66, 30, 0, 0, TAU); g.clip(); fillBowl(g, b); s.tex.needsUpdate = true;
+}
+function auto3(id) { const my = R3.my; if (K.state !== 'play' || !K.bowl || my.carry || !my.prop[id]) return; my.carry = { id, auto: 0, p: my.prop[id].pos.clone() }; sfx.pick(); }
+function drop3(id) {
+  const R = R3, my = R.my, b = K.bowl, had = b && { base: b.base, n: b.items.length }; add(id); my.prop[id].tip = 1;
+  if (b && !G.RM && (b.base !== had.base || b.items.length !== had.n)) R.fx.burst(id === 'regular' || id === 'spicy' ? 'steam' : 'crumb', R.world([my.bx, RUN_Y + 3.6, RUN_Z]), id === 'regular' || id === 'spicy' ? 8 : 10, .5);
+  if (b && b.done && !G.RM) R.fx.burst('spark', R.named.bell.getWorldPosition(new R.T3.Vector3()), 14, .6);
+}
+function frame3(dt) {
+  const R = R3, my = R.my, N = R.named, t = G.time, b = K.bowl, lay = my.lay, k = 1 - Math.exp(-dt * 20);
+  /* the bowl on the runner, out of one hatch and into the other */
+  if (b) { my.bx = -lay.hx - 5 + (b.x + 110) / (VW + 86) * (2 * lay.hx + 2.5); N.bowl.visible = true; N.bowl.position.set(my.bx, RUN_Y, RUN_Z); N.bowl.scale.setScalar(1 + .07 * b.pop); N.bowl.rotation.y = b.wrong ? Math.sin(b.wt * 34) * .1 * Math.max(0, 1 - b.wt * 1.6) : 0; soup3(b); } else N.bowl.visible = false;
+  /* whatever is being carried goes where the hand is; the rest sit where they live */
+  const c = my.carry; if (c && c.auto != null) { c.auto += dt; c.p.set(my.bx, RUN_Y + 5, RUN_Z + .8); if (c.auto > .34) { my.carry = null; drop3(c.id); } }
+  for (const id in my.prop) { const p = my.prop[id], on = my.carry && my.carry.id === id; p.tip = Math.max(0, p.tip - dt * 2.6); p.pos.lerp(on ? my.carry.p : p.rest, on && my.carry.drag ? 1 - Math.exp(-dt * 34) : k * .6); p.o.position.copy(p.pos);
+    const away = p.pos.distanceTo(p.rest) > .6; if (p.hide) p.o.visible = away; if (p.scoop) { p.scoop.visible = away && on && p.tip < .2; p.scoop.position.copy(p.pos); }
+    p.o.rotation.z = (p.lean || -.7) * Math.sin(Math.min(1, p.tip * 1.6) * Math.PI * .5) + (on && !p.hide ? (p.lean ? Math.sign(p.lean) * .12 : -.1) : 0); }
+  N.bell.rotation.z = Math.sin(t * 38) * .2 * K.bell;
+  /* the first two orders show what is needed next; and until something has been done, how */
+  { const want = K.state === 'play' && K.n < 2 ? nextNeeded() : -1, pu = .5 + .5 * Math.sin(t * 5); my.ring.visible = want >= 0; if (want >= 0) { const q = lay.st[ST[want].id]; my.ring.position.set(q[0], WORK_Y + .12, q[1]); my.ring.scale.setScalar(1 + .06 * pu); my.ring.material.opacity = .5 + .4 * pu; }
+    if (K.state === 'play' && !K.acted && b && b.x > 40) { my.hintT -= dt; if (my.hintT <= 0) { my.hintT = 3.4; R.say(lay.tall ? R.world([0, WORK_Y + 6, lay.st.regular[1]]) : N.pot_regular, 'Drag the ladle to the bowl', 2.6); } } }
+  { const g = TK.getContext('2d'); g.setTransform(my.tq, 0, 0, my.tq, 0, 0); g.clearRect(0, 0, 214, 300); if (K.state !== 'intro') drawTicket(g, 8, 10); }
+  { const at = R.at(lay.tick), follow = b && b.done; const v = my.v || (my.v = new R.T3.Vector3()); if (follow) v.set(my.bx, RUN_Y + 8, RUN_Z + 1); else v.set(at.x + 8.5 + Math.sin(t * .9) * .8, at.y - 4 + Math.sin(t * 2.1) * .5, at.z + 2.4); my.moth.lerp(v, 1 - Math.exp(-dt * 3)); N.moth.position.copy(my.moth); }
+  R.frame(dt);
+}
+
 /* ------------------------------------------------------------------ input and wiring */
 const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S]; };
 cv.addEventListener('pointerdown', e => {
-  if (!active || K.state !== 'play') return;
+  if (!active || R3 || K.state !== 'play') return; touched = true;
   const [x, y] = pt(e), i = L.cells.findIndex(c => Math.abs(x - c.x) < c.w / 2 && Math.abs(y - (c.y + 8)) < c.h / 2); if (i < 0) return;
   K.held = { id: ST[i].id, x, y, lift: e.pointerType === 'mouse' ? 6 : 54, from: i }; sfx.pick();
   try { cv.setPointerCapture(e.pointerId); } catch (_) { /* fine without capture */ }
@@ -427,7 +505,7 @@ cv.addEventListener('pointerup', () => {
   if (b && Math.abs(h.x - b.x) < 108 && Math.abs(h.y - h.lift - (L.bowlY + 10)) < 88) add(h.id);
 });
 cv.addEventListener('pointercancel', () => { K.held = null; });
-addEventListener('keydown', e => { if (!active || K.state !== 'play' || e.metaKey || e.ctrlKey) return; const i = '123456'.indexOf(e.key); if (i >= 0) add(ST[i].id); });
+addEventListener('keydown', e => { if (!active || K.state !== 'play' || e.metaKey || e.ctrlKey) return; const i = '123456'.indexOf(e.key); if (i >= 0) { touched = true; if (R3) auto3(ST[i].id); else add(ST[i].id); } });
 $('kstart').addEventListener('click', () => { K.state = 'play'; $('kintro').hidden = true; tone(660, .08, 'sine', .05); });
 $('kleave').addEventListener('click', () => G.go('map'));
 $('kback').addEventListener('click', () => { $('kwin').hidden = true; K.endless = true; K.state = 'play'; hud(); G.go('map'); });
@@ -438,12 +516,12 @@ $('ksound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); 
 G.scenes.kitchen = {
   frame, resize: layout,
   enter() {
-    active = true; $('kui').hidden = false; layout();
+    active = true; touched = false; $('kui').hidden = false; R3 = G.room3 ? G.room3.open('kitchen', 'The kitchen on Maggi night, from the cook\'s side of the counter. Bowls ride the runner along the pass. The two pots, the scallions, the cheese, the cream and the chilli oil can be dragged to the bowl, or tapped.') : null; layout(); if (R3) set3(); if (TK) TK.hidden = !R3;
     if (!K.order) { K.order = makeOrder(0); K.bowl = newBowl(); }
     $('kintro').hidden = K.state !== 'intro'; $('kwin').hidden = K.state !== 'won'; hud(); announce(); soundLabel();
     if (document.fonts && document.fonts.load) { document.fonts.load(`700 14px Nunito`); document.fonts.load(`italic 600 21px Fraunces`); }
   },
-  leave() { active = false; K.held = null; $('kui').hidden = true; },
-  debug: { K, add, start() { $('kstart').click(); } }
+  leave() { active = false; K.held = null; $('kui').hidden = true; if (R3) { R3.my.carry = null; R3.close(); R3 = null; } if (TK) TK.hidden = true; },
+  debug: { K, add, start() { $('kstart').click(); }, get R3() { return R3; }, auto: id => auto3(id) }
 };
 })();
