@@ -67,7 +67,7 @@ def build():
     # ---- the right wall: the menu board, a plant
     with on_wall(b, 'right', -5, 14):
         b.box(pk(WOODL), 0, -.2, -.6, 12.6, .4, 11.4, bev=.1, seg=1); b.box(pl('#22222a'), 0, -.45, 0, 11.4, .12, 10.2)
-        for j, (s, c) in enumerate((('MEZCAL', '#f6e04a'), ('SPRITZ', '#f6a05a'), ('GIN & TONIC', '#9ae0c8'), ('WINE', '#f4a8c0'))): b.text(pl(c), s, 0, -.55, 7.6 - j * 2.3, 1.35, .08, font='Fredoka-Bold')
+        for j, (s, c) in enumerate((('MEZCAL', '#f6e04a'), ('SPRITZ', '#f6a05a'), ('GIN & TONIC', '#9ae0c8'), ('WINE', '#f4a8c0'), ('MAKE YOUR OWN', '#fbf3df'))): b.text(pl(c), s, 0, -.55, 8.1 - j * 1.9, 1.12 if j < 4 else .92, .08, font='Fredoka-Bold')
     plant(b, W / 2 - 4, D / 2 - 4, 0, 1.5, 'spiky', '#3a4a5a', '#4a8a58'); plant(b, -W / 2 + 4, D / 2 - 15, 0, 1, 'ball', '#c8744a', '#5fa052')
     # ---- tables at the back, a beam of lamps over the counter
     for x, y in ((-13, 8.5), (12.5, 9.5)):

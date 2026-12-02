@@ -10,7 +10,11 @@ const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 const ell = (g, x, y, rx, ry, a0 = 0, a1 = TAU) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, a0, a1); };
 const ING = {
   mezcal: { name: 'Mezcal', col: [236, 230, 204], a: .5, bottle: '#d9cfa8', label: '#2f6a4a' },
-  lemon: { name: 'Lemon juice', col: [248, 226, 104], a: .9, squeeze: true },
+  lemon: { name: 'Lemon juice', col: [248, 226, 104], a: .9, squeeze: true, fruit: ['#e9c21c', '#f8e36a'] },
+  lime: { name: 'Lime juice', col: [206, 228, 112], a: .88, squeeze: true, fruit: ['#6aa82c', '#cfe86a'] },
+  oj: { name: 'Orange juice', col: [250, 170, 50], a: .96, bottle: '#f6a83a', label: '#fbf3df' },
+  cran: { name: 'Cranberry', col: [176, 30, 56], a: .92, bottle: '#a81c38', label: '#fbf3df' },
+  ginger: { name: 'Ginger beer', col: [226, 196, 120], a: .7, fizz: true, bottle: '#7a4a2c', label: '#e9b44c' },
   aperol: { name: 'Aperol', col: [246, 126, 38], a: .92, bottle: '#f08a2c', label: '#fbf3df' },
   campari: { name: 'Campari', col: [204, 34, 46], a: .94, bottle: '#c8262c', label: '#fbf3df' },
   limoncello: { name: 'Limoncello', col: [250, 222, 82], a: .9, bottle: '#f2d24a', label: '#fbf3df' },
@@ -33,7 +37,11 @@ const MENU = {
   mezcal: { tab: 'Mezcal', title: 'Mezcal with lemon juice', pour: ['mezcal', 'lemon'], opts: [['rim', 'Rim', [['salt', 'Salt'], ['chilli', 'Chilli salt'], ['none', 'No rim']]], ['ice', 'Ice', [['on', 'On the rocks'], ['off', 'No ice']]], ['garnish', 'Garnish', [['lemon', 'Lemon wheel'], ['none', 'None']]]], start: { rim: 'salt', ice: 'on', garnish: 'lemon' } },
   spritz: { tab: 'Spritz', title: 'Spritz bar', pour: ['aperol', 'campari', 'limoncello', 'elder', 'prosecco', 'soda'], opts: [['garnish', 'Garnish', [['orange', 'Orange slice'], ['lemon', 'Lemon wheel'], ['olive', 'Olive'], ['mint', 'Mint'], ['none', 'None']]]], start: { rim: 'none', ice: 'on', garnish: 'orange' } },
   gin: { tab: 'G&T', title: 'Gin and tonic', pour: ['gin', 'tonic', 'medtonic', 'eldertonic', 'pinktonic', 'cuctonic'], opts: [['garnish', 'Garnish', [['cucumber', 'Cucumber'], ['lime', 'Lime'], ['lemon', 'Lemon wheel'], ['none', 'None']]], ['ice', 'Ice', [['on', 'Ice'], ['off', 'No ice']]]], start: { rim: 'none', ice: 'on', garnish: 'cucumber' } },
-  wine: { tab: 'Wine', title: 'Wines', pour: ['red', 'white', 'orange', 'rose', 'bubbly'], single: true, opts: [], start: { rim: 'none', ice: 'off', garnish: 'none' } }
+  wine: { tab: 'Wine', title: 'Wines', pour: ['red', 'white', 'orange', 'rose', 'bubbly'], single: true, opts: [], start: { rim: 'none', ice: 'off', garnish: 'none' } },
+  /* make your own: everything behind the bar, any glass, shaken or stirred (the first six stand in front on the counter, the rest on the step behind) */
+  diy: { tab: 'DIY', title: 'Make your own', pour: ['mezcal', 'gin', 'lemon', 'lime', 'soda', 'tonic', 'aperol', 'campari', 'limoncello', 'elder', 'prosecco', 'oj', 'cran', 'ginger'],
+    opts: [['glass', 'Glass', [['rocks', 'Tumbler'], ['balloon', 'Balloon'], ['wine', 'Wine glass'], ['flute', 'Flute']]], ['mix', 'Mix', [['stir', 'Stirred'], ['shake', 'Shaken']]], ['rim', 'Rim', [['salt', 'Salt'], ['chilli', 'Chilli salt'], ['none', 'No rim']]], ['ice', 'Ice', [['on', 'Ice'], ['off', 'No ice']]],
+      ['garnish', 'Garnish', [['lime', 'Lime'], ['lemon', 'Lemon wheel'], ['orange', 'Orange slice'], ['cucumber', 'Cucumber'], ['olive', 'Olive'], ['mint', 'Mint'], ['none', 'None']]]], start: { glass: 'rocks', mix: 'stir', rim: 'none', ice: 'on', garnish: 'lime' } }
 };
 const CAP = 6;
 const IDLE = { j: { dx: .1, tilt: .05 }, f: { dx: .1, tilt: .05 } };
@@ -45,9 +53,11 @@ let S = 1, VW = 0, VH = 0, L = null, SPR = null, active = false, tab = 'mezcal';
 const STRONG = { mezcal: 1, gin: 1, campari: .6, limoncello: .6, aperol: .5, elder: .4, prosecco: .4, bubbly: .45, red: .45, white: .45, orange: .45, rose: .45 }, LIMIT = 10;
 let drunk = 0, hic = 0;
 const tipsy = () => clamp(drunk / LIMIT, 0, 1);
+let shakeT = 0;
+function shake() { shakeT = .9; if (!G.RM) for (let i = 0; i < 8; i++) tone(880 + (i % 2) * 280, .04, 'square', .025, i * .1); }
 let D = null, served = { j: null, f: null }, pour = null, phase = 'make', pt0 = 0, glad = null, parts = [], rounds = 0;
 const empty = t => Object.assign({ tab: t, parts: {}, total: 0, level: 0 }, MENU[t].start);
-const kindOf = d => (d.tab === 'mezcal' ? 'rocks' : d.tab === 'spritz' || d.tab === 'gin' ? 'balloon' : d.parts.bubbly ? 'flute' : 'wine');
+const kindOf = d => (d.tab === 'diy' ? d.glass : d.tab === 'mezcal' ? 'rocks' : d.tab === 'spritz' || d.tab === 'gin' ? 'balloon' : d.parts.bubbly ? 'flute' : 'wine');
 function mixOf(d) { let r = 0, g = 0, b = 0, a = 0, n = 0, fizz = false; for (const id in d.parts) { const q = ING[id], k = d.parts[id]; r += q.col[0] * k; g += q.col[1] * k; b += q.col[2] * k; a += q.a * k; n += k; fizz = fizz || !!q.fizz; } return n ? { col: [r / n, g / n, b / n].map(Math.round), a: a / n, fizz } : { col: [255, 255, 255], a: 0, fizz: false }; }
 
 /* ------------------------------------------------------------------ a glass: base at the origin, s tall */
@@ -62,7 +72,7 @@ function glass(g, x, y, s, d, t, frac) {
   else { g.fillStyle = 'rgba(236,244,248,.55)'; rr(g, -q.rim * .86 * s, q.bot * s, q.rim * 1.72 * s, -q.bot * s, s * .03); g.fill(); }
   g.fillStyle = 'rgba(236,244,248,.2)'; bowl(g, kind, s); g.fill();
   g.save(); bowl(g, kind, s); g.clip();
-  if (f > .005) { g.fillStyle = `rgba(${m.col},${m.a})`; g.fillRect(-s, ly, s * 2, q.bot * s - ly + 2); g.fillStyle = 'rgba(255,255,255,.28)'; ell(g, 0, ly, s * .5, s * .022); g.fill(); g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(q.wide * .35 * s, ly, s, s); }
+  if (f > .005) { g.fillStyle = `rgba(${m.col},${m.a})`; g.fillRect(-s, ly, s * 2, q.bot * s - ly + 2); if (d.mix === 'shake' && f > .05) { g.fillStyle = 'rgba(255,255,255,.72)'; g.fillRect(-s, ly, s * 2, s * .04); } g.fillStyle = 'rgba(255,255,255,.28)'; ell(g, 0, ly, s * .5, s * .022); g.fill(); g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(q.wide * .35 * s, ly, s, s); }
   if (d.ice === 'on') for (const [ix, k, a] of [[-.5, 0, .3], [.3, 1, -.4], [-.05, 2, .15]]) { const sz = s * (kind === 'rocks' ? .2 : .16), cy = Math.min(q.bot * s - sz * (.55 + k * .9 * (f < .15 ? 1 : 0)), ly + sz * (.5 + k * .55)) + Math.sin(t * 1.4 + k) * s * .006 * still; g.save(); g.translate(ix * q.wide * s, Math.min(cy, q.bot * s - sz * .55)); g.rotate(a); g.fillStyle = 'rgba(255,255,255,.42)'; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = Math.max(.6, s * .01); rr(g, -sz / 2, -sz / 2, sz, sz, sz * .2); g.fill(); g.stroke(); g.restore(); }
   if (m.fizz && f > .05) for (let i = 0; i < 12; i++) { const u = (t * (.35 + (i % 4) * .08) + i * .37) % 1; g.fillStyle = `rgba(255,255,255,${.75 * (1 - u)})`; g.beginPath(); g.arc(Math.sin(i * 2.4) * q.wide * .7 * s + Math.sin(t * 2 + i) * s * .01 * still, lerp(q.bot * s, ly, G.RM ? (i / 12) : u), s * .012 + (i % 3) * s * .004, 0, TAU); g.fill(); }
   if (d.garnish === 'cucumber') { const rib = () => { g.beginPath(); g.moveTo(-q.rim * .55 * s, q.top * s + s * .03); g.bezierCurveTo(-q.wide * 1.05 * s, lerp(q.top, q.bot, .45) * s, -q.wide * .1 * s, lerp(q.top, q.bot, .5) * s, q.wide * .34 * s, lerp(q.top, q.bot, .86) * s); }; rib(); g.strokeStyle = '#4f8a3c'; g.lineWidth = s * .07; g.stroke(); rib(); g.strokeStyle = '#cfe8b0'; g.lineWidth = s * .048; g.stroke(); rib(); g.strokeStyle = 'rgba(120,170,90,.6)'; g.lineWidth = Math.max(.6, s * .008); g.setLineDash([s * .012, s * .03]); g.stroke(); g.setLineDash([]); }
@@ -78,7 +88,7 @@ function glass(g, x, y, s, d, t, frac) {
 }
 function bottle(g, x, y, s, q, tilt) {
   g.save(); g.translate(x, y); g.rotate(tilt);
-  if (q.squeeze) { g.fillStyle = '#e9c21c'; g.beginPath(); g.ellipse(0, 0, s * .2, s * .16, 0, Math.PI, 0); g.fill(); g.fillStyle = '#f8e36a'; ell(g, 0, 0, s * .18, s * .05); g.fill(); g.restore(); return; }
+  if (q.squeeze) { g.fillStyle = q.fruit[0]; g.beginPath(); g.ellipse(0, 0, s * .2, s * .16, 0, Math.PI, 0); g.fill(); g.fillStyle = q.fruit[1]; ell(g, 0, 0, s * .18, s * .05); g.fill(); g.restore(); return; }
   g.fillStyle = q.bottle; rr(g, -s * .13, -s * .5, s * .26, s * .6, s * .05); g.fill(); g.beginPath(); g.moveTo(-s * .13, -s * .46); g.quadraticCurveTo(-s * .12, -s * .66, -s * .045, -s * .72); g.lineTo(-s * .045, -s * .95); g.lineTo(s * .045, -s * .95); g.lineTo(s * .045, -s * .72); g.quadraticCurveTo(s * .12, -s * .66, s * .13, -s * .46); g.fill();
   g.fillStyle = q.label; g.fillRect(-s * .13, -s * .32, s * .26, s * .24); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-s * .08, -s * .26, s * .16, s * .03); g.fillRect(-s * .06, -s * .2, s * .12, s * .02); g.fillStyle = '#e9b44c'; g.fillRect(-s * .05, -s * .98, s * .1, s * .06); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(-s * .1, -s * .48, s * .04, s * .54);
   g.restore();
@@ -119,7 +129,7 @@ function drawRoom(g, w, h) {
     /* the chalkboard with the menu, to the left */
     const cx0 = 16, cw = sx - sw / 2 - 40, cy0 = sy + 2;
     if (cw > 80) { g.fillStyle = '#6a4a38'; rr(g, cx0 - 5, cy0 - 5, cw + 10, 136, 5); g.fill(); g.fillStyle = '#26302c'; g.fillRect(cx0, cy0, cw, 126); for (let i = 0; i < 30; i++) dab(g, cx0 + r() * cw, cy0 + r() * 126, 10 + r() * 20, 3 + r() * 5, r() * 3, '#fff', .03); g.globalAlpha = 1;
-      g.fillStyle = '#f4f1e6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic 600 ${Math.min(20, cw * .17)}px ${DISPLAY}`; g.fillText('Menu', cx0 + cw / 2, cy0 + 19); g.font = `600 ${Math.min(13, cw * .105)}px ${UI}`; ['Mezcal + lemon', 'Spritz bar', 'Gin + tonic', 'Wines'].forEach((t, i) => g.fillText(t, cx0 + cw / 2, cy0 + 50 + i * 19));
+      g.fillStyle = '#f4f1e6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic 600 ${Math.min(20, cw * .17)}px ${DISPLAY}`; g.fillText('Menu', cx0 + cw / 2, cy0 + 19); g.font = `600 ${Math.min(13, cw * .105)}px ${UI}`; ['Mezcal + lemon', 'Spritz bar', 'Gin + tonic', 'Wines', 'Make your own'].forEach((t, i) => g.fillText(t, cx0 + cw / 2, cy0 + 47 + i * 16.5));
       g.strokeStyle = 'rgba(244,241,230,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx0 + cw * .22, cy0 + 34); g.lineTo(cx0 + cw * .78, cy0 + 34); g.stroke(); g.fillStyle = '#f2849a'; g.beginPath(); g.arc(cx0 + cw * .14, cy0 + 20, 3, 0, TAU); g.arc(cx0 + cw * .86, cy0 + 20, 3, 0, TAU); g.fill(); g.fillStyle = '#fbfaf4'; g.fillRect(cx0 + cw * .3, cy0 + 127, cw * .16, 3.5); g.fillStyle = '#f2849a'; g.fillRect(cx0 + cw * .52, cy0 + 127, cw * .1, 3.5); }
     /* to the right: two framed pictures and a plant on a shelf, under where the neon hangs */
     const rx = sx + sw / 2 + 22, rw = fw - rx - 12;
@@ -154,7 +164,7 @@ function render() {
   const chip = (label, sw, pressed, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; if (pressed != null) b.setAttribute('aria-pressed', pressed); if (sw) { const d = document.createElement('span'); d.className = 'sw'; d.style.background = sw; b.append(d); } b.append(label); b.addEventListener('click', fn); return b; };
   const head = t => { const h = document.createElement('h3'); h.textContent = t; body.append(h); const row = document.createElement('div'); row.className = 'chips'; body.append(row); return row; };
   let row = head(M.title); for (const id of M.pour) row.append(chip((M.single ? '' : 'Add ') + ING[id].name, `rgb(${ING[id].col})`, M.single ? !!D.parts[id] : null, () => add(id)));
-  for (const [key, title, list] of M.opts) { row = head(title); for (const [id, name] of list) row.append(chip(name, null, D[key] === id, () => { if (phase !== 'make') return; D[key] = id; tone(784, .08, 'sine', .05); render(); })); }
+  for (const [key, title, list] of M.opts) { row = head(title); for (const [id, name] of list) row.append(chip(name, null, D[key] === id, () => { if (phase !== 'make') return; D[key] = id; tone(784, .08, 'sine', .05); if (key === 'mix' && id === 'shake') shake(); render(); })); }
   for (const b of document.querySelectorAll('#ztabs button')) b.setAttribute('aria-pressed', b.dataset.tab === tab);
   setStep();
 }
@@ -168,7 +178,7 @@ function serve() {
 }
 function again() { served = { j: null, f: null }; phase = 'make'; glad = null; D = empty(tab); $('zend').hidden = true; render(); }
 function update(dt) {
-  D.level = lerp(D.level, D.total / CAP, 1 - Math.exp(-dt * 5)); if (pour) { pour.t += dt; if (pour.t > .85) pour = null; }
+  D.level = lerp(D.level, D.total / CAP, 1 - Math.exp(-dt * 5)); shakeT = Math.max(0, shakeT - dt); if (pour) { pour.t += dt; if (pour.t > .85) pour = null; }
   for (const who of ['j', 'f']) if (served[who]) served[who].u = Math.min(1, served[who].u + dt * 2.2);
   if (glad) { glad.t += dt; if (glad.t > 1.6) glad = null; }
   if (phase === 'toast') { pt0 += dt; if (pt0 > 1.1) { phase = 'cheers'; pt0 = 0; setStep(); } }
@@ -193,6 +203,7 @@ function glass3(R) {
   const T3 = R.T3, V2 = (r, y) => new T3.Vector2(r, y), col = c => new T3.Color(c).convertSRGBToLinear(), grp = new T3.Group(), X = { grp, kind: '', key: '', lvl: -1 };
   const clear = new T3.MeshStandardMaterial({ color: 0xeef8fb, transparent: true, opacity: .3, roughness: .06, depthWrite: false, side: T3.DoubleSide }), wet = new T3.MeshStandardMaterial({ roughness: .2, transparent: true, side: T3.DoubleSide });
   const shell = new T3.Mesh(new T3.BufferGeometry(), clear), liq = new T3.Mesh(new T3.BufferGeometry(), wet), extras = new T3.Group(); shell.renderOrder = 5; liq.renderOrder = 4; grp.add(liq, extras, shell); R.root.add(grp);
+  const foam = new T3.Mesh(new T3.CylinderGeometry(1, 1, .022, 22), new T3.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .86, roughness: .9 })); foam.renderOrder = 4; grp.add(foam);
   const radius = (bw, y) => { for (let i = 1; i < bw.length; i++) if (y <= bw[i][1]) return lerp(bw[i - 1][0], bw[i][0], (y - bw[i - 1][1]) / (bw[i][1] - bw[i - 1][1])); return bw[bw.length - 1][0]; };
   const bit = (geo, c, o) => { const m = new T3.Mesh(geo, new T3.MeshStandardMaterial(Object.assign({ color: col(c), roughness: .5 }, o))); m.castShadow = true; extras.add(m); return m; };
   X.set = (d, frac) => {
@@ -209,39 +220,46 @@ function glass3(R) {
       if (GARN[d.garnish]) { const [c, c2, r] = GARN[d.garnish], w = bit(new T3.CylinderGeometry(r, r, .03, 18), c), w2 = bit(new T3.CylinderGeometry(r * .82, r * .82, .034, 18), c2); for (const m of [w, w2]) { m.rotation.z = Math.PI / 2; m.rotation.y = .5; m.position.set(rr * .86, top + r * .35, rr * .3); } }
       else if (d.garnish === 'olive') { const st = bit(new T3.CylinderGeometry(.008, .008, .5, 5), '#d9b98a'); st.position.set(rr * .3, top - .08, 0); st.rotation.z = -.5; const o = bit(new T3.SphereGeometry(.06, 10, 8), '#6a8a3a'); o.position.set(rr * .2, top - .15, 0); }
       else if (d.garnish === 'mint') for (let i = 0; i < 3; i++) { const m = bit(new T3.SphereGeometry(.075, 8, 6), '#4f9a50'); m.scale.set(1, .35, 1.6); m.rotation.y = i * 2.1; m.position.set(-rr * .5 + i * .05, top + .02 + i * .02, Math.cos(i * 2.1) * .06); } }
+    foam.visible = d.mix === 'shake' && frac > .05; if (foam.visible) { const r = radius(bw, yT) - .01; foam.position.y = yT + .012; foam.scale.set(r, 1, r); }
     (X.ice || []).forEach((m, i) => { const a = i * 2.1 + .4, r = radius(bw, yT) * .42; m.position.set(Math.cos(a) * r, Math.max(y0 + .1, yT - .03 - i * .015), Math.sin(a) * r); });
     return mx; };
   return X;
 }
 function bottle3(R, id) {
   const T3 = R.T3, q = ING[id], g = new T3.Group(), col = c => new T3.Color(c).convertSRGBToLinear(), part = (geo, c, o) => { const m = new T3.Mesh(geo, new T3.MeshStandardMaterial(Object.assign({ color: col(c), roughness: .3 }, o))); m.castShadow = true; g.add(m); return m; };
-  if (q.squeeze) { const h = part(new T3.SphereGeometry(1.25, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#f6e04a', { roughness: .6 }); h.scale.set(1, 1.2, 1); h.position.y = 1.5; h.rotation.x = Math.PI; const f = part(new T3.CircleGeometry(1.2, 16), '#fbf0a0', { roughness: .6 }); f.rotation.x = -Math.PI / 2; f.position.y = 1.52; const bd = part(new T3.BoxGeometry(4.2, .3, 3.2), '#b98a5a', { roughness: .8 }); bd.position.y = .15; g.userData.lemon = [h, f]; }
+  if (q.squeeze) { const h = part(new T3.SphereGeometry(1.25, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), q.fruit[0], { roughness: .6 }); h.scale.set(1, 1.2, 1); h.position.y = 1.5; h.rotation.x = Math.PI; const f = part(new T3.CircleGeometry(1.2, 16), q.fruit[1], { roughness: .6 }); f.rotation.x = -Math.PI / 2; f.position.y = 1.52; const bd = part(new T3.BoxGeometry(4.2, .3, 3.2), '#b98a5a', { roughness: .8 }); bd.position.y = .15; g.userData.lemon = [h, f]; }
   else { part(new T3.LatheGeometry([[0, 0], [.92, 0], [.98, .25], [.98, 3.8], [.52, 4.9], [.34, 5.25], [.34, 6.4], [0, 6.4]].map(p => new T3.Vector2(p[0], p[1])), 18), q.bottle, { roughness: .2 });
     const lab = part(new T3.CylinderGeometry(1, 1, 1.7, 18, 1, true), q.label, { roughness: .7, side: T3.DoubleSide }); lab.position.y = 2.25; const cap = part(new T3.CylinderGeometry(.4, .4, .5, 10), '#e9b44c', { metalness: .3, roughness: .4 }); cap.position.y = 6.6; }
   R.root.add(g); const M = MENU[Object.keys(MENU).find(k => MENU[k].pour.indexOf(id) >= 0)];
   return { id, g, show: 0, hot: R.hot(g, { name: 'pour:' + id, tip: (M.single ? '' : 'Add ') + q.name, tap: () => add(id), free: true, pad: 1.3 }) };
 }
 function cycle(key) {                                                              /* the ice bucket, the garnish board and the salt each step through the choices this drink has */
-  const o = MENU[tab].opts.find(q => q[0] === key); if (phase !== 'make' || !o) { tone(180, .1, 'square', .03); return; } touched = true; const ids = o[2].map(q => q[0]); D[key] = ids[(ids.indexOf(D[key]) + 1) % ids.length]; tone(784, .08, 'sine', .05); render();
+  const o = MENU[tab].opts.find(q => q[0] === key); if (phase !== 'make' || !o) { tone(180, .1, 'square', .03); return; } touched = true; const ids = o[2].map(q => q[0]); D[key] = ids[(ids.indexOf(D[key]) + 1) % ids.length]; tone(784, .08, 'sine', .05); if (key === 'mix' && D[key] === 'shake') shake(); render();
 }
+/* where a bottle stands: the first six in front on the counter, any more (the DIY shelf) on a step behind them */
+function slot3(i) { if (i < 6) return R3.at('slot' + [0, 3, 1, 4, 2, 5][i]); const k = i - 6, a = R3.at('slot0'); a.set((k % 2 ? 1 : -1) * (15 + (k >> 1) * 2.4), a.y + 3.3 * R3.my.step, a.z - 3); return a; }
 function set3() {
   const R = R3, my = R.my; R.tap = name => { if (name === 'serve') serve(); else if (name === 'leave') G.go('map'); else if (name === 'jukebox') { my.juke = 4.5; [392, 494, 587, 494, 659, 587, 494, 392, 440, 523, 659, 784].forEach((f, i) => tone(f, .22, 'triangle', .05, i * .2)); } else cycle(name); };
   my.clink = false; my.zoom = false; if (my.made) return; my.made = true; my.juke = 0;
   my.duo = R.actor({ at: R.at('duo'), w: 27, h: 20.25, cw: 800, ch: 600, turn: .3, sayY: .8, draw: (g, w, h, t) => { pair(g, 0, 0, w, h, h, t); } });
   my.make = glass3(R); my.sv = { j: glass3(R), f: glass3(R) }; my.bottles = {}; for (const id in ING) my.bottles[id] = bottle3(R, id); my.acc = 0; my.fizz = 0;
+  my.make.set(empty('diy'), .5); my.make.grp.position.copy(R.at('make')); my.make.grp.scale.setScalar(5.8); my.swap = R.hot(my.make.grp, { name: 'glass', tip: 'Change the glass', free: true, pad: 1.7 });
+  { const a = R.at('slot0'), T3 = R.T3; my.steps = [-1, 1].map(sg => { const m = new T3.Mesh(new T3.BoxGeometry(10.6, 3.3, 2.6), R.paint('plank_7a4a2c')); m.position.set(sg * 18.6, a.y, a.z - 3); m.castShadow = m.receiveShadow = true; m.visible = false; R.root.add(m); return m; }); my.step = 0; my.top = a.y; }
   my.sky = R.hemi.color.clone(); my.v = new R.T3.Vector3();
 }
 function frame3(dt) {
-  const R = R3, my = R.my, t = G.time, make = R.at('make'), M = MENU[tab], u = toast(), held = u >= .45, ORDER = [0, 3, 1, 4, 2, 5];
+  const R = R3, my = R.my, t = G.time, make = R.at('make'), M = MENU[tab], u = toast(), held = u >= .45;
   /* the bottles for whatever is being made stand to either side; the one chosen lifts over the glass and pours */
   for (const id in my.bottles) { const B = my.bottles[id], i = M.pour.indexOf(id), on = i >= 0 && phase === 'make'; B.show = lerp(B.show, on ? 1 : 0, 1 - Math.exp(-dt * 9)); B.g.visible = B.show > .03; B.hot.on = on; if (!B.g.visible) continue;
-    const home = R.at('slot' + ORDER[Math.max(0, i) % 6]), sg = home.x < 0 ? -1 : 1, q = ING[id], k = pour && pour.id === id ? sm(clamp(pour.t / .2, 0, 1)) * (1 - sm(clamp((pour.t - .65) / .2, 0, 1))) : 0;
+    const home = slot3(Math.max(0, i)), sg = home.x < 0 ? -1 : 1, q = ING[id], k = pour && pour.id === id ? sm(clamp(pour.t / .2, 0, 1)) * (1 - sm(clamp((pour.t - .65) / .2, 0, 1))) : 0;
     B.g.scale.setScalar(B.show * (1 + .06 * B.hot.h)); B.g.rotation.set(0, 0, 0);
     if (q.squeeze) { B.g.position.set(lerp(home.x, make.x, k), home.y + k * 8.2, lerp(home.z, make.z, k)); B.g.userData.lemon.forEach(m => { m.visible = true; }); B.g.rotation.z = k * Math.PI * .96 * -sg; B.g.scale.y *= 1 - .12 * k * Math.abs(Math.sin(t * 16)); }
     else { B.g.position.set(lerp(home.x, make.x + sg * 5.9, k), home.y + k * 9.6, lerp(home.z, make.z, k)); B.g.rotation.z = sg * 1.98 * k; }
     if (k > .55 && !G.RM) { my.acc += dt * 90; const c = [q.col[0] / 255, q.col[1] / 255, q.col[2] / 255]; while (my.acc > 1) { my.acc -= 1; R.fx.spawn('pour', R.world(my.v.set(make.x + (Math.random() - .5) * .5, make.y + 6.4 + Math.random() * .8, make.z)), { c, s: .9 }); } } }
   /* the glass being made; then each served drink slides across to its coaster, and is in their hands once the toast starts */
-  my.make.grp.visible = phase === 'make'; my.make.grp.position.copy(make); my.make.grp.scale.setScalar(5.8); const mx = my.make.set(D, D.level);
+  { const want = tab === 'diy' && phase === 'make' ? 1 : 0; my.step = lerp(my.step, want, 1 - Math.exp(-dt * 8)); for (const m of my.steps) { m.visible = my.step > .03; m.scale.y = Math.max(.03, my.step); m.position.y = my.top + 1.65 * my.step; } my.swap.on = !!want; }
+  my.make.grp.visible = phase === 'make'; my.make.grp.position.copy(make); my.make.grp.scale.setScalar(5.8 * (1 + .05 * my.swap.h)); const mx = my.make.set(D, D.level);
+  if (shakeT > 0 && !G.RM) { my.make.grp.position.x += Math.sin(t * 40) * .3; my.make.grp.position.y += Math.abs(Math.sin(t * 20)) * .5; if (D.level > .05) R.fx.spawn('bubble', R.world(my.v.set(make.x, make.y + 5.8 * (.2 + D.level * .5), make.z)), { r: .25, s: .4 }); }
   if (mx.fizz && D.level > .05 && phase === 'make' && !G.RM) { my.fizz += dt * 7; while (my.fizz > 1) { my.fizz -= 1; R.fx.spawn('bubble', R.world(my.v.set(make.x, make.y + 5.8 * (.2 + D.level * .5), make.z)), { r: .1, s: .4 }); } }
   for (const who of ['j', 'f']) { const sv = served[who], X = my.sv[who]; X.grp.visible = !!sv && !held; if (!sv) continue; const k = sm(sv.u), to = R.at('serve_' + who); X.grp.position.lerpVectors(make, to, k); X.grp.scale.setScalar(lerp(5.8, 4.2, k)); X.set(sv.d, sv.frac); }
   /* the toast: lean in to watch, a clink of sparks, and back out for the next round */
@@ -285,7 +303,7 @@ function frame(dt) {
   for (const x of [L.sj, L.sf]) { g.fillStyle = 'rgba(30,14,6,.2)'; ell(g, x + 2, L.sy + 2, L.ss * .3, L.ss * .07); g.fill(); g.fillStyle = '#efe6d2'; ell(g, x, L.sy, L.ss * .28, L.ss * .06); g.fill(); g.strokeStyle = '#c8463a'; g.lineWidth = 1.2; ell(g, x, L.sy, L.ss * .21, L.ss * .042); g.stroke(); }
   if (!held) for (const [who, x] of [['j', L.sj], ['f', L.sf]]) { const sv = served[who]; if (!sv) continue; const k = sm(sv.u); g.globalAlpha = k; glass(g, lerp(L.gx, x, k), lerp(L.gy, L.sy, k), lerp(L.gs, L.ss, k), sv.d, t, sv.frac); g.globalAlpha = 1; }
   /* the glass she is making, and whatever is being poured */
-  if (phase === 'make') { g.fillStyle = '#efe6d2'; rr(g, L.gx - L.gs * .3, L.gy - L.gs * .02, L.gs * .6, L.gs * .06, L.gs * .012); g.fill(); glass(g, L.gx, L.gy - L.gs * .04, L.gs, D, t);
+  if (phase === 'make') { g.fillStyle = '#efe6d2'; rr(g, L.gx - L.gs * .3, L.gy - L.gs * .02, L.gs * .6, L.gs * .06, L.gs * .012); g.fill(); glass(g, L.gx + (shakeT > 0 && !G.RM ? Math.sin(t * 40) * L.gs * .02 : 0), L.gy - L.gs * .04, L.gs, D, t);
     if (pour) { const q = ING[pour.id], k = sm(clamp(pour.t / .2, 0, 1)) * (1 - sm(clamp((pour.t - .65) / .2, 0, 1))), kind = kindOf(D), sh = SHAPE[kind], topY = L.gy - L.gs * .04 + sh.top * L.gs, bx = L.gx + L.gs * .42, by = topY - L.gs * .2;
       if (q.squeeze) { bottle(g, L.gx, by + L.gs * .02, L.gs * .8, q, 0); g.fillStyle = `rgba(${q.col},.9)`; for (let i = 0; i < 4; i++) { const uu = (pour.t * 2.2 + i / 4) % 1; g.beginPath(); g.ellipse(L.gx + (i - 1.5) * L.gs * .04, lerp(by + L.gs * .06, topY + L.gs * .3, uu), L.gs * .014, L.gs * .026, 0, 0, TAU); g.fill(); } }
       else { g.strokeStyle = `rgba(${q.col},${Math.max(.6, q.a)})`; g.lineWidth = L.gs * .028 * k; g.lineCap = 'round'; if (k > .05) { g.beginPath(); g.moveTo(bx - L.gs * .36, by - L.gs * .06); g.quadraticCurveTo(L.gx, by - L.gs * .04, L.gx, topY + L.gs * .32); g.stroke(); } bottle(g, bx, by, L.gs * .62, q, lerp(-.4, -1.85, k)); } } }
