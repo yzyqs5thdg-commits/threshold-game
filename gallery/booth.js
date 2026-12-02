@@ -300,6 +300,7 @@ function layout() {
   SPR = { room: G.spr(VW, VH, drawRoom, q), inside: G.spr(VW, VH, drawInside, Math.min(q, 1.5)) };
   mineSprite(); thumbs = mode === 'play' && pl ? thumbs.map((q, i) => reelThumb(pl.reel, i)) : shots.map(mkThumb); if (pr && pr.rec) pr.spr = outSprite(pr.rec);
   $('pui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
+  if (R3) { const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 96 : 50, r: 0, b: 60 }; R3.size(); R3.my.cam = ''; }
 }
 const lineY = x => L.ly + Math.sin((x - L.x0) / (L.x1 - L.x0) * Math.PI) * (L.wide ? 16 : 9);
 const stripRect = i => { const s = ITEMS[i], x = L.x0 + L.gap * (i + .5), w = L.th * s.a; return { x: x - w / 2, y: lineY(x) + 7, w, h: L.th, cx: x }; };
@@ -373,6 +374,9 @@ function drawInside(g, w, h) {
 /* ------------------------------------------------------------------ drawing a frame */
 function frame(dt) {
   if (!L || !SPR) return; const t = G.time, g = cx; update(dt);
+  /* out at the wall the room is a stage set; inside the booth it is the booth's own screen, painted as ever */
+  if (mode === 'wall' && !R3 && active && G.room3 && G.room3.ready('booth')) open3(); else if (mode !== 'wall' && R3) { R3.close(); R3 = null; }
+  if (R3) { frame3(dt); return; }
   g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   if (mode === 'wall') drawWall(g, t); else drawIn(g, t);
   if (flash > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = `rgba(255,252,240,${Math.min(1, flash) * (G.RM ? .5 : .96)})`; g.fillRect(0, 0, cv.width, cv.height); }
@@ -481,6 +485,37 @@ function openView(i) { view = i; const im = $('pimg'), it = ITEMS[i]; im.src = `
 function closeView() { $('pview').hidden = true; $('pimg').removeAttribute('src'); view = -1; if (mode !== 'wall' && active) toWall(); }
 function openMine() { pr = { rec: last, u: 1, spr: outSprite(last) }; showOut(); }
 
+/* ------------------------------------------------------------------ the room as a stage set (rooms3d.js)
+   The model is the room and the booth. This hangs the real strips on the line and the painting on the easel, shows the newest strip in the
+   booth's window, and walks the two of them in through the curtain. Once they are inside, the stage is put away and the booth's screen takes over. */
+let R3 = null;
+function open3() {
+  R3 = G.room3 ? G.room3.open('booth', 'The room with the photo booth in it: real photo strips pegged to a line along the wall, a painting on an easel, and the red booth with its curtain. The strips, the painting, the window on the booth and the curtain can be tapped.') : null;
+  if (R3) { set3(); layout(); }
+}
+function mine3() {
+  const q = R3.my.mine, g = q.g, d = dims(100), k = q.c.width / d.W; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, d.W, d.H);
+  if (last) drawStrip(g, last, 100); else { g.fillStyle = '#fbfaf5'; g.fillRect(0, 0, d.W, d.H); for (let i = 0; i < 4; i++) { g.fillStyle = '#d9d6cc'; g.fillRect(d.m, d.m + i * (d.fh + d.gap), d.W - 2 * d.m, d.fh); } }
+  if (q.fr && q.fr.tex) q.fr.tex.needsUpdate = true; if (q.fr) q.fr.hot.on = !!last;
+}
+function set3() {
+  const R = R3, my = R.my; my.cam = '';
+  R.tap = name => { if (busy()) return; if (name === 'booth') act('booth'); };
+  if (my.made) { mine3(); return; } my.made = true;
+  ITEMS.forEach((s, i) => { if (i === MET) R.hang('met', 'media/pb_met.jpg', { tap: () => { if (!busy()) act(MET); }, tip: 'Look closer' }); else R.hang('s_' + s.id, `media/pb_${s.id}.jpg`, { tap: () => { if (!busy()) act(i); }, tip: 'Watch it happen again' }); });
+  { const d = dims(100), c = document.createElement('canvas'); c.width = Math.round(d.W * 2.6); c.height = Math.round(d.H * 2.6); my.mine = { c, g: c.getContext('2d') }; my.mine.fr = R.hang('mine', c, { tap: () => { if (!busy() && last) act('mine'); }, tip: 'Your newest strip' }); }
+  my.f = R.person('f', { at: R.at('pf').toArray(), h: 17.4, state: { dir: 1, outfit: 'coat' } }); my.j = R.person('j', { at: R.at('pj').toArray(), h: 18, state: { dir: 1, outfit: 'coat' } });
+  for (const a of [my.f, my.j]) a.mesh.material.transparent = true;
+  mine3();
+}
+function frame3(dt) {
+  const R = R3, my = R.my, tall = G.H > G.W * 1.05, k = walk ? sm(clamp(walk.u, 0, 1)) : 0, al = walk ? clamp((1 - walk.u) * 3.2, 0, 1) : 1, door = R.at('door');
+  for (const [a, name, dx, ph] of [[my.f, 'pf', -.9, 1.4], [my.j, 'pj', 1.1, 0]]) { const p = R.at(name); a.mesh.position.set(lerp(p.x, door.x + dx, k), 0, lerp(p.z, door.z - 1, k)); a.state.walk = walk ? 1 : 0; a.state.phase = (walk ? walk.u * 9 : 0) + ph; a.mesh.material.opacity = al; a.mesh.visible = al > .03; }
+  { const m = R.mover('curtain'); if (m) m.boost = walk ? 1 : 0; }
+  { const want = tall ? 't' : 'w'; if (my.cam !== want) { my.cam = want; if (tall) R.focus([-2, 17, 0], .8, 0); else R.home(); R.snap(); } }
+  R.frame(dt);
+}
+
 /* ------------------------------------------------------------------ input and wiring */
 const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S]; };
 const within = (q, x, y, pad = 4) => x > q.x - pad && x < q.x + q.w + pad && y > q.y - pad && y < q.y + q.h + pad;
@@ -488,7 +523,7 @@ function pick(x, y) { for (let i = 0; i < L.n; i++) if (within(stripRect(i), x, 
 function act(k) { if (k == null || walk) return; if (k === 'mine') openMine(); else if (k === MET) openView(k); else { walk = { k, u: 0 }; hover = null; focus = -1; tone(523, .1, 'sine', .06); tone(784, .18, 'sine', .05, .1); } }
 function stepIn() { restart(); }
 const busy = () => !active || !$('pview').hidden || !$('pout').hidden;
-cv.addEventListener('pointerdown', e => { if (busy() || !L) return; const [x, y] = pt(e); if (mode === 'wall') act(pick(x, y)); });
+cv.addEventListener('pointerdown', e => { if (busy() || !L || R3) return; const [x, y] = pt(e); if (mode === 'wall') act(pick(x, y)); });
 cv.addEventListener('pointermove', e => { if (busy() || !L || mode !== 'wall' || e.pointerType !== 'mouse') return; const [x, y] = pt(e), k = pick(x, y); if (k !== hover) { hover = k; focus = -1; } });
 addEventListener('keydown', e => {
   if (!active || e.metaKey || e.ctrlKey) return;
@@ -511,8 +546,8 @@ $('psound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); 
 G.duo = { draw: (g, w, h, P, t, o) => shot(g, w, h, Object.assign({}, st, { film: 'none', bare: true }, o), P, t, true), mix: mixPose };
 G.scenes.booth = {
   frame, resize: layout,
-  enter() { active = true; $('pui').hidden = false; soundLabel(); toWall(); if (document.fonts && document.fonts.load) { document.fonts.load(`italic 600 20px Fraunces`).then(() => { if (active) layout(); }).catch(() => { /* the fallback serif is fine */ }); document.fonts.load('700 14px Nunito'); } },
-  leave() { active = false; cd = null; walk = null; closeView(); $('pout').hidden = true; $('pui').hidden = true; },
-  debug: { play, get pl() { return pl; }, MET, POSES, ITEMS, REEL, reelSet, reelLook, withLook, mixPose, START, st, shot, snap, stepIn, get L() { return L; }, get mode() { return mode; }, get shots() { return shots; }, get last() { return last; }, stripRect, set sel(v) { sel = v; render(); } }
+  enter() { active = true; $('pui').hidden = false; soundLabel(); toWall(); open3(); if (document.fonts && document.fonts.load) { document.fonts.load(`italic 600 20px Fraunces`).then(() => { if (active) layout(); }).catch(() => { /* the fallback serif is fine */ }); document.fonts.load('700 14px Nunito'); } },
+  leave() { active = false; cd = null; walk = null; closeView(); $('pout').hidden = true; $('pui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { get R3() { return R3; }, act: k => act(k), toWall: () => toWall(), play, get pl() { return pl; }, MET, POSES, ITEMS, REEL, reelSet, reelLook, withLook, mixPose, START, st, shot, snap, stepIn, get L() { return L; }, get mode() { return mode; }, get shots() { return shots; }, get last() { return last; }, stripRect, set sel(v) { sel = v; render(); } }
 };
 })();

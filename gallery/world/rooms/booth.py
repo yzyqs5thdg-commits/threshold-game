@@ -41,7 +41,7 @@ def build():
         b.lathe(cl('#eef6f8'), 1, .6, 5.1, [(.5, 0), (.6, 1.2), (.56, 1.2), (.46, .08), (0, .08)], 10)
         for k in range(3): b.tube(pk('#c9a67a'), [(1, .6, 5.3), (1 + (k - 1) * .3, .6 + .1 * k, 7.4)], .05, 3, joint=False)
     # ---- a poster, a clock, a gumball machine and a plant
-    with b.at(-24, yb - .3, 19.5):
+    with on_wall(b, 'left', 1.5, 24):
         b.box(pk('#26222c'), 0, 0, -4.4, 6.6, .3, 8.8, bev=.08, seg=1); b.box(pl('#fbf3df'), 0, -.16, -4.1, 6, .04, 8.2)
         for k, c in enumerate(('#f4a8c0', '#f6e7a8', '#2f8a8c', '#e9b44c')): b.box(pl(c), -1.35 + (k % 2) * 2.7, -.2, 1.9 - (k // 2) * 2.5, 2.3, .03, 2)
         b.text(pl('#2c2a3d'), '4 PHOTOS', 0, -.2, -2.6, .78, .04, font='Fredoka-Bold'); b.ball(pl('#c8463a'), -.22, -.22, -3.4, .3, sub=1, sy=.2); b.ball(pl('#c8463a'), .22, -.22, -3.4, .3, sub=1, sy=.2); b.prism(pl('#c8463a'), [(-.5, -3.5), (.5, -3.5), (0, -4.05)], -.25, .06)
@@ -71,13 +71,13 @@ def build():
     b.box(pl('#26222c'), px, fy - .14, 5.6, dsw + .6, .1, dsh + .6)
     with b.at(px, fy - .2, 5.9 + dsh / 2): slot(b, 'mine', dsw, dsh, 0)
     b.box(dk, px, fy - .14, 4.6, pw - .8, .12, .7); b.text(pl('#5c5870'), 'PHOTOS', px, fy - .2, 4.05, .34, .03, font='Fredoka-Bold')
-    mark('door', dx, fy - 1.6, 0); mark('pf', bx - bw / 2 - 9.4, fy - 4.6, 0); mark('pj', bx - bw / 2 - 5.2, fy - 5.2, 0)
+    mark('door', dx, fy - 1.6, 0); mark('pf', bx - bw / 2 - 11.6, fy - 4.4, 0); mark('pj', bx - bw / 2 - 5, fy - 5.4, 0)
     # ---- a neon arrow towards the booth, on the wall
-    ax, az = bx - bw / 2 - 6.2, 20.6
+    ax, az = bx - bw / 2 - 5.2, 13.6
     b.tube(ne('#ffb86a'), [(ax - 2.6, yb - .5, az), (ax + 2, yb - .5, az)], .16, 5, joint=False); b.tube(ne('#ffb86a'), [(ax + .9, yb - .5, az + 1), (ax + 2.1, yb - .5, az), (ax + .9, yb - .5, az - 1)], .16, 5)
     for i in range(3): b.ball(bu('#ffdc96'), ax - 2 + i * 1.2, yb - .5, az - 1.7, .2, sub=1)
     b.fx('glow', ax, yb - 1.4, az, s=9, c=[1, .66, .36])
-    for x in (-18, 2): pendant(b, x, -2, 6.5, '#e9b44c', r=2, glow=12)
+    for x in (-20, 0): pendant(b, x, -7, 3.2, '#e9b44c', r=2, glow=12)
     b.done('room')
     # ---- the curtain across the doorway: tap it to step in
     c = Build()
