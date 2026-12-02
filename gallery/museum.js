@@ -44,7 +44,7 @@ const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 const ell = (g, x, y, rx, ry, a0 = 0, a1 = TAU) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, a0, a1); };
 const arch = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, [r, r, 4, 4]); };
 function spaced(g, text, x, y, sp, align) { let w = 0; for (const ch of text) w += g.measureText(ch).width + sp; let lx = align === 'center' ? x - w / 2 : x; g.textAlign = 'left'; for (const ch of text) { g.fillText(ch, lx, y); lx += g.measureText(ch).width + sp; } return w; }
-function layout() { S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; E = VH - 170; DY = clamp(E * .43, 255, 340); camInit = false; $('xui').style.fontSize = clamp(16 * S, 13, 18) + 'px'; }
+function layout() { S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; E = VH - 170; DY = clamp(E * .43, 255, 340); camInit = false; $('xui').style.fontSize = clamp(16 * S, 13, 18) + 'px'; if (R3) { const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 110 : 50, r: 0, b: 58 }; R3.size(); R3.my.cam = ''; } }
 
 /* ------------------------------------------------------------------ small figures used inside the exhibits */
 function bust(g, x, y, s, k, o = {}) {
@@ -307,7 +307,7 @@ function drawPier(g, bx) {
 }
 
 /* ------------------------------------------------------------------ play */
-function say(text, x, y) { says.push({ text, x: clamp(x, 110, VW - 110), y, life: 2.6 }); }
+function say(text, x, y) { if (R3) { R3.say(P.seated ? R3.my.sitJ : R3.my.j, text, 2.6); return; } says.push({ text, x: clamp(x, 110, VW - 110), y, life: 2.6 }); }
 const hallAt = x => HALLS.find(h => x >= h.x0 && x < h.x1) || HALLS[HALLS.length - 1];
 const stamped = () => STAMPS.filter(id => EX.some(e => e.hall === id && seen.has(e.id))).length;
 function setStep() {
@@ -329,7 +329,7 @@ function closeView() { vid.pause(); vid.removeAttribute('src'); vid.load(); pic.
 function sit() { if (P.seated) { P.seated = false; P.x = BENCH - 70; $('xsit').textContent = 'Sit down'; } else { P.seated = true; P.sitT = 0; target = null; keyDir = 0; P.v = 0; $('xsit').textContent = 'Stand up'; tone(523, .5, 'sine', .05); tone(784, .7, 'sine', .04, .2); } setStep(); }
 function update(dt) {
   const t = G.time; let want = 0;
-  if (!P.seated && $('xview').hidden && $('xend').hidden) { if (keyDir) { want = keyDir; target = null; pending = null; } else if (target != null) { const dx = target - P.x; if (Math.abs(dx) < 6) { target = null; if (pending) open(pending); } else want = Math.sign(dx); } }
+  if (!P.seated && $('xview').hidden && $('xend').hidden) { if (keyDir) { want = keyDir; target = null; pending = null; } else if (target != null) { const dx = target - P.x; if (Math.abs(dx) < Math.max(6, Math.abs(P.v) * dt * 1.2)) { if (Math.abs(dx) >= 6) P.x = target; target = null; if (pending) open(pending); } else want = Math.sign(dx); } }      /* (on a slow frame she would step past the mark: then she is put on it) */
   P.v = lerp(P.v, want * 158, 1 - Math.exp(-dt * 9)); if (Math.abs(P.v) < 1 && !want) P.v = 0; if (want) P.dir = want;
   P.x = clamp(P.x + P.v * dt, 150, TOTAL - 70); P.phase += Math.abs(P.v) * dt * .064;
   if (P.seated) { P.sitT += dt; if (P.sitT > 5 && !endShown) { endShown = true; $('xend').hidden = false; $('xstay').focus(); [523, 659, 784, 1047].forEach((f, i) => tone(f, .9, 'sine', .05, i * .22)); } }
@@ -343,7 +343,8 @@ function update(dt) {
   moth.x = lerp(moth.x, mx, 1 - Math.exp(-dt * 2.4)); moth.y = lerp(moth.y, my, 1 - Math.exp(-dt * 3));
 }
 function frame(dt) {
-  if (!E) return; update(dt);
+  if (!E) return; if (!R3 && !touched && !busy() && G.room3 && G.room3.ready('mexico')) { G.scenes.mexico.leave(); G.scenes.mexico.enter(); return; }
+  update(dt); if (R3) { frame3(dt); return; }
   const t = G.time, g = cx; g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   HALLS.forEach((H, i) => drawHall(g, H, i, t));
   for (const e of EX) { const x = e.x - camX, hw = (e.w || 130) / 2 + 60; if (x > -hw && x < VW + hw) drawExhibit(g, e, x, t); }
@@ -367,23 +368,83 @@ function frame(dt) {
   G.paper(g, .4);
 }
 
+/* ------------------------------------------------------------------ the same wing as a stage set (rooms3d.js)
+   The model is the building: its halls, cases and dioramas. This walks her along the front of it, hangs the real photographs (at the back of
+   each diorama, and framed over each case), letters the plaques, the hall names, the board, the banner and the dedication, paints the dawn
+   in the dome, and seats the two of them on the bench. Distances along the painted museum are mapped onto the halls by the marks h0 to h7. */
+let R3 = null, touched = false;
+const WALK_Z = 7.5;
+const X3 = px => { const h = R3.my.h; for (let k = 0; k < HALLS.length; k++) { const H = HALLS[k]; if (px <= H.x1 || k === HALLS.length - 1) return lerp(h[k], h[k + 1], (px - H.x0) / (H.x1 - H.x0)); } return 0; };
+const PX = x => { const h = R3.my.h; for (let k = 0; k < HALLS.length; k++) if (x <= h[k + 1] || k === HALLS.length - 1) return lerp(HALLS[k].x0, HALLS[k].x1, (x - h[k]) / (h[k + 1] - h[k])); return 0; };
+function letter3() {
+  /* everything lettered: repainted when a font arrives or a stamp is earned */
+  const my = R3.my, n = stamped(), key = n + ':' + seen.size; if (my.letKey === key) return; my.letKey = key;
+  const on = (q, fn) => { const g = q.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, q.c.width, q.c.height); g.globalAlpha = 1; fn(g, q.c.width, q.c.height); if (q.fr && q.fr.tex) q.fr.tex.needsUpdate = true; };
+  for (const id in my.pl) on(my.pl[id], (g, w, h) => { g.scale(2.6, 2.6); plaque(g, my.pl[id].e, w / 5.2, h / 5.2 + .5); });
+  HALLS.forEach((H, i) => { if (!i) return; on(my.name[H.id], g => { g.scale(3, 3); g.fillStyle = H.trim; g.font = `800 17px ${UI}`; g.textBaseline = 'middle'; const tw = spaced(g, H.name, 4, 20, 3.2); g.font = `700 9.5px ${UI}`; g.globalAlpha = .75; spaced(g, `MEXICO WING  ·  GALLERY ${i} OF 6`, 4, 42, 1.6); g.fillRect(4, 4, tw - 3, 1.6); }); });
+  on(my.board, g => { g.scale(2.1, 2.1); const bx = 86, by = 0; g.fillStyle = '#2c3a34'; g.fillRect(0, 0, 172, 218); g.strokeStyle = BRASS; g.lineWidth = 2; rr(g, bx - 80, by + 6, 160, 202, 4); g.stroke();
+    g.fillStyle = BRASS; g.font = `800 12px ${UI}`; g.textBaseline = 'middle'; spaced(g, 'TODAY IN THE WING', bx, by + 24, 1.4, 'center'); g.font = `600 11.5px ${UI}`; g.fillStyle = '#efe6d2';
+    HALLS.slice(1).forEach((h2, k) => { g.textAlign = 'left'; g.fillText(`${k + 1}`, bx - 66, by + 52 + k * 25); g.fillText(h2.name.charAt(0) + h2.name.slice(1).toLowerCase(), bx - 46, by + 52 + k * 25); if (STAMPS.includes(h2.id) && EX.some(e => e.hall === h2.id && seen.has(e.id))) { g.fillStyle = '#9fd08a'; g.beginPath(); g.arc(bx + 64, by + 52 + k * 25, 4, 0, TAU); g.fill(); g.fillStyle = '#efe6d2'; } }); });
+  on(my.banner, g => { g.scale(2, 2); g.fillStyle = '#fbf3df'; g.font = `800 23px ${UI}`; g.textBaseline = 'middle'; spaced(g, 'MEXICO', 70, 24, 3, 'center'); g.font = `700 7.5px ${UI}`; spaced(g, 'A PERMANENT COLLECTION', 70, 48, .7, 'center'); });
+  on(my.ded, g => { g.scale(2, 2); g.fillStyle = BRASS; g.fillRect(0, 0, 164, 104); g.strokeStyle = 'rgba(60,40,20,.4)'; g.lineWidth = 1.2; rr(g, 6, 6, 152, 92, 3); g.stroke(); g.fillStyle = '#3a2a1a'; g.textBaseline = 'middle'; g.font = `700 9px ${UI}`; spaced(g, 'THE MEXICO WING', 82, 26, 1.4, 'center'); g.font = `italic 600 25px ${DISPLAY}`; g.textAlign = 'center'; g.fillText('for Jana', 82, 56); g.font = `700 9px ${UI}`; spaced(g, 'WITH LOVE', 82, 84, 1.6, 'center'); });
+}
+function set3() {
+  const R = R3, my = R.my, T3 = R.T3; my.cam = ''; my.letKey = '';
+  R.tap = name => { if (busy()) return; touched = true; if (name === 'leave') { G.go('map'); return; }
+    if (name === 'bench') { if (!$('xsit').hidden) sit(); else if (!P.seated) { pending = null; target = BENCH - 40; } return; }
+    if (name === 'quad' || name === 'banner') { tone(name === 'quad' ? 196 : 660, .12, 'triangle', .05); return; }
+    const m = /^ex:(\w+)$/.exec(name), e = m && EX.find(q => q.id === m[1]); if (e && !P.seated) { if (Math.abs(e.x - P.x) < 150) open(e); else { pending = e; target = e.x; } } };
+  for (const m of R.mats) { if (m.name === 'clear_f2fbff') m.opacity = .1; else if (/^beam_/.test(m.name)) m.opacity = .1; }                     /* thin glass on the cases, and gentler lamps over them, so what is inside can be seen */
+  if (my.made) return; my.made = true; my.h = [0, 1, 2, 3, 4, 5, 6, 7].map(k => R.at('h' + k).x);
+  /* the floor takes taps and holds: she walks to wherever it is touched */
+  { const pad = new T3.Mesh(new T3.BoxGeometry(my.h[7] - my.h[0], .2, 36), new T3.MeshBasicMaterial({ visible: false })); R.root.add(pad); const go = (h, p) => { if (!p || busy() || P.seated) return; touched = true; pending = null; target = clamp(PX(p.x), 150, TOTAL - 70); }; R.hot(pad, { name: '', free: true, pad: 1, drag: { y: 0, start: go, move: go } }); }
+  my.j = R.person('j', { at: [X3(P.x), 0, WALK_Z], h: 17, state: { dir: P.dir, outfit: 'skirt' } });
+  const sitter = (k, at) => { const a = R.actor({ at: [at.x, at.y - .1, at.z], w: 6.8, h: 10.2, cw: 240, ch: 360, turn: 0, shadow: false, draw: g => { g.scale(3, 3); backSit(g, 40, 108, k); } }); return a; };
+  my.sitF = sitter(FK, R.at('sit_f')); my.sitJ = sitter(JK, R.at('sit_j')); my.sitJ.mesh.visible = false;
+  { const at = R.at('swimmer'); my.swim = R.actor({ at: [at.x, at.y - 2.85, at.z], w: 19, h: 5.7, cw: 600, ch: 180, turn: 0, shadow: false, draw: (g, w, h, t) => { g.scale(3, 3); swimmer(g, 118, 30, 1, t); } }); my.swimY = at.y - 2.85; }
+  my.moth = R.actor({ at: [0, 12, WALK_Z], w: 2.6, h: 2.6, cw: 96, ch: 96, shadow: false, turn: 1, draw: (g, w, h, t) => { const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.translate(w / 2, h / 2); g.scale(1.9, 1.9); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill(); } }); my.moth.mesh.geometry.translate(0, -1.3, 0); my.mothP = new T3.Vector3(X3(P.x) + 3, 12, WALK_Z);
+  /* the photographs: at the back of each diorama, over each case, and by the dome */
+  for (const e of EX) if (e.kind !== 'dome') R.hang(e.id, `media/mx_${e.id}.jpg`, { tap: () => R.tap('ex:' + e.id), tip: 'Look closer', play: e.media === 'clip' });
+  R.hang('dawn', 'media/mx_dawn.jpg', { tap: () => R.tap('ex:dawn'), tip: 'Look closer' });
+  /* the lettering, each piece on its own little canvas in the place the model left for it */
+  const sheet = (name, cw, ch, clear) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; const q = { c, g: c.getContext('2d') }; q.fr = R.hang(name, c, { tap: false }); if (q.fr && clear) { q.fr.mesh.material.transparent = true; q.fr.mesh.material.alphaTest = .05; } return q; };
+  my.pl = {}; for (const e of EX) { my.pl[e.id] = sheet('p_' + e.id, e.id === 'twirl' ? 168 : 192, e.id === 'twirl' ? 56 : 64, true); my.pl[e.id].e = e; } my.pl._ = sheet('p_quad', 192, 64, true); my.pl._.e = { no: '00', media: 'photo', id: '_' };
+  my.name = {}; HALLS.forEach((H, i) => { if (i) my.name[H.id] = sheet('name_' + H.id, 1020, 150, true); });
+  my.board = sheet('board', 361, 457); my.banner = sheet('banner_t', 280, 140, true); if (my.banner.fr && R.named.banner) { const m = my.banner.fr.mesh; R.named.banner.add(m); m.position.set(0, -8, .22); m.quaternion.set(0, 0, 0, 1); }      /* the lettering hangs with the banner */ my.ded = sheet('ded', 328, 208);
+  { const c = document.createElement('canvas'); c.width = 680; c.height = 380; my.dome = { c, g: c.getContext('2d'), n: 0 }; my.dome.fr = R.hang('dome', c, { tap: () => R.tap('ex:dawn'), tip: 'Look closer' }); }
+  my.domeX = X3(7620);
+}
+function frame3(dt) {
+  const R = R3, my = R.my, t = G.time, tall = G.H > G.W * 1.05, x = X3(P.x), st = my.j.state;
+  my.j.mesh.visible = !P.seated; my.j.mesh.position.set(x, 0, WALK_Z); st.dir = P.dir; st.phase = P.phase; st.walk = Math.min(1, Math.abs(P.v) / 60); my.sitJ.mesh.visible = P.seated;
+  /* the view goes along with her, a little ahead; on the bench it turns to the dome */
+  { const want = tall ? 'tall' : 'wide'; if (my.cam !== want) { my.cam = want; if (tall) R.focus([x, 14.5, 0], .56, 0); else R.home(); my.snap = true; }
+    const half = tall ? 16 : 28; R.goal.t.x = (P.seated ? my.domeX : clamp(x + P.dir * (tall ? 2.5 : 7), my.h[0] + half, my.h[7] - half)) * R.K; if (my.snap) { my.snap = false; R.snap(); } }
+  my.swim.mesh.position.y = my.swimY + Math.sin(t * .9) * .3 * (G.RM ? 0 : 1);
+  { const v = my.v || (my.v = new R.T3.Vector3()); if (P.seated) v.set(my.domeX, 13 + Math.sin(t * 2) * .3, 3); else v.set(x + P.dir * 3.2 + Math.sin(t * 1.1) * .9, 13.5 + Math.sin(t * 2.3) * .8, WALK_Z + .6); my.mothP.lerp(v, 1 - Math.exp(-dt * 2.6)); my.moth.mesh.position.copy(my.mothP); }
+  letter3();
+  /* the dawn in the dome: painted a few times a second while it is anywhere near */
+  if (Math.abs(R.cam.t.x / R.K - my.domeX) < 70 && (my.dome.n++ % 4 === 0 || !my.dome.done)) { const g = my.dome.g; g.setTransform(680 / 540, 0, 0, 380 / 300, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; dawn(g, 540, 300, t); my.dome.done = true; if (my.dome.fr && my.dome.fr.tex) my.dome.fr.tex.needsUpdate = true; }
+  R.frame(dt);
+}
+
 /* ------------------------------------------------------------------ input and wiring */
 const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S]; };
 const busy = () => !active || !$('xview').hidden || !$('xend').hidden;
 function hit(x, y) { const wx = x + camX; return EX.find(e => { if (e.kind === 'case') return Math.abs(wx - e.x) < 70 && y > E - 128 - (e.big ? 250 : 136) && y < E; const top = e.kind === 'dome' ? E - 118 - e.h : E - DY - e.h / 2; return Math.abs(wx - e.x) < e.w / 2 + 14 && y > top - 14 && y < top + e.h + 50; }); }
 cv.addEventListener('pointerdown', ev => {
-  if (busy() || P.seated) return; const [x, y] = pt(ev), e = hit(x, y);
+  if (busy() || R3) return; touched = true; if (P.seated) return; const [x, y] = pt(ev), e = hit(x, y);
   if (e) { if (Math.abs(e.x - P.x) < 150) open(e); else { pending = e; target = e.x; } return; }
   down = true; pending = null; target = clamp(x + camX, 150, TOTAL - 70);
 });
-cv.addEventListener('pointermove', ev => { if (down && !busy() && !P.seated) target = clamp(pt(ev)[0] + camX, 150, TOTAL - 70); });
+cv.addEventListener('pointermove', ev => { if (down && !R3 && !busy() && !P.seated) target = clamp(pt(ev)[0] + camX, 150, TOTAL - 70); });
 addEventListener('pointerup', () => { down = false; }); addEventListener('pointercancel', () => { down = false; });
 const KEYS = { ArrowRight: 1, d: 1, D: 1, ArrowLeft: -1, a: -1, A: -1 };
 addEventListener('keydown', ev => {
   if (!active || ev.metaKey || ev.ctrlKey) return;
   if (ev.key === 'Escape' && !$('xview').hidden) { closeView(); return; }
   if (busy() || (ev.target && ev.target.tagName === 'BUTTON' && !KEYS[ev.key])) return;
-  if (KEYS[ev.key] && !P.seated) { keyDir = KEYS[ev.key]; ev.preventDefault(); }
+  touched = true; if (KEYS[ev.key] && !P.seated) { keyDir = KEYS[ev.key]; ev.preventDefault(); }
   else if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (near && !P.seated) open(near); else if (!$('xsit').hidden) sit(); }
 });
 addEventListener('keyup', ev => { if (KEYS[ev.key] === keyDir) keyDir = 0; });
@@ -400,8 +461,8 @@ vid.addEventListener('error', () => { if (!$('xview').hidden && vid.getAttribute
 
 G.scenes.mexico = {
   frame, resize: layout,
-  enter() { active = true; $('xui').hidden = false; layout(); hallNow = ''; setStep(); soundLabel(); moth.x = P.x + 46; moth.y = VH - FEET - 186; if (document.fonts && document.fonts.load) { document.fonts.load('700 14px Nunito'); document.fonts.load('800 17px Nunito'); document.fonts.load('italic 600 25px Fraunces'); } },
-  leave() { active = false; if (!$('xview').hidden) closeView(); $('xend').hidden = true; target = null; keyDir = 0; down = false; P.v = 0; $('xui').hidden = true; },
-  debug: { P, EX, seen, open, sit, get E() { return E; }, get DY() { return DY; }, get S() { return S; }, get camX() { return camX; }, set camInit(v) { camInit = v; } }
+  enter() { active = true; touched = false; $('xui').hidden = false; R3 = G.room3 ? G.room3.open('mexico', 'The Mexico wing as a long stage set: a rotunda and six halls in a row, with dioramas let into the wall, glass cases, and a dome at the far end with a bench in front of it. Tap the floor to walk; tap an exhibit to look closer.') : null; layout(); if (R3) set3(); hallNow = ''; setStep(); soundLabel(); moth.x = P.x + 46; moth.y = VH - FEET - 186; if (document.fonts && document.fonts.load) { document.fonts.load('700 14px Nunito'); document.fonts.load('800 17px Nunito'); document.fonts.load('italic 600 25px Fraunces'); document.fonts.ready.then(() => { if (R3) R3.my.letKey = ''; }); } },
+  leave() { active = false; if (!$('xview').hidden) closeView(); $('xend').hidden = true; target = null; keyDir = 0; down = false; P.v = 0; $('xui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { get R3() { return R3; }, go(px) { pending = null; target = px; }, P, EX, seen, open, sit, get E() { return E; }, get DY() { return DY; }, get S() { return S; }, get camX() { return camX; }, set camInit(v) { camInit = v; } }
 };
 })();

@@ -165,6 +165,7 @@ const STOPS = [
 function layout() {
   S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; Z = VW >= 760 ? 1.4 : 1.12; HZ = VH - 350; ISL = VH - 240; BY = VH - 118; camInit = false;
   layCv.width = cv.width; layCv.height = cv.height; $('bui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
+  if (R3) { const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 100 : 50, r: 0, b: 58 }; R3.size(); R3.my.cam = ''; }
 }
 function seat(g, x, who, mv, t) {
   g.fillStyle = who === 'j' ? (G.janaTop() ? G.janaTop().top : '#6b4a3a') : '#8e1a2a'; rr(g, x - 10, -54, 22, 40, 9); g.fill(); g.strokeStyle = G.people[who].skin; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + 8, -46); g.lineTo(x + 20, -36); g.stroke();
@@ -191,7 +192,7 @@ function dolphin(g, x, y, a) {
 }
 
 /* ------------------------------------------------------------------ play */
-function say(text, x, y) { says.push({ text, x: clamp(x, 110, VW - 110), y, life: 2.6 }); }
+function say(text, x, y) { if (R3) { R3.say(R3.world([X3(B.x), 9.5, LANE3]), text, 2.6); return; } says.push({ text, x: clamp(x, 110, VW - 110), y, life: 2.6 }); }
 function setStep() {
   const ahead = STOPS.find(s => !got.has(s.id));
   $('bstep').textContent = near ? `${near.name}. Drop anchor to see the postcards.` : got.size === 0 && B.max < 600 ? 'Tap or hold ahead of the boat to sail. Drop anchor at each stop.' : ahead ? `Next stop: ${ahead.name}.` : 'Every shell found. Sail wherever you like.';
@@ -233,7 +234,8 @@ function waveBand(g, y0, par, amp, col, t, foam) {
   g.strokeStyle = `rgba(255,255,255,${foam})`; g.lineWidth = 1.6; g.beginPath(); for (let x = 0; x <= VW + 12; x += 12) g.lineTo(x, y0 + Math.sin((x + camX * par) * .028 + t * 1.3 * still()) * amp + Math.sin((x + camX * par) * .011 + t * .7 * still()) * amp); g.stroke();
 }
 function frame(dt) {
-  if (!ISL) return; update(dt);
+  if (!ISL) return; if (!R3 && !touched && !busy() && G.room3 && G.room3.ready('bahamas')) { G.scenes.bahamas.leave(); G.scenes.bahamas.enter(); return; }
+  update(dt); if (R3) { frame3(dt); return; }
   const t = G.time, g = cx, k = S * G.DPR, night = sm(T, .84, 1), gold = sm(T, .3, .55) * (1 - sm(T, .6, .8)), pink = sm(T, .62, .82) * (1 - sm(T, .86, .98));
   g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   /* sky, stars, sun and moon */
@@ -280,18 +282,78 @@ function frame(dt) {
   G.paper(g, .3 + .1 * night);
 }
 
+/* ------------------------------------------------------------------ the same trip on a model sea (rooms3d.js)
+   The model is the water and the seven places. This sails the boat along the front of it with the two of them aboard, puts the people in
+   at each place (painted as ever, small), sends the dolphins over, and turns the day: the sky, the light, and at night every lamp. */
+let R3 = null, touched = false;
+const POS3 = .062, LANE3 = 9, X3 = px => (px - 3650) * POS3;
+function set3() {
+  const R = R3, my = R.my, T3 = R.T3; my.cam = ''; my.skyKey = '';
+  R.tap = () => {};
+  if (my.made) return; my.made = true;
+  { const pad = new T3.Mesh(new T3.BoxGeometry(520, .2, 90), new T3.MeshBasicMaterial({ visible: false })); pad.position.set(0, 0, -6); R.root.add(pad); const go = (h, p) => { if (!p || busy()) return; touched = true; target = clamp(p.x / POS3 + 3650, 190, TOTAL - 190); }; R.hot(pad, { name: '', free: true, pad: 1, drag: { y: 0, start: go, move: go } }); }
+  /* the two of them in the boat */
+  const U = .085; my.crew = ['j', 'f'].map(who => R.actor({ at: [0, 0, LANE3], w: 80 * U, h: 110 * U, cw: 320, ch: 440, turn: 0, shadow: false, draw: (g, w, h, t) => { g.scale(4, 4); g.translate(40, 104); g.scale(B.dir, 1); seat(g, -4, who, Math.min(1, Math.abs(B.v) / 120), t); } }));
+  my.off = { j: R.at('seat_j').x, f: R.at('seat_f').x }; my.turn = 0;
+  /* who is where along the way */
+  const small = (who, name, o) => { const at = R.at(name); return R.person(who, { at: [at.x + (o.dx || 0), at.y, at.z], h: 4.7, turn: .2, state: Object.assign({ dir: -1 }, o) }); };
+  my.cafe = small('j', 'cafe', { outfit: 'skirt' }); my.frog = small('j', 'frog', { outfit: 'skirt', expr: 'joy' });
+  my.deckJ = small('j', 'deck', { dx: -.9, dir: 1, outfit: 'run', bib: false, colors: EVE.j, expr: 'joy' }); my.deckF = small('f', 'deck', { dx: .9, dir: -1, outfit: 'run', bib: false, colors: EVE.f });
+  { const at = R.at('cafe'); my.cup = R.actor({ at: [at.x - .75, at.y + 2.15, at.z + .1], w: .6, h: .7, cw: 48, ch: 56, turn: 0, shadow: false, draw: g => { g.scale(4, 4); g.fillStyle = '#c9a67a'; rr(g, 2.5, 3, 7, 10, 2); g.fill(); g.fillStyle = '#fbfaf4'; g.fillRect(1.5, 2, 9, 2.4); } }); my.cup.live = false; my.cupN = 3; }
+  { const at = R.at('swim'), V = .09; my.swim = R.actor({ at: [at.x, at.y - 1.1, at.z], w: 130 * V, h: 60 * V, cw: 520, ch: 240, turn: 0, shadow: false, draw: (g, w, h, t) => { g.scale(4, 4); g.translate(76, 14); const y = 12 + Math.sin(t * 1.5) * 1.5 * still();
+      G.headFront(g, 'f', { x: -36, y, r: 12, len: 15, expr: 'joy' }); G.headFront(g, 'j', { x: -8, y: y + 1, r: 12, len: 15, expr: 'joy' }); g.fillStyle = 'rgba(126,224,214,.95)'; ell(g, -22, y + 17, 46, 9); g.fill();
+      for (let i = 0; i < 3; i++) { const k = wrap(t * .4 + i / 3, 1); g.strokeStyle = `rgba(255,255,255,${.7 * (1 - k)})`; g.lineWidth = 1.5; ell(g, -22, y + 14, 34 + k * 20, 6 + k * 5); g.stroke(); } } }); }
+  { const at = R.at('nap'), V = .075; my.nap = R.actor({ at: [at.x - .2, at.y - .9, at.z + .3], w: 110 * V, h: 60 * V, cw: 440, ch: 240, turn: 0, draw: g => { g.scale(4, 4); g.translate(58, 54); g.save(); g.translate(-46, -24); g.rotate(-1.05); G.head(g, 'j', { r: 12, len: 22, blink: true, ear: false, t: 0 }); g.fillStyle = '#17161a'; rr(g, 0, -1, 5.4, 4.6, 1.4); g.fill(); rr(g, 6.2, -1.2, 4.6, 4.4, 1.4); g.fill(); g.restore();
+      g.fillStyle = '#2f6a54'; g.beginPath(); g.moveTo(-38, -8); g.quadraticCurveTo(-8, -36, 26, -14); g.lineTo(26, 0); g.lineTo(-30, 0); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.moveTo(-30, -10); g.quadraticCurveTo(-8, -30, 16, -16); g.quadraticCurveTo(-8, -24, -30, -10); g.fill(); } }); my.napT = 1; }
+  { const at = R.at('ham'), V = .075; my.ham = R.actor({ at: [at.x, at.y, at.z], w: 60 * V, h: 50 * V, cw: 240, ch: 200, turn: 0, shadow: false, draw: (g, w, h, t) => { g.scale(4, 4); g.translate(30, 46); const k = Math.sin(t * 7) * 4 * still(); g.lineCap = 'round'; for (const [x0, x1, kk] of [[-10, -18, k], [-2, -4, -k], [4, 10, k], [10, 20, -k]]) { g.strokeStyle = '#27375c'; g.lineWidth = 5; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x1, -26 + kk); g.stroke(); g.fillStyle = '#f0c7a6'; g.beginPath(); g.arc(x1, -29 + kk, 3, 0, TAU); g.fill(); } } }); }
+  { const at = R.at('dinner'), V = .068; my.dinner = R.actor({ at: [at.x, at.y, at.z + .5], w: 220 * V, h: 110 * V, cw: 880, ch: 440, turn: 0, draw: (g, w, h, t) => { g.scale(4, 4); g.translate(110, 108);
+      g.fillStyle = '#8e1a2a'; rr(g, -92, -54, 34, 54, 12); g.fill(); g.fillStyle = '#fbe6e6'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(-86 + (i % 3) * 11 + ((i / 3 | 0) % 2) * 5, -46 + (i / 3 | 0) * 11, 1.6, 0, TAU); g.fill(); } G.head(g, 'f', { x: -74, y: -79, r: 17, len: 44, t });
+      g.save(); g.translate(76, 0); g.scale(-1, 1); g.fillStyle = '#4a342c'; rr(g, -16, -52, 34, 52, 12); g.fill(); G.head(g, 'j', { x: 2, y: -77, r: 17, len: 44, expr: 'yum', t }); g.restore();
+      g.lineCap = 'round'; g.strokeStyle = G.people.f.skin; g.lineWidth = 6; g.beginPath(); g.moveTo(-62, -48); g.quadraticCurveTo(-30, -38, 14, -58); g.stroke(); g.strokeStyle = '#d9dce2'; g.lineWidth = 2; g.beginPath(); g.moveTo(14, -58); g.lineTo(40, -64); g.stroke();
+      for (let i = 0; i < 4; i++) { g.strokeStyle = '#f0a03c'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(38 + i, -62); g.quadraticCurveTo(30 + Math.sin(t * 2 + i) * 3 * still(), -52, 14 + i * 3, -44); g.stroke(); } g.fillStyle = '#f0a03c'; ell(g, 41, -65, 6, 5); g.fill(); } }); }
+  my.dol = [0, 1].map(() => { const a = R.actor({ at: [0, 0, LANE3 + 3], w: 5.4, h: 3.6, cw: 270, ch: 180, turn: 0, shadow: false, draw: g => { const d = a.d; if (!d) return; g.scale(3, 3); dolphin(g, 45, 30, (d.d > 0 ? 0 : Math.PI) + (d.t - .5) * 2.2 * d.d); } }); a.mesh.visible = false; return a; });
+  /* the day: a sky the page repaints, a sun that goes down behind the water, stars */
+  { const c = document.createElement('canvas'); c.width = 4; c.height = 160; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; my.sky = { g: c.getContext('2d'), tex }; R.scene.background = tex; }
+  { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,252,236,1)'); gr.addColorStop(.16, 'rgba(255,244,214,.95)'); gr.addColorStop(.24, 'rgba(255,224,180,.4)'); gr.addColorStop(1, 'rgba(255,214,160,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    my.sun = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, fog: false })); my.sun.scale.setScalar(46); R.root.add(my.sun); }
+  { const r = G.R(41), n = 120, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = (r() - .5) * 620; pos[i * 3 + 1] = 12 + r() * 70; pos[i * 3 + 2] = -90; } const geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.BufferAttribute(pos, 3));
+    my.stars = new T3.Points(geo, new T3.PointsMaterial({ color: 0xfffaeb, size: 2.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false })); R.root.add(my.stars); }
+  my.base = { sun: R.sun.color.clone(), sunI: R.sun.intensity, hemi: R.hemi.color.clone(), hemiI: R.hemi.intensity, gold: new T3.Color(0xffc27a), pink: new T3.Color(0xff9aa8), night: new T3.Color(0x7f92ff) }; my.lamps = -1;
+}
+function frame3(dt) {
+  const R = R3, my = R.my, N = R.named, t = G.time, tall = G.H > G.W * 1.05, x = X3(B.x), mv = Math.min(1, Math.abs(B.v) / 120), st = still();
+  const night = sm(T, .84, 1), gold = sm(T, .3, .55) * (1 - sm(T, .6, .8)), pink = sm(T, .62, .82) * (1 - sm(T, .86, .98)), lit = Math.max(night, pink * .5);
+  /* the boat: it rides the swell, lifts its nose when it moves, and turns right round to go back */
+  my.turn = lerp(my.turn, B.dir > 0 ? 0 : 1, 1 - Math.exp(-dt * 5)); const by = Math.sin(t * 2) * .16 * st;
+  N.boat.position.set(x, by, LANE3); N.boat.rotation.set(0, my.turn * Math.PI, (Math.sin(t * 1.3) * .025 + mv * .035) * st);
+  for (const [i, who] of [[0, 'j'], [1, 'f']]) my.crew[i].mesh.position.set(x + B.dir * my.off[who] + B.dir * .3, by - .45, LANE3 + .05);
+  if (mv > .25 && !G.RM && Math.random() < dt * 14 * mv) R.fx.burst('steam', R.world([x - B.dir * (6.4 + Math.random() * 2), .25, LANE3 + (Math.random() - .5) * 2.4]), 1, .3);
+  /* the view goes along with the boat, a little ahead */
+  { const want = tall ? 'tall' : 'wide'; if (my.cam !== want) { my.cam = want; if (tall) R.focus([x, 5.4, 2], .56, 0); else R.home(); my.snap = true; } const half = tall ? 15 : 27; R.goal.t.x = clamp(x + B.dir * (tall ? 2 : 6), X3(0) + half, X3(TOTAL) - half) * R.K; if (my.snap) { my.snap = false; R.snap(); } }
+  /* dolphins by day */
+  my.dol.forEach((a, i) => { const d = dolphins[i]; a.d = d && d.t > 0 ? d : null; a.mesh.visible = !!a.d; if (a.d) a.mesh.position.set(X3(d.x), -1.2 + Math.sin(d.t * Math.PI) * 4.4, LANE3 + 3.4 + i * .8); });
+  if (my.cupN > 0) { my.cupN--; my.cup.live = true; } else my.cup.live = false;
+  my.napT -= dt; if (my.napT < 0 && !G.RM && Math.abs(R.cam.t.x / R.K - my.nap.mesh.position.x) < 30) { my.napT = 1.5; R.say(my.nap, 'z', 1.3, 'zz'); }
+  /* the day turning */
+  { const key = Math.round(T * 200) + ''; if (key !== my.skyKey) { my.skyKey = key; const g = my.sky.g, sg = g.createLinearGradient(0, 0, 0, 160); sg.addColorStop(0, rgb(k4(SKY.top, T))); sg.addColorStop(.5, rgb(k4(SKY.mid, T))); sg.addColorStop(.86, rgb(k4(SKY.hor, T))); sg.addColorStop(1, rgb(k4(SEA.b, T))); g.fillStyle = sg; g.fillRect(0, 0, 4, 160); my.sky.tex.needsUpdate = true;
+      R.sun.color.copy(my.base.sun).lerp(my.base.gold, gold * .6).lerp(my.base.pink, pink * .65).lerp(my.base.night, night * .7); R.sun.intensity = my.base.sunI * (1 - .12 * pink - .6 * night); R.hemi.color.copy(my.base.hemi).lerp(my.base.gold, gold * .3).lerp(my.base.pink, pink * .45).lerp(my.base.night, night * .6); R.hemi.intensity = my.base.hemiI * (1 - .1 * pink - .5 * night); }
+    const lamps = Math.round(Math.max(night, lit) * 40) / 40; if (lamps !== my.lamps) { my.lamps = lamps; R.relight(lamps); }
+    const sx = R.cam.t.x / R.K + 20 - 12 * T, sy = lerp(52, -6, sm(T / .9)); my.sun.position.set(sx, sy, -80); my.sun.material.opacity = sm(sy, -5, 6) * (1 - night); my.sun.material.color.setRGB(1, 1 - .25 * pink, 1 - .35 * pink); my.stars.material.opacity = night * (.8 + .2 * Math.sin(t * 2.1) * st); }
+  R.frame(dt);
+}
+
 /* ------------------------------------------------------------------ input and wiring */
 const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S]; };
 const busy = () => !active || !$('bview').hidden || !$('bend').hidden;
-cv.addEventListener('pointerdown', ev => { if (busy()) return; const [x] = pt(ev); down = true; target = clamp(x + camX, 190, TOTAL - 190); });
-cv.addEventListener('pointermove', ev => { if (down && !busy()) target = clamp(pt(ev)[0] + camX, 190, TOTAL - 190); });
+cv.addEventListener('pointerdown', ev => { if (busy() || R3) return; touched = true; const [x] = pt(ev); down = true; target = clamp(x + camX, 190, TOTAL - 190); });
+cv.addEventListener('pointermove', ev => { if (down && !R3 && !busy()) target = clamp(pt(ev)[0] + camX, 190, TOTAL - 190); });
 addEventListener('pointerup', () => { down = false; }); addEventListener('pointercancel', () => { down = false; });
 const KEYS = { ArrowRight: 1, d: 1, D: 1, ArrowLeft: -1, a: -1, A: -1 };
 addEventListener('keydown', ev => {
   if (!active || ev.metaKey || ev.ctrlKey) return;
   if (!$('bview').hidden) { if (ev.key === 'Escape') closeView(); else if (ev.key === 'ArrowRight' && view.i < view.st.items.length - 1) { view.i++; show(); } else if (ev.key === 'ArrowLeft' && view.i > 0) { view.i--; show(); } return; }
   if (busy()) return;
-  if (KEYS[ev.key]) { keyDir = KEYS[ev.key]; ev.preventDefault(); } else if ((ev.key === ' ' || ev.key === 'Enter') && !(ev.target && ev.target.tagName === 'BUTTON')) { ev.preventDefault(); anchor(); }
+  touched = true; if (KEYS[ev.key]) { keyDir = KEYS[ev.key]; ev.preventDefault(); } else if ((ev.key === ' ' || ev.key === 'Enter') && !(ev.target && ev.target.tagName === 'BUTTON')) { ev.preventDefault(); anchor(); }
 });
 addEventListener('keyup', ev => { if (KEYS[ev.key] === keyDir) keyDir = 0; });
 const soundLabel = () => { $('bsound').textContent = G.sound ? 'Sound on' : 'Sound off'; $('bsound').setAttribute('aria-pressed', G.sound); };
@@ -308,8 +370,8 @@ vid.addEventListener('error', () => { if (!$('bview').hidden && vid.getAttribute
 
 G.scenes.bahamas = {
   frame, resize: layout,
-  enter() { active = true; $('bui').hidden = false; layout(); stepKey = ''; setStep(); soundLabel(); moth.x = B.x + 96; moth.y = BY - 126; if (document.fonts && document.fonts.load) { document.fonts.load('700 14px Nunito'); document.fonts.load('800 10px Nunito'); } },
-  leave() { active = false; if (!$('bview').hidden) closeView(); $('bend').hidden = true; target = null; keyDir = 0; down = false; B.v = 0; $('bui').hidden = true; },
-  debug: { B, STOPS, got, anchor, get S() { return S; }, get camX() { return camX; }, set camInit(v) { camInit = v; } }
+  enter() { active = true; touched = false; $('bui').hidden = false; R3 = G.room3 ? G.room3.open('bahamas', 'The Bahamas as a model sea: a small white boat with the two of them in it, and seven places along the water, from the villa in the morning to dinner at the marina. Tap or hold the water to sail.') : null; layout(); if (R3) set3(); stepKey = ''; setStep(); soundLabel(); moth.x = B.x + 96; moth.y = BY - 126; if (document.fonts && document.fonts.load) { document.fonts.load('700 14px Nunito'); document.fonts.load('800 10px Nunito'); } },
+  leave() { active = false; if (!$('bview').hidden) closeView(); $('bend').hidden = true; target = null; keyDir = 0; down = false; B.v = 0; $('bui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { get R3() { return R3; }, go(px) { target = px; }, get T() { return T; }, B, STOPS, got, anchor, get S() { return S; }, get camX() { return camX; }, set camInit(v) { camInit = v; } }
 };
 })();
