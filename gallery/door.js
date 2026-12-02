@@ -23,6 +23,7 @@ function layout() {
   S = Math.min(G.W / 430, G.H / 720); if (G.W / S >= 760) S *= 1.2; VW = G.W / S; VH = G.H / S; const wide = VW >= 760, fl = VH - (wide ? 110 : 150);
   L = { wide, fl, ix: wide ? VW / 2 - 190 : 128, iy: fl - (wide ? 430 : 470), dx: wide ? VW / 2 + 200 : VW - 96, dw: wide ? 170 : 132, dh: wide ? 360 : 330 };
   L.sx = L.ix - 92; L.sy = L.iy + 18; L.tx = L.ix - 86; L.ty = L.iy + 232; L.tw = 172;
+  if (R3) { R3.inset = { l: 0, t: G.W > G.H ? 46 : 84, r: 0, b: 0 }; R3.size(); }
   $('fui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
 }
 function setStep() {
@@ -31,7 +32,7 @@ function setStep() {
   $('fcount').textContent = `Visits ${D.seen} of ${VISITS.length}`;
 }
 function go(state) { D.state = state; D.t = 0; setStep(); }
-function answer() { if (D.state !== 'ring') return; go('live'); D.knob = 0; tone(660, .1, 'sine', .06); }
+function answer() { if (D.state !== 'ring') return; touched = true; go('live'); D.knob = 0; tone(660, .1, 'sine', .06); }
 function unlock() { if (D.state !== 'live') return; go('open'); D.knob = 1; D.open = 0; D.walk = 0; tone(180, .5, 'sawtooth', .03); tone(220, .5, 'square', .02); tone(880, .12, 'sine', .05, .5); }
 function showCard() {
   const v = VISITS[D.i]; D.seen = Math.max(D.seen, D.i + 1); $('fimg').src = `media/fd_${v.id}.jpg`; $('fimg').alt = 'Jana at the front door camera';
@@ -39,7 +40,7 @@ function showCard() {
   $('fclose').textContent = D.i < VISITS.length - 1 ? 'Close the door' : 'Close'; $('fview').hidden = false; $('fclose').focus(); setStep();
 }
 function closeCard() {
-  $('fview').hidden = true; $('fimg').removeAttribute('src');
+  $('fview').hidden = true; $('fimg').removeAttribute('src'); if (peek) { peek = 0; return; }
   if (D.i < VISITS.length - 1) { D.i++; D.open = 0; D.walk = 0; D.knob = 0; go('idle'); }
   else { go('done'); if (!D.endShown) { D.endShown = true; $('fend').hidden = false; $('fstay').focus(); [523, 659, 784, 1047].forEach((f, i) => tone(f, .9, 'sine', .05, i * .22)); } }
 }
@@ -75,8 +76,64 @@ function update(dt) {
   for (let i = says.length - 1; i >= 0; i--) { says[i].life -= dt; if (says[i].life <= 0) says.splice(i, 1); }
   moth.x = lerp(moth.x, L.ix + 130 + Math.sin(t * .8) * 12, 1 - Math.exp(-dt * 2)); moth.y = lerp(moth.y, L.iy + 60 + Math.sin(t * 2.1) * 10, 1 - Math.exp(-dt * 2));
 }
+/* ------------------------------------------------------------------ the same hallway as a stage set (rooms3d.js)
+   The model is the hallway, the entry phone and the door. This adds what changes: what the little screen shows (painted as ever,
+   on the real screen), the slider and its light, the door swinging in, Jana walking through it, and each visit's still
+   hung in its frame on the wall once that visit has happened, where it can be opened again. */
+let R3 = null, touched = false, peek = 0;
+function moth3(g, w, h, t) {
+  g.translate(w / 2, h / 2); g.scale(w / 98, h / 98); g.globalCompositeOperation = 'lighter'; glow(g, 0, 0, 46, '255,214,130', .34 + .08 * Math.sin(t * 6)); g.globalCompositeOperation = 'source-over';
+  const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill();
+}
+function screen3(g, t) {                                                        /* the screen, 184 by 140 as it is painted, at twice the size */
+  const s = D.state, ring = s === 'ring'; g.setTransform(2, 0, 0, 2, 0, 0); g.globalAlpha = 1; g.fillStyle = '#17161a'; g.fillRect(0, 0, 184, 140);
+  if (s === 'live' || s === 'open') { camera(g, 0, 0, 184, 140, VISITS[D.i], t); return; }
+  g.fillStyle = ring && Math.sin(t * 9) > 0 ? '#2f4a7a' : '#1f2230'; rr(g, 0, 0, 184, 140, 8); g.fill(); if (!ring) return;
+  g.save(); g.translate(92, 62); g.rotate(Math.sin(t * 22) * .25); g.fillStyle = '#f2cf62'; g.beginPath(); g.moveTo(-16, 8); g.quadraticCurveTo(-14, -18, 0, -20); g.quadraticCurveTo(14, -18, 16, 8); g.closePath(); g.fill(); g.beginPath(); g.arc(0, 12, 5, 0, TAU); g.fill(); g.restore();
+  g.fillStyle = '#fff'; g.font = `700 11px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FRONT DOOR', 92, 106); g.fillText('Tap to answer', 92, 122);
+  const pu = .5 + .5 * Math.sin(t * 5); g.strokeStyle = `rgba(255,250,220,${.5 + .4 * pu})`; g.lineWidth = 3.5; rr(g, 3, 3, 178, 134, 7); g.stroke();
+}
+function track3(g, w, h, t) {                                                   /* the track the knob slides along, with its words */
+  g.scale(2, 2); const live = D.state === 'live', tx = 12, ty = 12, tw = 172;
+  g.fillStyle = live ? '#2c2a3d' : '#cfc8ba'; rr(g, tx, ty, tw, 34, 17); g.fill(); g.fillStyle = live ? 'rgba(251,243,223,.8)' : 'rgba(255,255,255,.6)'; g.font = `700 11.5px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(D.state === 'open' ? 'Open' : 'Swipe to open', tx + tw / 2 + 10, ty + 17.5);
+  if (live && !D.drag && D.knob < .05) { const pu = .5 + .5 * Math.sin(t * 5); g.strokeStyle = `rgba(255,250,220,${.5 + .4 * pu})`; g.lineWidth = 3.5; rr(g, tx - 5 - pu * 2, ty - 5 - pu * 2, tw + 10 + pu * 4, 44 + pu * 4, 22); g.stroke(); }
+}
+function again(n) {                                                             /* a still on the wall, opened again in the same card; closing it changes nothing */
+  if (busy() || D.state === 'open' || n > D.seen) return; peek = n; $('fimg').src = `media/fd_${VISITS[n - 1].id}.jpg`; $('fimg').alt = 'Jana at the front door camera'; $('fno').textContent = ''; $('fclose').textContent = 'Close'; $('fview').hidden = false; $('fclose').focus(); tone(660, .1, 'sine', .05);
+}
+function set3() {
+  const R = R3, my = R.my, T3 = R.T3, col = c => new T3.Color(c).convertSRGBToLinear(); my.key = ''; my.open = D.open; my.pressed = false;
+  if (my.made) return; my.made = true; my.col = { amber: col('#f2b45c'), cream: col('#ece7dc'), ink: col('#2c2a3d'), grey: col('#b9b2a4'), green: col('#5fc86a') };
+  my.screen = document.createElement('canvas'); my.screen.width = 368; my.screen.height = 280; R.hang('screen', my.screen, { tip: 'The screen', tap: () => { if (!busy()) answer(); } });
+  const tr = R.at('track'), led = R.at('led'), mo = R.at('moth');
+  my.track = R.actor({ at: [tr.x, tr.y - 58 / 30, tr.z], w: 196 / 15, h: 58 / 15, cw: 392, ch: 116, face: false, shadow: false, draw: track3 });
+  const knob = my.knob = new T3.Group(), disc = new T3.Mesh(new T3.CylinderGeometry(.93, .93, .5, 24).rotateX(Math.PI / 2), new T3.MeshStandardMaterial({ roughness: .5 })); disc.castShadow = true; knob.add(disc); my.disc = disc.material;
+  my.chev = new T3.MeshBasicMaterial({ toneMapped: false }); for (const sg of [-1, 1]) { const bar = new T3.Mesh(new T3.BoxGeometry(.52, .13, .06), my.chev); bar.position.set(.03, sg * .17, .27); bar.rotation.z = -sg * .72; knob.add(bar); }
+  my.x0 = tr.x - 69 / 15; my.x1 = tr.x + 69 / 15; knob.position.set(my.x0, tr.y, tr.z + .3); R.root.add(knob);
+  my.slide = R.hot(knob, { name: 'knob', tip: 'Swipe to open', pad: 1.7, grow: .12,
+    tap: () => { if (busy() || D.state !== 'live') return; if (my.pressed) { my.pressed = false; D.knob = Math.max(D.knob, .3); tone(520, .06, 'sine', .04); } else unlock(); },      /* a touch only nudges it; from the keyboard it opens */
+    drag: { start: () => { my.pressed = true; if (D.state === 'live' && !busy()) D.drag = true; }, move: (h, q) => { if (!D.drag || !q || D.state !== 'live') return; D.knob = clamp((q.x - my.x0) / (my.x1 - my.x0), 0, 1); if (D.knob > .92) { D.drag = false; my.pressed = false; unlock(); } }, end: () => { D.drag = false; } } });
+  my.led = new T3.Mesh(new T3.SphereGeometry(.47, 16, 10), new T3.MeshBasicMaterial({ toneMapped: false })); my.led.position.copy(led); R.root.add(my.led);
+  my.jana = R.person('j', { at: R.at('out'), h: 17.4, turn: .5, state: { dir: -1, outfit: 'coat', expr: 'joy' } }); my.jana.mesh.visible = false;
+  my.moth = R.actor({ at: [mo.x, mo.y - 6.45, mo.z], w: 12.9, h: 12.9, cw: 128, ch: 128, shadow: false, turn: 1, draw: moth3 }); my.moth.mesh.material.alphaTest = .01; my.moth.mesh.material.depthWrite = false; my.moth.mesh.renderOrder = 7;
+}
+function frame3(dt) {
+  const R = R3, my = R.my, t = G.time, s = D.state, live = s === 'live', c = my.col;
+  /* the entry phone: its screen, the slider, the little light */
+  const key = s + D.i; if (key !== my.key || s === 'ring' || live || s === 'open') { my.key = key; screen3(my.screen.getContext('2d'), t); R.frames.screen.tex.needsUpdate = true; }
+  R.frames.screen.hot.on = s === 'ring'; my.slide.on = live; my.knob.position.x = lerp(my.x0, my.x1, s === 'open' ? 1 : D.knob); my.disc.color.copy(live ? c.amber : c.cream); my.chev.color.copy(live ? c.ink : c.grey); my.led.material.color.copy(s === 'open' ? c.green : s === 'ring' ? c.amber : c.grey);
+  /* the door, and Jana coming in through it */
+  my.open = lerp(my.open, sm(D.open), 1 - Math.exp(-dt * 10)); R.mover('door').open = my.open;
+  const a = my.jana, on = s === 'open' && D.walk > 0; a.mesh.visible = on; if (on) { a.mesh.position.lerpVectors(R.at('out'), R.at('in'), sm(D.walk)); a.state.walk = D.walk < 1 ? 1 : 0; a.state.phase = D.walk * 16; }
+  for (const q of says) if (!q.s3) { q.s3 = true; R.say(a, q.text, 2.2); }
+  /* every visit that has happened hangs on the wall */
+  for (let n = 1; n <= D.seen; n++) { if (!R.frames['log' + n]) R.hang('log' + n, `media/fd_${VISITS[n - 1].id}.jpg`, { tip: VISITS[n - 1].date, tap: () => again(n) }); R.frames['log' + n].hot.on = s !== 'open'; }
+  { const mo = R.at('moth'), m = my.moth.mesh.position; m.x = mo.x + Math.sin(t * .8) * 1.2; m.y = mo.y - 6.45 + Math.sin(t * 2.1) * 1; }
+  R.frame(dt);
+}
 function frame(dt) {
-  if (!L) return; update(dt);
+  if (!L) return; if (!R3 && !touched && D.state !== 'open' && $('fview').hidden && $('fend').hidden && G.room3 && G.room3.ready('frontdoor')) { G.scenes.frontdoor.leave(); G.scenes.frontdoor.enter(); return; }
+  update(dt); if (R3) { frame3(dt); return; }
   const t = G.time, g = cx, fl = L.fl, v = VISITS[D.i]; g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   /* hallway: striped wallpaper, wainscot, floorboards */
   let gr = g.createLinearGradient(0, 0, 0, fl); gr.addColorStop(0, '#e9d8b8'); gr.addColorStop(1, '#f3e6cc'); g.fillStyle = gr; g.fillRect(0, 0, VW, fl);
@@ -135,8 +192,8 @@ $('fback').addEventListener('click', () => { $('fend').hidden = true; G.go('map'
 
 G.scenes.frontdoor = {
   frame, resize: layout,
-  enter() { active = true; $('fui').hidden = false; layout(); if (D.state !== 'done') go(D.state === 'open' ? 'idle' : D.state); setStep(); soundLabel(); moth.x = L.ix + 130; moth.y = L.iy + 60; if (document.fonts && document.fonts.load) document.fonts.load('700 11px Nunito'); },
-  leave() { active = false; D.drag = false; $('fview').hidden = true; $('fend').hidden = true; $('fui').hidden = true; },
-  debug: { D, get L() { return L; }, get S() { return S; }, answer, unlock }
+  enter() { active = true; touched = false; $('fui').hidden = false; R3 = G.room3 ? G.room3.open('frontdoor', 'The front door, from inside the hallway, as a small stage set. The screen of the entry phone, its slider, and the stills on the wall can be tapped.') : null; layout(); if (R3) set3(); if (D.state !== 'done') go(D.state === 'open' ? 'idle' : D.state); setStep(); soundLabel(); moth.x = L.ix + 130; moth.y = L.iy + 60; if (document.fonts && document.fonts.load) document.fonts.load('700 11px Nunito'); },
+  leave() { active = false; D.drag = false; peek = 0; $('fview').hidden = true; $('fend').hidden = true; $('fui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { D, get L() { return L; }, get S() { return S; }, get R3() { return R3; }, answer, unlock, again }
 };
 })();

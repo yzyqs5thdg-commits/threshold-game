@@ -219,10 +219,10 @@ function moth3(g, w, h, t) {
   g.translate(w / 2, h / 2); g.scale(w / 98, h / 98); g.globalCompositeOperation = 'lighter'; glow(g, 0, 0, 46, '255,214,130', .34 + .08 * Math.sin(t * 6)); g.globalCompositeOperation = 'source-over';
   const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill();
 }
-function ground3(g) {                                                           /* the park from above, 600 by 440 of the run's pixels, made to repeat along the path */
-  const r = R(815), w = 600, far = 144, near = 251, h = 440;
+function ground3(g) {                                                           /* the park from above, 600 by 593 of the run's pixels, made to repeat along the path */
+  const r = R(815), w = 600, far = 296, near = 403, h = 593;
   g.fillStyle = '#93a04e'; g.fillRect(0, 0, w, far); g.fillStyle = '#869843'; g.fillRect(0, near, w, h - near);
-  for (let i = 0; i < 640; i++) { const x = r() * w, y = r() < .5 ? r() * far : near + r() * (h - near), c = ['#a6b25a', '#7f8f40', '#b4bd68', '#748538'][r() * 4 | 0], a = 5 + r() * 9, b = 2 + r() * 3, rot = r() * 3; for (const o of [-w, 0, w]) dab(g, x + o, y, a, b, rot, c, .5); }
+  for (let i = 0; i < 900; i++) { const x = r() * w, y = r() < .6 ? r() * far : near + r() * (h - near), c = ['#a6b25a', '#7f8f40', '#b4bd68', '#748538'][r() * 4 | 0], a = 5 + r() * 9, b = 2 + r() * 3, rot = r() * 3; for (const o of [-w, 0, w]) dab(g, x + o, y, a, b, rot, c, .5); }
   g.globalAlpha = 1; g.fillStyle = '#a29aa6'; g.fillRect(0, far, w, near - far);
   for (let i = 0; i < 240; i++) { const x = r() * w, y = far + 4 + r() * (near - far - 8), a = 6 + r() * 16, b = 1.6 + r() * 3, c = r() < .5 ? '#aca4b0' : '#948c9a'; for (const o of [-w, 0, w]) dab(g, x + o, y, a, b, 0, c, .35); }
   g.globalAlpha = 1; g.fillStyle = 'rgba(70,64,80,.3)'; g.fillRect(0, far, w, 3); g.fillRect(0, near - 3, w, 3); g.fillStyle = 'rgba(253,251,244,.82)'; g.fillRect(0, (far + near) / 2 - 1.5, w, 3);
@@ -230,14 +230,16 @@ function ground3(g) {                                                           
 }
 function park3(R) {
   const my = R.my, T3 = R.T3, cx0 = my.cx = R.at('park').x, tex = (c, rep) => { const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; t.wrapS = T3.RepeatWrapping; t.repeat.x = rep; return t; };
-  const gc = document.createElement('canvas'); gc.width = 1024; gc.height = 1024; const g = gc.getContext('2d'); g.scale(1024 / 600, 1024 / 440); ground3(g);
-  my.gtex = tex(gc, 158 / (600 / PXU)); const gm = new T3.Mesh(new T3.PlaneGeometry(158, 58).rotateX(-Math.PI / 2), new T3.MeshStandardMaterial({ map: my.gtex, roughness: .95 })); gm.position.set(cx0, .08, 5); gm.receiveShadow = true; R.root.add(gm);
-  const lc = document.createElement('canvas'); lc.width = 1024; lc.height = 256; const lg = lc.getContext('2d'); lg.scale(1024 / 600, 256 / 190); drawTreeline(lg, 600, 190);
-  lg.globalAlpha = 1; lg.globalCompositeOperation = 'destination-in'; const fade = lg.createLinearGradient(0, 0, 0, 190); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(.34, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,1)'); lg.fillStyle = fade; lg.fillRect(0, 0, 600, 190);
+  const gc = document.createElement('canvas'); gc.width = 1024; gc.height = 1024; const g = gc.getContext('2d'); g.scale(1024 / 600, 1024 / 593); ground3(g);
+  my.gtex = tex(gc, 158 / (600 / PXU)); const gm = new T3.Mesh(new T3.PlaneGeometry(158, 78).rotateX(-Math.PI / 2), new T3.MeshStandardMaterial({ map: my.gtex, roughness: .95 })); gm.position.set(cx0, .08, -5); gm.receiveShadow = true; R.root.add(gm);
+  /* the far line of trees, from the painted run; its two ends are faded into each other so it can go round, and its top into the sky */
+  const sheet = () => { const c = document.createElement('canvas'); c.width = 1024; c.height = 256; return c; }, mask = (c, stops, across) => { const q = c.getContext('2d'), gr = across ? q.createLinearGradient(0, 0, 1024, 0) : q.createLinearGradient(0, 0, 0, 256); stops.forEach(([u, a]) => gr.addColorStop(u, `rgba(0,0,0,${a})`)); q.globalCompositeOperation = 'destination-in'; q.fillStyle = gr; q.fillRect(0, 0, 1024, 256); q.globalCompositeOperation = 'source-over'; };
+  const la = sheet(), lb = sheet(), lc = sheet(), lg = lc.getContext('2d'); { const q = la.getContext('2d'); q.scale(1024 / 600, 256 / 190); drawTreeline(q, 600, 190); q.setTransform(1, 0, 0, 1, 0, 0); q.globalAlpha = 1; const q2 = lb.getContext('2d'); q2.drawImage(la, -512, 0); q2.drawImage(la, 512, 0); }
+  mask(la, [[0, 0], [.5, 1], [1, 0]], true); mask(lb, [[0, 1], [.5, 0], [1, 1]], true); lg.drawImage(la, 0, 0); lg.globalCompositeOperation = 'lighter'; lg.drawImage(lb, 0, 0); mask(lc, [[0, 0], [.34, 1], [1, 1]], false);
   my.ltex = tex(lc, 158 / 118); const lm = new T3.Mesh(new T3.PlaneGeometry(158, 37), new T3.MeshBasicMaterial({ map: my.ltex, transparent: true, toneMapped: false, depthWrite: false })); lm.position.set(cx0, 18, -24.4); R.root.add(lm);
   my.trees = []; for (let i = 0; i < 6; i++) { const src = R.named['tree' + (i % 4)], o = i < 4 ? src : src.clone(); if (i >= 4) src.parent.add(o); o.position.z = -(13 + (i * 5 % 3) * 3.4); o.rotation.y = i * 1.7; my.trees.push(o); }
   const course = my.course = new T3.Group(); R.root.add(course); my.obs = new T3.Group(); course.add(my.obs);
-  course.add(R.named.arch); R.named.arch.position.set((TOTAL + 100) / PXU, 0, 1.5);
+  course.add(R.named.arch); R.named.arch.position.set((TOTAL + 20) / PXU, 0, 1.5);
   for (let km = 1; km <= 4; km++) { const o = R.named['km' + km]; course.add(o); o.position.set(TOTAL * km / 5 / PXU, 0, -7.6); }
   for (let i = 1; i <= 6; i++) { const o = R.named.cone.clone(); o.scale.setScalar(.8); o.position.set((TOTAL + 60 - i * 96) / PXU, 0, -4.3); course.add(o); }
   R.named.cone.visible = false; R.named.pile.visible = false;
@@ -252,9 +254,9 @@ function runCam(snap) {                                                         
 }
 function set3() {
   const R = R3, my = R.my, quiet = () => M.phase === 'room' && $('mview').hidden && $('mcard').hidden;
-  R.tap = name => { if (!quiet()) return; if (name === 'run') startRun(); else if (name === 'medal') { my.look = !my.look; if (my.look) R.focus(R.at('medal'), .36); else R.home(); tone(1568, .3, 'sine', .05); tone(2349, .3, 'sine', .03, .04); } };
+  R.tap = name => { if (!quiet()) return; if (name === 'run') startRun(); else if (name === 'medal') { my.look = !my.look; if (my.look) R.focus(R.at('medal'), .46); else R.home(); tone(1568, .3, 'sine', .05); tone(2349, .3, 'sine', .03, .04); } };
   R.miss = () => { if (my.look) { my.look = false; R.home(); } };
-  my.look = false; my.phase = 'room'; my.earned = M.earned; my.fresh = 3;
+  my.look = false; my.phase = 'room'; my.earned = M.earned; my.hang = 0; my.fresh = 3;
   if (!hooked) { hooked = true; G.k3.cv3.addEventListener('pointerdown', e => { if (active && R3 && M.phase === 'run' && $('mcard').hidden && $('mview').hidden) { jump(); e.preventDefault(); } }); }
   if (my.made) { R.home(); R.snap(); return; } my.made = true;
   ITEMS.forEach((c, i) => R.hang(c.id, `media/${c.id}.jpg`, { tap: () => { if (quiet()) watch(i); }, tip: c.label, play: c.kind === 'clip' }));
@@ -268,31 +270,33 @@ function set3() {
 function frame3(dt) {
   const R = R3, my = R.my, t = G.time, p = M.phase, out = p !== 'room', land = G.W > G.H, cx0 = my.cx, jx = cx0 - (land ? 19 : 8), still = M.phase !== 'run' && M.v < 30, fin = p === 'finish' || p === 'medal';
   if (p !== my.phase) {
-    if (p === 'room') { my.look = false; R.home(); if (G.RM || my.phase === 'medal') R.snap(); R.hush(); }
-    else if (my.phase === 'room') runCam(G.RM);
+    if (p === 'room') { my.look = false; R.home(); if (G.RM) R.snap(); R.hush(); }
+    else if (my.phase === 'room') { runCam(G.RM); const tip = $('r3tip'); if (tip) tip.hidden = true; }
     if (p === 'finish') R.fx.burst('confetti', R.world([jx + 9, 25, 2]), 60, 1.4, { s: 1.5 });
     if (p === 'medal') my.spark = false;
     my.phase = p;
   }
   /* the wall: the medal on its hook once it is earned, the frames and the shoes only while she is in the room */
-  R.named.medal.visible = M.earned; R.named.ghost.visible = !M.earned;
-  if (M.earned && !my.earned) { const m = R.mover('medal'); m.kick = 1; pop3(R.world(R.at('medal')), 30, 2); } my.earned = M.earned;
+  if (M.earned && !my.earned) my.hang = G.RM ? .01 : .85; my.earned = M.earned;                         /* it goes on the hook once the view is back in the room */
+  if (my.hang > 0) { my.hang -= dt; if (my.hang <= 0) { R.mover('medal').kick = 1; pop3(R.world(R.at('medal')), 30, 2); } }
+  R.named.medal.visible = M.earned && my.hang <= 0; R.named.ghost.visible = !R.named.medal.visible;
   { const m = R.mover('shoes'); m.hot.on = !out; m.on = out ? 0 : 1; for (const c of ITEMS) R.frames[c.id].hot.on = !out; R.mover('medal').hot.on = !out; }
-  if (my.fresh > 0) { my.fresh--; for (const a of my.painted) a.live = true; my.big.live = true; } else { for (const a of my.painted) a.live = false; my.big.live = false; }
+  if (my.fresh > 0) my.fresh--; for (const a of my.painted) a.live = my.fresh > 0; my.big.live = p === 'medal' && (M.mt < .4 || my.fresh > 0);
   /* the park: everything on the course slides past, the trees come round again, the ground runs under their feet */
   for (const e of R.emit('park', 'leaf')) e.on = out ? 1 : 0;
   R.sun.position.copy(my.sun0); R.sun.target.position.copy(my.tgt0); if (out) { R.sun.position.x += cx0 * R.K; R.sun.target.position.x += cx0 * R.K; }
   for (const who of ['j', 'f']) my.who[who].mesh.visible = out; my.big.mesh.visible = p === 'medal';
+  { const show = out || Math.abs(R.cam.t.x - R.goal.t.x) > .02; my.course.visible = show; for (const o of my.trees) o.visible = show; }
   if (out) {
     if (my.obsFor !== M.obs) { my.obsFor = M.obs; for (const c of my.obs.children.slice()) my.obs.remove(c); for (const o of M.obs) { const m = (o.kind === 'cone' ? R.named.cone : R.named.pile).clone(); m.visible = true; m.position.set(o.x / PXU, 0, 1.5); my.obs.add(m); o.m3 = m; } }
-    const d = M.dist / PXU; my.course.position.x = jx - d; my.gtex.offset.x = wrap(M.dist / 600, 1); my.ltex.offset.x = wrap(d * .3 / 118, 1);
+    const d = M.dist / PXU; my.course.position.x = jx - d; for (const c of my.course.children) if (c !== my.obs) c.visible = Math.abs(c.position.x + jx - d - cx0) < 84; for (const c of my.obs.children) c.visible = Math.abs(c.position.x + jx - d - cx0) < 84; my.gtex.offset.x = wrap(M.dist / 600, 1); my.ltex.offset.x = wrap(d * .3 / 118, 1);
     my.trees.forEach((o, i) => { o.position.x = cx0 + wrap(i * 31 + (i * 7 % 5) * 2.2 - d, 186) - 93; });
     for (const o of M.obs) if (o.m3 && o.kind === 'cone') o.m3.rotation.z = lerp(o.m3.rotation.z, o.hit ? -1.45 : 0, 1 - Math.exp(-dt * 12));
     const on = p === 'medal' || (fin && M.ft > 1.5), wob = M.slow > 0 && !G.RM ? Math.sin(t * 30) * .4 : 0;
     for (const [who, x, z, y, ph, air] of [['j', jx + wob, 3, M.y, M.ph, M.y > 0], ['f', jx - 52 / PXU, 0, M.fy, M.ph + 1.9, M.fy > 0]]) { const a = my.who[who]; a.mesh.position.set(x, y / PXU, z); Object.assign(a.state, { phase: ph, run: true, air, cheer: still, medal: on }); }
     for (const q of says) if (!q.s3) { q.s3 = true; R.say(my.who.j, q.text, 1.8); }
     for (const o of M.obs) if (o.hit && !o.p3) { o.p3 = true; pop3(R.world([jx + 2, 2, 2]), 8); }
-    if (!R.zoomed || G.RM) runCam(G.RM); else { R.goal.th = 0; }
+    R.goal.th = 0;
     /* the medal, held up in front of everything once they are over the line */
     const k = p === 'medal' ? sm(M.mt, 0, 1.1) : 0; R.hemi.intensity = my.light0[0] * (1 - .42 * k); R.sun.intensity = my.light0[1] * (1 - .42 * k);
     if (p === 'medal') { const cam = R.camera, S2 = Math.min(G.W / 430, G.H / 720), tan = Math.tan(cam.fov * Math.PI / 360), a = my.big;

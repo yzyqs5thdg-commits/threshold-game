@@ -159,8 +159,22 @@ cv3.addEventListener('pointermove', e => { if (cur) cur.move(e); });
 cv3.addEventListener('pointerup', e => { if (cur) cur.up(e); }); cv3.addEventListener('pointercancel', e => { if (cur) cur.up(e); });
 cv3.addEventListener('wheel', e => { if (cur) cur.wheel(e); }, { passive: false });
 
+/* The newer games have no markup of their own in the page. This builds the usual furniture for one: a line of help, any counters,
+   the sound and leave buttons, a row of actions along the bottom, and an ending card. */
+function ui(id, o) {
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; };
+  const root = mk('div'), hud = mk('div', 'over g3hud'), step = mk('p', 'pill step'), row = mk('div', 'krow'), U = { root, step, pills: {}, btn: {}, end: {} }; root.id = id + 'ui'; root.hidden = true; step.setAttribute('aria-live', 'polite');
+  for (const k of o.pills || []) { U.pills[k] = mk('span', 'pill'); row.append(U.pills[k]); }
+  const sound = mk('button', 'small'), leave = mk('button', 'small', 'Back to the map'), label = () => { sound.textContent = G.sound ? 'Sound on' : 'Sound off'; sound.setAttribute('aria-pressed', G.sound); };
+  sound.addEventListener('click', () => { G.sound = !G.sound; label(); }); leave.addEventListener('click', () => G.go('map')); row.append(sound, leave); hud.append(step, row); root.append(hud);
+  const bar = U.bar = mk('div', 'over g3bar'); for (const [k, text] of o.bar || []) { U.btn[k] = mk('button', null, text); bar.append(U.btn[k]); } root.append(bar);
+  const sheet = U.end.root = mk('div', 'over sheet'), paper = mk('div', 'paper'); sheet.hidden = true; U.end.h = mk('h2'); U.end.p = mk('p'); paper.append(U.end.h, U.end.p);
+  for (const [k, text, alt] of o.end || []) { U.end[k] = mk('button', alt ? 'alt' : null, text); paper.append(U.end[k]); } sheet.append(paper); root.append(sheet); document.body.append(root);
+  U.show = () => { root.hidden = false; sheet.hidden = true; label(); }; U.hide = () => { root.hidden = true; sheet.hidden = true; }; return U;
+}
+
 G.room3 = {
-  want, warm, ready: id => !!(k3.ok && store[id] && store[id].state === 'ready'),
+  want, warm, ui, ready: id => !!(k3.ok && store[id] && store[id].state === 'ready'),
   /* Put a room's set on show. Comes back empty if it cannot be (then the room paints itself as it always did). */
   open(id, label) {
     const S = store[id]; if (!k3.ok || !S || S.state !== 'ready') { want(id); return null; }

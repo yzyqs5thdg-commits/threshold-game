@@ -34,11 +34,11 @@ def build():
     for sx in (-1, 1): b.box(pl(shade(CLOTH, .9)), tx + sx * (tw / 2 + .04), ty, th - 2.3, .08, td, 2.3)
     mark('table', tx, ty, th); mark('pj', -9.65, yp, th); mark('pf', 9.65, yp, th); mark('seat_j', -17.15, yp, 0); mark('seat_f', 17.15, yp, 0)
     b.lathe(pl('#fdfbf4'), 9.65, yp, th, [(1.5, 0), (2.2, .08), (3, .3), (3.02, .36), (2.2, .16), (0, .14)], 26)                 # her friend's plate (Jana's is its own object)
-    with b.at(-10.4, -9.4, th):                                                                                               # the water pitcher and a stack of cups
+    with b.at(-5.5, -9.2, th, s=.8):                                                                                               # the water pitcher and a stack of cups
         b.lathe(cl('#9cc8ee'), 0, 0, 0, [(1.55, 0), (1.75, 5), (1.75, 5.05), (1.5, .12), (0, .12)], 14); b.cyl(pl('#a8d0ee'), 0, 0, .12, 1.45, 3.2, r2=1.6, seg=14); b.cyl(pl('#5f9fd8'), 0, 0, 5, 1.9, .5, seg=14); b.box(pl('#5f9fd8'), 0, -1.9, 5.05, .9, .8, .4, bev=.1, seg=1)
-        for k in range(3): b.lathe(cl('#f4fbfd'), -3.1, .5, k * .34, [(.72, 0), (.95, 2.1), (.9, 2.1), (.68, .08), (0, .08)], 10)
+        for k in range(3): b.lathe(cl('#f4fbfd'), -8.9, -.4, k * .34, [(.72, 0), (.95, 2.1), (.9, 2.1), (.68, .08), (0, .08)], 10)
     for dx, dy, a in ((0, 0, -.1), (.5, -.7, -.04)):                                                                          # chopsticks in their green sleeves
-        with b.at(-6.4 + dx, -10.1 + dy, th, rz=a): b.box(pl('#f7f4ea'), 0, 0, 0, 5.4, .62, .09); b.box(pl('#4f9a54'), -1.75, 0, .02, 1.9, .64, .09); [b.box(pl('#e6cf9c'), 3.2, sy * .13, .02, 1.3, .14, .08) for sy in (-1, 1)]
+        with b.at(9.6 + dx, -9.9 + dy, th, rz=a): b.box(pl('#f7f4ea'), 0, 0, 0, 5.4, .62, .09); b.box(pl('#4f9a54'), -1.75, 0, .02, 1.9, .64, .09); [b.box(pl('#e6cf9c'), 3.2, sy * .13, .02, 1.3, .14, .08) for sy in (-1, 1)]
     for sx, rz in ((-1, PI / 2), (1, -PI / 2)): chair(b, sx * 17.7, yp + 2.35, rz=rz, col='#74281e', seat=CHAIR, h=4.15)
     # ---- a counter with the till and the steamers, a table for two at the back, the menu on the wall, a plant
     with b.at(25, D / 2 - 3.4, 0):
@@ -46,9 +46,9 @@ def build():
         b.box(pl('#2c2a3d'), -2.4, .4, 8.5, 3.4, 2.8, 1.5, bev=.15, seg=1); b.box(pl('#3a3846'), -2.4, 1.2, 10, 3, 1, 1.6, bev=.12, seg=1); b.box(M('lit', '#bfe8c8'), -2.4, .66, 10.5, 2.2, .1, .8); [b.box(pl('#f4f1e6'), -3.4 + (k % 4) * .66, -.2 - (k // 4) * .6, 10, .44, .4, .14) for k in range(12)]
         for k in range(3): b.cyl(pk(BAMBOO), 2.6, .2, 8.5 + k * 1.25, 2.1, 1.1, seg=16); b.torus(pk('#b8935e'), 2.6, .2, 8.5 + k * 1.25 + .9, 2.12, .13, 16, 4)
         b.lathe(pk(BAMBOO), 2.6, .2, 12.25, [(2.15, 0), (2.15, .3), (1.6, .7), (.3, .9), (.3, 1.15), (0, 1.15)], 16); b.fx('steam', 2.6, .2, 13.6, n=.5)
-    with b.at(-24.5, 10.5, 0):
+    with b.at(-25.5, 11.5, 0):
         table(b, 0, 0, 7.6, 7.6, 6.8, '#8a5c38'); b.cyl(pl(CLOTH), 0, 0, 6.8, 3.9, .08, seg=20); b.cyl(pl('#fdfbf4'), 0, 0, 6.88, .9, 1.5, seg=10); b.cyl(pl('#c7301c'), 0, 0, 8.38, .5, .5, seg=8)
-        chair(b, 0, -5.3, rz=PI, col='#74281e', seat=CHAIR, h=4.15); chair(b, 0, 5.3, col='#74281e', seat=CHAIR, h=4.15)
+        stool(b, 0, -5.6, 5, col=CHAIR, leg='#3a2a22'); stool(b, 5.4, 1, 5, col=CHAIR, leg='#3a2a22')
     with on_wall(b, 'right', 2, 15.5):
         b.box(pk('#6b4428'), 0, -.2, -.6, 17, .4, 8.4, bev=.1, seg=1); b.box(pl('#a8231c'), 0, -.45, 0, 15.8, .12, 7.2)
         for j, s in enumerate(('SCALLION DUMPLINGS', 'SCALLION NOODLES')): b.text(pl('#fbf3df'), s, 0, -.55, 4.3 - j * 2.7, 1.08, .08, font='Fredoka-Bold')
@@ -67,12 +67,12 @@ def build():
     v = Build(); Y = '#f2cc34'
     v.lathe(pl(Y), 0, 0, 0, [(.95, 0), (1.1, .15), (1.1, 2.9), (.8, 3.3), (.42, 3.9), (.2, 4.1), (.13, 4.85), (0, 4.9)], 14); v.cyl(pl('#fbf6ea'), 0, 0, 1.3, 1.13, 1.05, seg=14); v.cyl(pl('#2c2a3d'), 0, 0, 1.28, 1.135, .07, seg=14); v.cyl(pl('#2c2a3d'), 0, 0, 2.3, 1.135, .07, seg=14)
     v.text(pl('#2c2a3d'), 'Black', 0, -1.14, 1.88, .34, .04, font='Fredoka-Bold'); v.text(pl('#2c2a3d'), 'Vinegar', 0, -1.14, 1.5, .34, .04, font='Fredoka-Bold')
-    put(v, 'vinegar', 9.2, -8.3, th, tap='vinegar', hop=.9); mark('vin', 9.2, -8.3, th + 4.9)
+    put(v, 'vinegar', 5.5, -8.9, th, tap='vinegar', hop=.9); mark('vin', 5.5, -8.9, th + 4.9)
     c = Build(); c.lathe(cl('#f2f6f6'), 0, 0, 0, [(1.15, 0), (1.3, .2), (1.3, 2.2), (1.22, 2.5), (1.14, 2.5), (1.2, 2.2), (1.2, .2), (0, .16)], 14); c.cyl(pl('#7a1a10'), 0, 0, .16, 1.16, 1.75, seg=14); c.cyl(pl('#a82414'), 0, 0, 1.9, 1.16, .05, seg=14)
     for k in range(18): a = k * 2.4; r = .25 + (k * 37 % 80) / 100; c.box(pl(('#2e0a06', '#e0802c', '#c8341a')[k % 3]), math.cos(a) * r, math.sin(a) * r, 1.93, .16, .12, .05, rot=a)
-    put(c, 'chili', 6, -9.6, th, tap='chili', hop=.6); mark('chi', 6, -9.6, th + 2.6)
+    put(c, 'chili', 12.3, -9.4, th, tap='chili', hop=.6); mark('chi', 12.3, -9.4, th + 2.6)
     s = Build(); s.tube(mt(SILVER), [(0, 0, -1.3), (0, 0, 2.2)], .1, 6, joint=False); s.ball(mt(SILVER), 0, 0, -1.4, .34, .5, sub=1)
-    put(s, 'spoon', 6.25, -9.6, th + 2, swing=[AX['y'], 0, 14, 0, .22], hop=0).rotation_euler = (0, .42, 0)
+    put(s, 'spoon', 12.55, -9.4, th + 2, swing=[AX['y'], 0, 14, 0, .22], hop=0).rotation_euler = (0, .42, 0)
     # ---- the lucky cat (its paw never stops), and the tree that never comes down
     G1, G2, CR = '#e9bd48', '#c99a2c', '#fbf3df'; cx_, ty_ = -1.75, fy - .3
     k = Build(); k.ball(pl(G1), 0, 0, 1.3, 1.3, 1.05); k.ball(pl(CR), 0, -.5, 1.25, .92, 1); k.ball(pl(G1), 0, -.1, 3.05, 1.2, .88); k.ball(pl(CR), 0, -.62, 2.9, .76, .7)
@@ -102,5 +102,5 @@ def build():
         put(l, f'lantern{i}', x, y, H + .4, tap='lantern', hop=0, swing=[AX['y'], .03, 1.1, i * 2.1, .16])
     dr = Build(); door_in(dr, 9, 19.5, '#74281e', frame='#ece6d6', glass=.4, sky='#f0b47a')
     ob = put(dr, 'door', -W / 2, -9, 0, tap='leave', tip='Back to the map', hop=0); ob.rotation_euler = (0, 0, PI / 2)
-    camera((0, -1.5, 11.6), ph=1.24, w=53, h=27, lim={'d': [.3, 1.5], 'th': .5, 'ph': [.62, 1.5]})
+    camera((0, -1.5, 13.4), ph=1.24, w=58, h=31, lim={'d': [.3, 1.5], 'th': .5, 'ph': [.62, 1.5]})
     light(bg='#6a3a2a', bg2='#2a1712', sky='#fff4dc', ground='#b89a78', fill=.72, sun='#fff0d2', key=1.02, lamps=.75)

@@ -104,7 +104,7 @@ def build():
     for sx in (-1, 1): w.box(fr, sx * (ww / 2 + .4), -.3, -.8, .8, .6, wh + 1.6, bev=.1, seg=1)
     w.box(fr, 0, -.3, wh, ww + 1.6, .6, .8, bev=.1, seg=1); w.box(fr, 0, -.3, -.8, ww + 1.6, .6, .8); w.box(fr, 0, -.34, 0, .34, .3, wh - 1.8); w.box(fr, 0, -.34, wh * .5, ww, .3, .34)
     val = [(-ww / 2, wh), (ww / 2, wh)]
-    for k in range(8): val += arc(ww / 2 - (k + .5) * ww / 8, wh - 1.75, ww / 16, 0, -PI, 5)
+    for k in range(8): val += arc(ww / 2 - (k + .5) * ww / 8, wh - 1.75, ww / 16, 0, -PI, 5)[1 if k else 0:]
     w.prism(M('check', '#c9463b'), val, -.62, .12)
     w.box(pk('#a8774c'), 0, -.95, -1.3, ww + 3, 1.9, .5, bev=.12, seg=1)
     for k, lfc in ((-1, '#3f7a44'), (0, '#8ab04a'), (1, '#3f7a44')): pot(w, k * ww * .32, -1, -.8, .78, col='#c0683e', plant='ball', leaf=lfc)

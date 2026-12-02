@@ -26,6 +26,13 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 #m3labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .m3l { position: absolute; left: 0; top: 0; pointer-events: auto; font-size: 12.5px; padding: 3px 10px; white-space: nowrap; box-shadow: 0 2px 8px rgba(28, 39, 72, .3); will-change: transform; }
 .m3l.hot { background: #fff6d8; outline: 2px solid #f2b45c; }
+/* the newer games build their own page furniture (G.room3.ui in rooms3d.js) from these */
+.over.g3hud { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 10px; padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px; }
+.g3hud .krow { flex: 0 1 auto; align-items: center; } .g3hud .step { flex: 1 1 9em; min-width: 9em; }
+.over.g3bar { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 10px; padding-block: 12px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.g3bar button[hidden] { display: none; }
+.m3l.game { background: #ffe1ec; color: #7a1f45; font-size: 11.5px; padding: 2px 9px; }
+.m3l.game::before { content: ""; display: inline-block; width: 0; height: 0; border-left: 6px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; margin-right: 5px; }
 /* over a room's 3D set: a tip that follows the pointer, speech bubbles, and unseen buttons for the keyboard */
 #r3over { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #r3tip { position: absolute; left: 0; top: 0; padding: 4px 11px; border-radius: 999px; background: var(--paper); color: var(--ink); font-weight: 700; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 10px rgba(28, 39, 72, .35); }
@@ -1274,6 +1281,7 @@ const G = window.G = {
 <script src="tarot.js"></script>
 <script src="bar.js"></script>
 <script src="jail.js"></script>
+<script src="claw.js"></script>
 <script src="map.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>

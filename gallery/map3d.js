@@ -24,6 +24,9 @@ const cv3 = document.createElement('canvas'); cv3.id = 'scene3d'; cv3.hidden = t
 const labels = document.createElement('div'); labels.id = 'm3labels'; labels.hidden = true;
 G.cv.after(cv3, labels);
 
+/* games that live at a place: each has its own label there; tapping it walks the two of them over and straight into the game */
+const GAMES = [{ id: 'claw', name: 'The claw machine', at: 'garden' }];
+
 /* ------------------------------------------------------------------ roads: the shortest way between two places, walked around the buildings and not through them */
 const adj = {}, plen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
 for (const e of W.edges) { (adj[e.a] = adj[e.a] || []).push({ to: e.b, pts: e.pts, len: plen(e.pts) }); (adj[e.b] = adj[e.b] || []).push({ to: e.a, pts: e.pts.slice().reverse(), len: plen(e.pts) }); }
@@ -208,6 +211,7 @@ function build(gltf) {
   X.who.j = person('j'); X.who.f = person('f');
   /* a label for every place: a real button, so the map also works from the keyboard */
   for (const id in places) { const b = document.createElement('button'); b.type = 'button'; b.className = 'm3l'; b.addEventListener('click', () => travel(id)); b.addEventListener('pointerenter', () => { if (!trip) setHover(id); }); b.addEventListener('pointerleave', () => { if (hover === id) setHover(null); }); b.addEventListener('focus', () => { if (!trip) setHover(id); }); labels.append(b); places[id].label = b; }
+  for (const g of GAMES) { if (!G.scenes[g.id] || !places[g.at]) continue; const b = document.createElement('button'); b.type = 'button'; b.className = 'm3l game'; b.textContent = g.name; b.addEventListener('click', () => travel(g.at, g.id)); labels.append(b); g.label = b; }
   fxInit(); sky(); frameHome(); placePair(); ready = true;
 }
 function sky() {
@@ -231,13 +235,13 @@ function placePair() {
   const s = stand(cur), a = V(s[0], s[1]); X.who.j.pos.copy(a); X.who.f.pos.copy(V(s[0] - 6.6, s[1] + 1.6)); for (const k in X.who) X.who[k].last.copy(X.who[k].pos);
   const tr = isle(cur) ? W.crossings[cur].track : null, bp = tr ? tr[tr.length - 1] : W.rest; X.boat.position.set(bp[0], W.sea - .9, -bp[1]); X.boat.rotation.set(0, tr ? Math.atan2(tr[tr.length - 1][1] - tr[tr.length - 2][1], tr[tr.length - 1][0] - tr[tr.length - 2][0]) : 0, 0); X.boat.userData.y = W.sea - .9;
 }
-function travel(id) {
+function travel(id, scene) {
   if (!ready || !active || trip || !places[id]) return; if (!G.started) G.begin();
-  if (id === cur) { arrive(id); return; }
-  const segs = route(cur, id); if (!segs.length) { arrive(id); return; } let total = 0; for (const s of segs) { s.at = total; total += s.cost; }
-  trip = { id, segs, total, s: 0, dur: clamp(total / 105, .9, 5), done: false }; setHover(null); say(); if (G.room3) G.room3.want(id); tone(660, .1, 'sine', .06); tone(880, .16, 'sine', .05, .1);
+  if (id === cur) { arrive(id, scene); return; }
+  const segs = route(cur, id); if (!segs.length) { arrive(id, scene); return; } let total = 0; for (const s of segs) { s.at = total; total += s.cost; }
+  trip = { id, scene, segs, total, s: 0, dur: clamp(total / 105, .9, 5), done: false }; setHover(null); say(); if (G.room3) G.room3.want(scene || id); tone(660, .1, 'sine', .06); tone(880, .16, 'sine', .05, .1);
 }
-function arrive(id) { trip = { id, segs: [], total: 0, s: 0, dur: 0, done: true, wait: .75 }; cur = id; visited.add(id); goal.t.copy(places[id].pos); goal.t.y = 1.2; goal.d = Math.min(goal.d, 12.5); goal.ph = Math.max(goal.ph, 1); say(); burst('spark', places[id].pos.clone().setY(places[id].top * .6), 16, 1.6); }
+function arrive(id, scene) { if (G.room3) G.room3.want(scene || id); trip = { id, scene, segs: [], total: 0, s: 0, dur: 0, done: true, wait: .75 }; cur = id; visited.add(id); goal.t.copy(places[id].pos); goal.t.y = 1.2; goal.d = Math.min(goal.d, 12.5); goal.ph = Math.max(goal.ph, 1); say(); burst('spark', places[id].pos.clone().setY(places[id].top * .6), 16, 1.6); }
 function movePair(dt, t) {
   const J = X.who.j, F = X.who.f; let moving = 0, onBoat = false;
   if (trip && !trip.done) {
@@ -246,8 +250,8 @@ function movePair(dt, t) {
     if (onBoat) { X.boat.position.set(p.x, X.boat.userData.y, -p.y); X.boat.rotation.y = Math.atan2(p.ty, p.tx); J.pos.copy(V(p.x + p.tx * 5, p.y + p.ty * 5, h)); F.pos.copy(V(p.x - p.tx * 5, p.y - p.ty * 5, h)); }
     else { J.pos.copy(V(p.x, p.y, h)); const q = seg.mode === 'walk' && trip.s - seg.at > back ? along(seg, (trip.s - seg.at - back) / seg.cost) : { x: p.x - p.tx * back, y: p.y - p.ty * back }; F.pos.lerp(V(q.x, q.y, h), 1 - Math.exp(-dt * 14)); }
     goal.t.lerp(new T3.Vector3(J.pos.x, 1.2, J.pos.z), 1 - Math.exp(-dt * 1.1));
-    if (trip.s >= trip.total) arrive(trip.id);
-  } else if (trip && trip.done) { trip.wait -= dt; if (trip.wait <= 0 && !trip.sent) { trip.sent = true; G.go(trip.id); } }
+    if (trip.s >= trip.total) arrive(trip.id, trip.scene);
+  } else if (trip && trip.done) { trip.wait -= dt; if (trip.wait <= 0 && !trip.sent) { trip.sent = true; G.go(trip.scene || trip.id); } }
   const right = new T3.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
   for (const P of [J, F]) { const dx = P.pos.clone().sub(P.last), side = dx.dot(right); if (Math.abs(side) > .004) P.dir = side > 0 ? 1 : -1; P.last.copy(P.pos); P.walk = lerp(P.walk, moving, 1 - Math.exp(-dt * 10)); if (moving) P.phase += dt * 10.5;
     P.sp.position.copy(P.pos); if (onBoat) P.sp.position.y += Math.sin(t * 1.7) * .03;
@@ -259,7 +263,7 @@ function movePair(dt, t) {
 /* ------------------------------------------------------------------ looking around */
 let ptrs = new Map(), drag = null;
 function setHover(id) { if (hover === id) return; hover = id; cv3.style.cursor = id ? 'pointer' : 'grab'; say(); }
-function say() { $('mapstep').textContent = trip ? `Off to ${places[trip.id].name}.` : hover ? places[hover].name : 'Drag to look around, scroll or pinch to zoom. Tap a place to go there, or anything that moves.'; }
+function say() { $('mapstep').textContent = trip ? `Off to ${trip.scene ? GAMES.find(q => q.id === trip.scene).name.replace(/^T/, 't') : places[trip.id].name}.` : hover ? places[hover].name : 'Drag to look around, scroll or pinch to zoom. Tap a place to go there, or anything that moves.'; }
 const ray = new T3.Raycaster(), ndc = new T3.Vector2();
 function aim(e) { const r = cv3.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); }
 function pick(e) { aim(e); const hit = ray.intersectObjects(X.proxies, false)[0]; return hit ? hit.object.userData.pid : null; }
@@ -405,6 +409,7 @@ function frame3(dt) {
   for (const id in places) { const P = places[id], b = P.label; v3.set(P.pos.x, P.top + P.h * .25, P.pos.z).project(camera); const on = v3.z < 1 && G.started; b.style.display = on ? '' : 'none'; if (!on) continue;
     const star = visited.has(id), txt = (star ? '★ ' : '') + P.name; if (b.textContent !== txt) { b.textContent = txt; P.lw = 0; } if (!P.lw) P.lw = b.offsetWidth || 90;
     P.sx = (v3.x + 1) / 2 * w; P.sy = (1 - v3.y) / 2 * hh; P.sz = hover === id || (trip && trip.id === id) ? -1 : v3.z; shown.push(P); b.classList.toggle('hot', hover === id || !!(trip && trip.id === id)); }
+  for (const g of GAMES) { if (!g.label) continue; const P = places[g.at], on = P.label.style.display !== 'none'; g.label.style.display = on ? '' : 'none'; if (!on) continue; if (!g.lw) g.lw = g.label.offsetWidth || 110; g.sx = P.sx; g.sy = P.sy + 26; g.sz = P.sz + 1e-4; g.label.classList.toggle('hot', !!(trip && trip.scene === g.id)); shown.push(g); }
   shown.sort((a, b) => a.sz - b.sz); const put = [];
   for (const P of shown) { let y = P.sy; for (let k = 0; k < 5; k++) { const hit = put.find(r => Math.abs(r.x - P.sx) < (r.w + P.lw) / 2 + 4 && Math.abs(r.y - y) < 27); if (!hit) break; y = hit.y - 28; }
     put.push({ x: P.sx, y, w: P.lw }); P.dy = lerp(P.dy || 0, y - P.sy, 1 - Math.exp(-dt * 12)); P.label.style.transform = `translate(${P.sx.toFixed(1)}px,${(P.sy + P.dy).toFixed(1)}px) translate(-50%,-100%)`; }
@@ -418,7 +423,7 @@ function size() { if (!renderer) return; renderer.setPixelRatio(Math.min(window.
 /* ------------------------------------------------------------------ in and out */
 function enter3(prev) {
   usingFlat = false; active = true; cv3.hidden = false; labels.hidden = false; NIGHT.value = night; cv3.setAttribute('aria-label', MAPLABEL); cv3.style.cursor = 'grab'; G.cv.style.visibility = 'hidden'; $('mapui').hidden = false; $('title').hidden = G.started; $('mapsky').hidden = false; $('mapsound').textContent = G.sound ? 'Sound on' : 'Sound off';
-  if (prev && places[prev]) cur = prev; trip = null; hover = null; drag = null; ptrs.clear(); size(); placePair();
+  { const g = GAMES.find(q => q.id === prev); if (g) prev = g.at; } if (prev && places[prev]) cur = prev; trip = null; hover = null; drag = null; ptrs.clear(); size(); placePair();
   /* come back out of the place she was just in, then settle on the view she left */
   goal.th = home.th; goal.ph = home.ph; goal.d = home.d; goal.t.copy(home.t);
   if (prev && places[prev] && G.started) { cam.t.copy(places[cur].pos); cam.t.y = 1.2; cam.d = 14; cam.ph = 1; cam.th = home.th; } else { cam.th = goal.th; cam.ph = goal.ph; cam.d = goal.d; cam.t.copy(goal.t); }

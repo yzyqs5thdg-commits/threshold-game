@@ -309,7 +309,7 @@ function flutter(g, x, y, t) {
 let R3 = null, touched = false;
 const U = .05, PX0 = 600, FLOOR = 560, ZP = 1.5, RBM = 3.2, ZS = 1.45, L3 = Object.assign(plan(1200, 780), { pj: { x: 407, y: 421 }, pf: { x: 793, y: 421 } });
 const CUT = { x: 173, y: 250, w: 290, h: 314 };                                 /* what of the plan Jana's cut-out shows (her friend's is its mirror image) */
-const NUDGE = { cat: [-1.9, 15.9, -16, 3.1], lantern: [-23.5, 24.7, -10, 2.7], tree: [1.95, 16.2, -16, 3], sign: [19.5, 21.9, -18.8, 3.5], vinegar: [9.2, 9.3, 8.3, 3.1], chili: [6, 8.2, 9.6, 2.3], bowl: [0, 8.6, 7.3, 4.4], plate: [-9.65, 7.4, 1.5, 3.7] };
+const NUDGE = { cat: [-1.9, 15.9, -16, 3.1], lantern: [-23.5, 24.7, -10, 2.7], tree: [1.95, 16.2, -16, 3], sign: [19.5, 21.9, -18.8, 3.5], vinegar: [5.5, 9.3, 8.9, 3.1], chili: [12.3, 8.2, 9.4, 2.3], bowl: [0, 8.6, 7.3, 4.4], plate: [-9.65, 7.4, 1.5, 3.7] };
 function set3() {
   const R = R3, my = R.my, T3 = R.T3, col = c => new T3.Color(c).convertSRGBToLinear(), std = (c, o) => new T3.MeshStandardMaterial(Object.assign({ color: col(c), roughness: .7 }, o));
   const kick = name => { for (const m of R.movers) if (m.hot && m.hot.name === name) m.kick = 1; };
@@ -367,7 +367,7 @@ function sauce3(k) { const R = R3; R.mover(k === 'v' ? 'vinegar' : 'chili').kick
 function splash3(s) { const R = R3, pl = s.to === 'j' ? R.my.PJ : R.my.PF; R.fx.burst('crumb', R.world([pl.x, pl.y + .7, pl.z]), 8, .5, { c: s.k === 'v' ? [.16, .09, .07] : [.78, .2, .1], s: 1.3 }); }
 function frame3(dt) {
   const R = R3, my = R.my, t = G.time, p = D.phase, ar = sm(D.arrive, 0, 1), B = my.B, NB = my.NB, v = my.v, pu = .5 + .5 * Math.sin(t * 5);
-  if (my.ph !== p) { my.ph = p; if (p === 'look') R.home(); else if (p === 'split') R.focus([B.x, B.y + 1.2, B.z - .4], .34, 0, .84); else R.focus([0, 8.6, 2.6], .84, 0, 1.2);
+  if (my.ph !== p) { my.ph = p; const tall = G.H > G.W; if (p === 'look') { if (tall) R.focus([0, 12.6, 1.5], 1, 0, 1.04); else R.home(); } else if (p === 'split') R.focus([B.x, B.y + 1.2, B.z - .4], tall ? .2 : .31, 0, tall ? .7 : .84); else R.focus([0, tall ? 8 : 8.8, tall ? 3.4 : 2.6], tall ? .74 : .76, 0, tall ? .98 : 1.2);
     my.hs.on = p === 'split'; my.hv.on = my.hc.on = p !== 'split'; my.hp.on = p === 'eat' || p === 'noodles'; my.hn.on = p === 'noodles';
     my.hv.tip = p === 'sauce' ? 'Black vinegar' : ''; my.hc.tip = p === 'sauce' ? 'Chili oil' : ''; my.hp.tip = p === 'eat' ? 'Your plate' : ''; R.keysDirty = true; }
   /* the order slip, then the bowls set down */
@@ -379,10 +379,10 @@ function frame3(dt) {
   /* the dumplings: in the bowl, in the air, on a plate, or on their way up on a pair of chopsticks */
   my.dump.forEach((X, i) => { const d = D.dump[i], g = X.g; g.visible = !!d && d.state !== 'eaten'; if (!g.visible) return;
     const bx = B.x + d.sx / L.br * RBM, bz = B.z + d.sy / (L.br * .46) * RBM * ZS, by = B.y + 1.3 + (i % 2) * .3, pl = d.owner === 'j' ? my.PJ : my.PF, me = d.owner === 'j';
-    const px = pl.x + d.px / (76 * L.ps) * 3, pz = pl.z + d.py / (27 * L.ps) * 3, py = pl.y + .34, onPlate = d.state === 'plate' || d.state === 'lift'; let s = .8, ry = d.rot * 2.4 + i * 1.3, tilt = (i % 3 - 1) * .22;
+    const px = pl.x + d.px / (76 * L.ps) * 3.5, pz = pl.z + d.py / (27 * L.ps) * 2.7, py = pl.y + .38, onPlate = d.state === 'plate' || d.state === 'lift'; let s = .8, ry = d.rot * 2.4 + i * 1.3, tilt = (i % 3 - 1) * .22;
     if (d.state === 'bowl') g.position.set(bx, by, bz);
-    else if (d.state === 'fly') { const k = sm(D.fly, me ? 0 : .3, me ? .7 : 1); g.position.set(lerp(bx, px, k), lerp(by, py, k) + Math.sin(k * Math.PI) * 3.6, lerp(bz, pz, k)); ry = lerp(ry, Math.PI / 2 + d.rot * .6, k) + Math.sin(k * Math.PI) * .8; tilt *= 1 - k; s = lerp(.8, .78, k); }
-    else { g.position.set(px, py, pz); ry = Math.PI / 2 + d.rot * .6; tilt = 0; s = .78; const a = D.act[d.owner];
+    else if (d.state === 'fly') { const k = sm(D.fly, me ? 0 : .3, me ? .7 : 1); g.position.set(lerp(bx, px, k), lerp(by, py, k) + Math.sin(k * Math.PI) * 3.6, lerp(bz, pz, k)); ry = lerp(ry, Math.PI / 2 + d.rot * .6, k) + Math.sin(k * Math.PI) * .8; tilt *= 1 - k; s = lerp(.8, 1, k); }
+    else { g.position.set(px, py, pz); ry = Math.PI / 2 + d.rot * .6; tilt = 0; s = 1; const a = D.act[d.owner];
       if (d.state === 'lift') { if (!a || a.i !== i || a.t >= .75) { g.visible = false; return; } if (a.t >= .22) { const T = tip(d.owner, t), k = sm(a.t, .22, .3); v.set((T.p[0] - PX0) * U, (FLOOR - T.p[1] - 4) * U, ZP + .5); g.position.lerp(v, k); ry = lerp(ry, 0, k); } } }
     g.rotation.set(0, ry, tilt); g.scale.setScalar(s);
     if (X.vin !== d.vin) { X.vin = d.vin; X.body.material.color.copy(my.c0 || (my.c0 = X.body.material.color.clone())).lerp(my.c1 || (my.c1 = new R.T3.Color('#8a6444').convertSRGBToLinear()), d.vin * .5); X.pool.material.opacity = d.vin * .85; }
