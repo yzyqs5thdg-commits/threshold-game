@@ -80,6 +80,7 @@ function layout() {
   SPR = { place: G.spr(VW, VH, drawPlace, q), back: G.spr(cw, ch, cardBack, clamp(q * 1.2, 1, 3)) };
   for (const c of CARDS) SPR[c.id] = G.spr(cw, ch, (g, w, h) => cardFace(g, w, h, c), clamp(q * 1.2, 1, 3));
   $('qui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
+  if (R3) { const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 96 : 50, r: 0, b: 62 }; R3.size(); if (R3.my.made) place3(); }
 }
 
 /* ------------------------------------------------------------------ the steps, the library and the statue (no sky: that is painted live) */
@@ -178,12 +179,13 @@ function setStep() {
 function shuffle() { if (T.phase !== 'ask') return; T.phase = 'shuffle'; T.t = 0; for (let i = 0; i < 9; i++) tone(240 + (i % 3) * 60, .03, 'square', .02, .1 + i * .13); setStep(); }
 function pickCard(i) {
   if (T.phase !== 'pick' || T.picks.length >= 3) return; const f = T.fan[i]; if (!f || f.gone) return; f.gone = true; const p0 = L.fan(i);
-  T.picks.push({ x0: p0.x, y0: p0.y, r0: p0.rot, u: 0, up: false, flip: 0 }); tone(523 + T.picks.length * 90, .1, 'sine', .06); if (T.picks.length === 3) { T.phase = 'turn'; T.t = 0; } setStep();
+  T.picks.push({ x0: p0.x, y0: p0.y, r0: p0.rot, u: 0, up: false, flip: 0, from: i }); tone(523 + T.picks.length * 90, .1, 'sine', .06); if (T.picks.length === 3) { T.phase = 'turn'; T.t = 0; } setStep();
 }
 function turnCard(i) {
   if (T.phase !== 'turn') return; const p = T.picks[i]; if (!p || p.up || p.u < 1) return; p.up = true; T.turned++; const c = CARDS[i]; T.want[c.id] = 1; T.joy = 1.6;
   [[523, 659, 784], [587, 740, 988], [659, 831, 1047]][i].forEach((f, k) => tone(f, .5, 'sine', .06, k * .09));
-  if (!G.RM) for (let k = 0; k < 26; k++) { const a = Math.random() * TAU, v = 40 + Math.random() * 120; parts.push({ x: L.slot(i), y: L.sy + L.ch / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 1 + Math.random() * .8, c: c.glow }); }
+  if (R3 && !G.RM) R3.fx.burst('spark', R3.my.pick[i].grp.getWorldPosition(new R3.T3.Vector3()), 26, 1.5);
+  if (!R3 && !G.RM) for (let k = 0; k < 26; k++) { const a = Math.random() * TAU, v = 40 + Math.random() * 120; parts.push({ x: L.slot(i), y: L.sy + L.ch / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 1 + Math.random() * .8, c: c.glow }); }
   if (T.turned === 3) { T.phase = 'answer'; T.t = 0; [523, 659, 784, 1047, 1319].forEach((f, k) => tone(f, .7, 'sine', .05, .5 + k * .14)); } setStep();
 }
 function next() { if (T.phase === 'ask') shuffle(); else if (T.phase === 'pick') { const left = T.fan.map((f, i) => (f.gone ? -1 : i)).filter(i => i >= 0); pickCard(left[Math.floor(left.length / 2)]); } else if (T.phase === 'turn') { const i = T.picks.findIndex(p => !p.up && p.u >= 1); if (i >= 0) turnCard(i); } }
@@ -198,7 +200,8 @@ function update(dt) {
   if (T.mood.mag > .5 && !G.RM && Math.random() < dt * 9) { const who = Math.random() < .5 ? L.jx : L.fx; parts.push({ x: who + (Math.random() - .5) * 120, y: L.seat - Math.random() * 150 * L.sc, vx: (Math.random() - .5) * 14, vy: -18 - Math.random() * 20, life: 1.4, c: '255,236,170' }); }
 }
 function frame(dt) {
-  if (!L || !SPR || !T) return; update(dt); const t = G.time, g = cx, m = T.mood, mid = L.mid, still = G.RM ? 0 : 1;
+  if (!L || !SPR || !T) return; if (!R3 && !touched && T.phase === 'ask' && $('qend').hidden && G.room3 && G.room3.ready('tarot')) { G.scenes.tarot.leave(); G.scenes.tarot.enter(); return; }
+  update(dt); if (R3) { frame3(dt); return; } const t = G.time, g = cx, m = T.mood, mid = L.mid, still = G.RM ? 0 : 1;
   g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   /* the sky: a grey-blue evening that the cards warm up and fill with stars */
   const sky = g.createLinearGradient(0, 0, 0, L.plaza); const mix = (a, b, k) => a.map((v, i) => Math.round(lerp(v, b[i], k))), top = mix(mix([124, 142, 176], [96, 120, 186], m.sun), [34, 44, 98], m.star * .85), low = mix([196, 190, 198], [255, 190, 120], m.sun);
@@ -248,16 +251,84 @@ function frame(dt) {
   G.paper(g, .3);
 }
 
+/* ------------------------------------------------------------------ the same steps as a stage set (rooms3d.js)
+   The model is the place. This seats the two of them either side of the cloth (painted as ever, on cut-outs), lays out the deck, the fan
+   and the three cards as real cards that can be tapped, and lets each card change the evening: the light, the sky, the lamps. */
+let R3 = null, touched = false;
+const SU = .08, SW = 260, SH = 200, SEAT_Y = 7.14;
+function sitter3(g, who, t, o) { const keep = L; L = { seat: 146, sc: 1 }; try { sitter(g, who, SW / 2, t, o); } finally { L = keep; } }
+function place3() {
+  const R = R3, my = R.my, tall = G.H > G.W * 1.05, sx = tall ? 10.4 : 16.5;
+  my.lay = tall ? { tall, sx, fan: [1.62, 2.7, 15.1, 3, 5], slot: [8.3, 27.2, 7.4] } : { tall, sx, fan: [2.45, 4.1, 13.5, 3.6, 6], slot: [11.6, 25.6, 10] };
+  my.j.mesh.position.set(-sx, SEAT_Y - 54 * SU, 12.7); my.f.mesh.position.set(sx, SEAT_Y - 54 * SU, 12.7);
+  if (tall) R.focus([0, 16.4, 12], .56, 0); else R.home(); R.snap(); paint3();
+}
+function paint3() {
+  const my = R3.my; for (const k in my.art) { const a = my.art[k], g = a.g; g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 150, 250); if (k === 'back') cardBack(g, 150, 250); else cardFace(g, 150, 250, CARDS.find(c => c.id === k)); a.tex.needsUpdate = true; }
+}
+function set3() {
+  const R = R3, my = R.my, T3 = R.T3;
+  R.tap = name => { touched = true; if (!$('qend').hidden) return; if (name === 'deck') shuffle(); else if (/^fan\d$/.test(name)) pickCard(+name[3]); else if (/^pick\d$/.test(name)) turnCard(+name[4]); else if (name === 'pigeon') { tone(420, .07, 'sine', .04); tone(360, .09, 'sine', .04, .08); } else if (name === 'statue') tone(196, .5, 'sine', .04); };
+  if (my.made) { place3(); return; } my.made = true; my.asked = false; my.lamps = -1; my.skyKey = '';
+  my.art = {}; for (const k of ['back', 'sun', 'star', 'mag']) { const c = document.createElement('canvas'); c.width = 300; c.height = 500; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; my.art[k] = { c, g: c.getContext('2d'), tex }; }
+  const card = (k, parent) => { const m = new T3.Mesh(new T3.PlaneGeometry(1, 1), new T3.MeshBasicMaterial({ map: my.art[k].tex, transparent: true, alphaTest: .4, toneMapped: false })); (parent || R.root).add(m); return m; };
+  /* the deck on the cloth, the cards that fly while it is shuffled, the fan, and the three that are drawn (each with its face on the other side) */
+  my.deck = [0, 1, 2, 3, 4].map(i => { const m = card('back'); m.rotation.set(-Math.PI / 2, 0, (i - 2) * .05); m.scale.set(2.5, 4.1, 1); m.position.set(0, SEAT_Y + .12 + i * .07, 12.2); m.castShadow = true; return m; });
+  my.deckHot = R.hot(my.deck[4], { name: 'deck', tip: 'The deck', pad: 1.6 });
+  my.fly = [0, 1, 2, 3, 4].map(() => { const m = card('back'); m.visible = false; return m; });
+  my.fan = Array.from({ length: NFAN }, (q, i) => { const m = card('back'); m.visible = false; m.renderOrder = 4; return { m, hot: R.hot(m, { name: 'fan' + i, tip: 'Draw this one', pad: 1 }) }; });
+  my.pick = [0, 1, 2].map(i => { const grp = new T3.Group(), back = card('back', grp), face = card(CARDS[i].id, grp); face.rotation.y = Math.PI; grp.visible = false; R.root.add(grp);
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, `rgba(${CARDS[i].glow},1)`); gr.addColorStop(.5, `rgba(${CARDS[i].glow},.35)`); gr.addColorStop(1, `rgba(${CARDS[i].glow},0)`); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const halo = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, opacity: 0 })); R.root.add(halo);
+    return { grp, back, face, halo, hot: R.hot(back, { name: 'pick' + i, tip: 'Turn it over', pad: 1 }) }; });
+  for (const who of ['j', 'f']) my[who] = R.actor({ at: [0, 0, 0], w: SW * SU, h: SH * SU, cw: SW * 3, ch: SH * 3, turn: .25, draw: (g, w, h, t) => { g.scale(3, 3); const shuf = T.phase === 'shuffle' ? 1 : 0, joy = T.joy > 0 || T.phase === 'answer';
+    sitter3(g, who, t, who === 'j' ? { expr: joy ? 'joy' : 'smile', reach: T.phase === 'pick' ? .5 : .1, lift: T.phase === 'pick' ? .3 : 0, tilt: T.phase === 'ask' ? -.05 : 0 } : { expr: joy ? 'joy' : 'smile', reach: shuf ? .8 + .2 * Math.sin(T.t * 14) : T.phase === 'pick' ? .6 : .2, lift: shuf ? .5 + .4 * Math.sin(T.t * 14 + 1) : 0 }); } });
+  /* the evening itself: a sky the page can repaint, a sun behind the dome, stars */
+  { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; my.sky = { c, g: c.getContext('2d'), tex }; R.scene.background = tex; }
+  { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,214,130,1)'); gr.addColorStop(.25, 'rgba(255,196,96,.6)'); gr.addColorStop(1, 'rgba(255,196,96,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    my.sunGlow = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, opacity: 0, fog: false })); my.sunGlow.position.set(0, 36, -44); my.sunGlow.scale.setScalar(120); R.root.add(my.sunGlow); }
+  { const r = G.R(88), n = 70, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = (r() - .5) * 150; pos[i * 3 + 1] = 30 + r() * 46; pos[i * 3 + 2] = -52; } const geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.BufferAttribute(pos, 3));
+    my.stars = new T3.Points(geo, new T3.PointsMaterial({ color: 0xfffae6, size: 3.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false })); R.root.add(my.stars); }
+  my.base = { sun: R.sun.color.clone(), sunI: R.sun.intensity, hemi: R.hemi.color.clone(), hemiI: R.hemi.intensity, warm: new T3.Color(0xffb866), night: new T3.Color(0x8fa2ff) };
+  place3();
+}
+function frame3(dt) {
+  const R = R3, my = R.my, t = G.time, m = T.mood, lay = my.lay, still = G.RM ? 0 : 1, ph = T.phase;
+  if (ph === 'ask' && !my.asked && T.t > .3) { my.asked = true; R.say(my.j, 'Will everything work out?', 5.5); }
+  if (ph === 'shuffle' && my.asked && T.t > 1) { my.asked = false; R.hush(); }
+  /* the deck, and the shuffle */
+  const deck = ph === 'ask' || ph === 'shuffle'; for (const d of my.deck) d.visible = deck; my.deckHot.on = ph === 'ask';
+  my.fly.forEach((f, i) => { f.visible = ph === 'shuffle'; if (!f.visible) return; const u = (T.t * 2.2 + i / 5) % 1, a = Math.PI * u; f.position.set(Math.cos(a) * -2.4, SEAT_Y + 2.2 + Math.sin(a) * 2.8, 12.5 + i * .02); f.rotation.z = -(u - .5) * 2; f.scale.set(1.7, 2.8, 1); });
+  /* the fan to draw from */
+  const fpos = (i, k) => { const u = i - (NFAN - 1) / 2; return [lerp(0, u * lay.fan[0], k), lerp(SEAT_Y + .6, SEAT_Y + lay.fan[1] - u * u * .06, k), lerp(12.3, lay.fan[2] + i * .03, k), -u * .045 * k]; };
+  T.fan.forEach((f, i) => { const o = my.fan[i], k = sm(clamp(f.u, 0, 1)), out = ph === 'pick' ? 1 : Math.max(0, 1 - T.t * 2), on = !f.gone && f.u > 0 && out > 0; o.m.visible = on; o.hot.on = on && ph === 'pick' && f.u >= 1; if (!on) return;
+    const p = fpos(i, k); o.m.position.set(p[0], p[1] + (ph === 'pick' ? Math.sin(t * 2 + i) * .1 * still : 0), p[2]); o.m.rotation.z = p[3]; o.hot.s0.set(lay.fan[3], lay.fan[4], 1); o.m.scale.copy(o.hot.s0); o.m.material.opacity = out; });
+  for (let i = T.fan.length; i < NFAN; i++) { my.fan[i].m.visible = false; my.fan[i].hot.on = false; }
+  /* the three she drew: up to their places over the cloth, and over when tapped */
+  my.pick.forEach((o, i) => { const p = T.picks[i]; o.grp.visible = !!p; o.hot.on = !!p && ph === 'turn' && !p.up && p.u >= 1; if (!p) { o.halo.material.opacity = 0; return; }
+    const k = sm(p.u), a = fpos(p.from, 1), fl = p.up ? sm(p.flip) : 0, bob = p.u >= 1 ? Math.sin(t * 1.6 + i * 1.3) * .18 * still : 0, w = lerp(lay.fan[3], lay.slot[2], k), pulse = !p.up && p.u >= 1 && ph === 'turn' ? 1 + .025 * Math.sin(t * 4 + i) * still : 1;
+    o.grp.position.set(lerp(a[0], (i - 1) * lay.slot[0], k), lerp(a[1], lay.slot[1], k) + bob, lerp(a[2], 12.6, k)); o.grp.rotation.set(0, fl * Math.PI, a[3] * (1 - k)); o.grp.scale.set(w * pulse, w / .6 * pulse, 1);
+    o.halo.position.copy(o.grp.position); o.halo.position.z -= .4; o.halo.scale.setScalar(w * 3); o.halo.material.opacity = .55 * fl; });
+  /* what the cards do to the evening */
+  { const key = Math.round(m.sun * 50) + ',' + Math.round(m.star * 50); if (key !== my.skyKey) { my.skyKey = key; const mix = (a, b, k) => a.map((v, i) => Math.round(lerp(v, b[i], k))), top = mix(mix([124, 142, 176], [96, 120, 186], m.sun), [34, 44, 98], m.star * .85), low = mix(mix([196, 190, 198], [255, 190, 120], m.sun), [92, 96, 150], m.star * .45);
+      const g = my.sky.g, gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, `rgb(${top})`); gr.addColorStop(1, `rgb(${low})`); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); my.sky.tex.needsUpdate = true;
+      R.sun.color.copy(my.base.sun).lerp(my.base.warm, m.sun * .55).lerp(my.base.night, m.star * .4); R.sun.intensity = my.base.sunI * (1 + .12 * m.sun - .42 * m.star); R.hemi.color.copy(my.base.hemi).lerp(my.base.warm, m.sun * .3).lerp(my.base.night, m.star * .45); R.hemi.intensity = my.base.hemiI * (1 + .04 * m.sun - .36 * m.star); }
+    my.sunGlow.material.opacity = .6 * m.sun * (1 - .5 * m.star); my.stars.material.opacity = m.star * (.8 + .2 * Math.sin(t * 2.3) * still);
+    const lamps = .12 + .88 * Math.max(m.mag, m.star * .5); if (Math.abs(lamps - my.lamps) > .02) { my.lamps = lamps; R.relight(lamps); }
+    if (m.mag > .5 && !G.RM && Math.random() < dt * 7) R.fx.burst('spark', R.world([(Math.random() < .5 ? -1 : 1) * lay.sx + (Math.random() - .5) * 7, SEAT_Y + 1 + Math.random() * 9, 13 + Math.random() * 1.4]), 1, .2); }
+  R.frame(dt);
+}
+
 /* ------------------------------------------------------------------ input and wiring */
 const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S]; };
 cv.addEventListener('pointerdown', e => {
-  if (!active || !L || !T || !$('qend').hidden) return; const [x, y] = pt(e);
+  if (!active || R3 || !L || !T || !$('qend').hidden) return; touched = true; const [x, y] = pt(e);
   if (T.phase === 'ask') { if (Math.abs(x - L.mid) < 90 * L.sc && Math.abs(y - (L.seat - 20 * L.sc)) < 60 * L.sc) shuffle(); }
   else if (T.phase === 'pick') { let best = -1, bd = L.fw * .9; T.fan.forEach((f, i) => { if (f.gone) return; const p = L.fan(i), d = Math.hypot(x - p.x, (y - p.y) * .5); if (d < bd) { bd = d; best = i; } }); if (best >= 0) pickCard(best); }
   else if (T.phase === 'turn') { for (let i = 0; i < 3; i++) if (Math.abs(x - L.slot(i)) < L.cw / 2 + 6 && Math.abs(y - (L.sy + L.ch / 2)) < L.ch / 2 + 6) turnCard(i); }
 });
-function reset() { T = fresh(); parts = []; $('qend').hidden = true; setStep(); }
-$('qdo').addEventListener('click', next);
+function reset() { T = fresh(); parts = []; $('qend').hidden = true; setStep(); if (R3) { R3.hush(); R3.my.asked = false; } }
+$('qdo').addEventListener('click', () => { touched = true; next(); });
 $('qstay').addEventListener('click', () => { $('qend').hidden = true; });
 $('qagain').addEventListener('click', reset);
 $('qback').addEventListener('click', () => G.go('map')); $('qleave').addEventListener('click', () => G.go('map'));
@@ -265,8 +336,8 @@ const soundLabel = () => { $('qsound').textContent = G.sound ? 'Sound on' : 'Sou
 $('qsound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); });
 G.scenes.tarot = {
   frame, resize: layout,
-  enter() { active = true; $('qui').hidden = false; soundLabel(); layout(); reset(); if (document.fonts && document.fonts.load) { document.fonts.load('600 20px Fraunces').then(() => { if (active) layout(); }).catch(() => { /* the fallback serif is fine */ }); document.fonts.load('800 14px Nunito'); } },
-  leave() { active = false; $('qend').hidden = true; $('qui').hidden = true; },
-  debug: { next, get T() { return T; }, get L() { return L; }, CARDS }
+  enter() { active = true; touched = false; $('qui').hidden = false; soundLabel(); R3 = G.room3 ? G.room3.open('tarot', 'The steps at Columbia as a small stage set: the two of them sit either side of a cloth at the front, the library and its dome behind. The deck, the cards, the statue and the pigeons can be tapped.') : null; layout(); if (R3) set3(); reset(); if (document.fonts && document.fonts.load) { document.fonts.load('600 20px Fraunces').then(() => { if (active) layout(); }).catch(() => { /* the fallback serif is fine */ }); document.fonts.load('800 14px Nunito'); } },
+  leave() { active = false; $('qend').hidden = true; $('qui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { get R3() { return R3; }, next, get T() { return T; }, get L() { return L; }, CARDS }
 };
 })();
