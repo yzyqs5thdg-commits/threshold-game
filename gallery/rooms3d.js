@@ -170,7 +170,16 @@ function ui(id, o) {
   const bar = U.bar = mk('div', 'over g3bar'); for (const [k, text] of o.bar || []) { U.btn[k] = mk('button', null, text); bar.append(U.btn[k]); } root.append(bar);
   const sheet = U.end.root = mk('div', 'over sheet'), paper = mk('div', 'paper'); sheet.hidden = true; U.end.h = mk('h2'); U.end.p = mk('p'); paper.append(U.end.h, U.end.p);
   for (const [k, text, alt] of o.end || []) { U.end[k] = mk('button', alt ? 'alt' : null, text); paper.append(U.end[k]); } sheet.append(paper); root.append(sheet); document.body.append(root);
-  U.show = () => { root.hidden = false; sheet.hidden = true; label(); }; U.hide = () => { root.hidden = true; sheet.hidden = true; }; return U;
+  /* a panel down the side (along the bottom on a phone): tabs, a body the game fills with headings and chips, and a foot for its main buttons */
+  if (o.tabs) { const panel = U.panel = mk('div', 'g3panel'), tabs = mk('div', 'g3tabs'), body = U.body = mk('div', 'g3body'), foot = U.foot = mk('div', 'g3foot'); U.tab = o.tabs[0][0]; U.tabs = {};
+    for (const [k, text] of o.tabs) { const b = U.tabs[k] = mk('button', null, text); b.addEventListener('click', () => { if (U.tab === k) return; U.tab = k; U.render(); }); tabs.append(b); }
+    for (const [k, text, alt] of o.foot || []) { U.btn[k] = mk('button', alt ? 'alt' : null, text); foot.append(U.btn[k]); } panel.append(tabs, body, foot); root.insertBefore(panel, sheet);
+    U.head = t => { const h = mk('h3', null, t), row = mk('div', 'chips'); body.append(h, row); return row; };
+    U.chip = (row, text, sw, pressed, fn) => { const b = mk('button', 'chip'); if (pressed != null) b.setAttribute('aria-pressed', !!pressed); if (sw) { const d = mk('span', 'sw'); d.style.background = sw; b.append(d); } b.append(text); b.addEventListener('click', fn); row.append(b); return b; };
+    U.note = t => { const p = mk('p', null, t); body.append(p); return p; };
+    U.render = () => { body.textContent = ''; for (const k in U.tabs) U.tabs[k].setAttribute('aria-pressed', k === U.tab); if (U.fill) U.fill(U.tab); };
+    U.inset = R => { const r = panel.getBoundingClientRect(), land = G.W > G.H; R.inset = land ? { l: 0, t: 44, r: G.W - r.left + 8, b: 0 } : { l: 0, t: 58, r: 0, b: G.H - r.top + 4 }; R.size(); }; }
+  U.show = () => { root.hidden = false; sheet.hidden = true; label(); if (U.render) U.render(); }; U.hide = () => { root.hidden = true; sheet.hidden = true; }; return U;
 }
 
 G.room3 = {

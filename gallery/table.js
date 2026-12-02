@@ -33,13 +33,24 @@ const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 const ell = (g, x, y, rx, ry, a0 = 0, a1 = TAU) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, a0, a1); };
 
 function layout() {
-  S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; const wide = VW >= 760, cxm = VW / 2, ty = VH - 250;
+  S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; $('tbui').style.fontSize = clamp(16 * S, 13, 18) + 'px'; if (R3) { VW = 1200; VH = 800; }     /* the set paints its cut-outs from one fixed plan of the room */
+  const wide = VW >= 760, cxm = VW / 2, ty = VH - 250;
   L = { wide, cxm, ty, jx: cxm - (wide ? 210 : 112), fx: cxm + (wide ? 210 : 112), cy: ty + 78,
     win: wide ? { x: cxm - 140, y: 66, w: 280, h: 176 } : { x: 16, y: 130, w: 150, h: 130 },
     fr: wide ? { vest: { x: cxm - 350, y: 84, w: 112, h: 150 }, boat: { x: cxm + 238, y: 84, w: 112, h: 150 } } : { vest: { x: VW - 196, y: 130, w: 80, h: 107 }, boat: { x: VW - 98, y: 130, w: 80, h: 107 } },
     fl: wide ? { x: cxm - 400, y: ty + 96 } : { x: 46, y: ty + 168 }, cd: wide ? { x: cxm + 400, y: ty + 96 } : { x: VW - 46, y: ty + 168 } };
+  if (R3) { SPR = { key: '3d' }; R3.inset = G.W > G.H ? { l: 0, t: 46, r: 0, b: 0 } : { l: 0, t: 112, r: 0, b: 0 }; R3.size(); R3.my.ph = ''; return; }
   const key = `${Math.round(VW)}x${Math.round(VH)}`; if (!SPR || SPR.key !== key) SPR = { key, room: G.spr(VW, VH, drawRoom, clamp(S * G.DPR, 1, 2.5)) };
-  $('tbui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
+}
+/* out of the window: the bridge at sunset */
+function drawWindow(g, W, r) {
+  g.save(); g.beginPath(); g.rect(W.x, W.y, W.w, W.h); g.clip();
+  const gr = g.createLinearGradient(0, W.y, 0, W.y + W.h); gr.addColorStop(0, '#7f9fd0'); gr.addColorStop(.6, '#f2c9a0'); gr.addColorStop(.75, '#f6b070'); gr.addColorStop(.76, '#6f8fb0'); gr.addColorStop(1, '#4a6a94'); g.fillStyle = gr; g.fillRect(W.x, W.y, W.w, W.h);
+  const hz = W.y + W.h * .76; for (let x = W.x; x < W.x + W.w; x += 6 + r() * 9) { const bh = 8 + r() * r() * 46; g.fillStyle = r() < .5 ? '#5a5a7a' : '#6a6480'; g.fillRect(x, hz - bh, 5 + r() * 7, bh); }
+  g.fillStyle = 'rgba(255,220,170,.5)'; for (let i = 0; i < 30; i++) g.fillRect(W.x + r() * W.w, hz + 3 + r() * (W.h * .22), 8 + r() * 14, 1.4);
+  const bx = W.x + W.w * .3; g.fillStyle = '#3f5f8c'; g.fillRect(bx - 9, W.y + 6, 18, hz - W.y); g.fillStyle = '#f2c9a0'; rr(g, bx - 4, W.y + 26, 8, 34, 4); g.fill(); g.fillStyle = '#3f5f8c'; g.fillRect(W.x, W.y + W.h * .36, W.w, 9);
+  g.strokeStyle = '#3f5f8c'; g.lineWidth = 2; g.beginPath(); g.moveTo(W.x - 20, W.y + W.h * .3); g.quadraticCurveTo(bx - 60, W.y + W.h * .3, bx, W.y + 6); g.quadraticCurveTo(bx + 150, W.y + W.h * .42, W.x + W.w + 40, W.y + 2); g.stroke(); g.lineWidth = .7; for (let x = W.x + 6; x < W.x + W.w; x += 9) { g.beginPath(); g.moveTo(x, W.y + W.h * .36); g.lineTo(x, W.y + W.h * (x < bx ? .1 + .2 * (bx - x) / (bx - W.x) : .06 + .3 * Math.pow(1 - Math.abs(x - bx - 150) / 150, 2) * (x < bx + 150 ? 1 : .6))); g.stroke(); }
+  g.restore();
 }
 function drawRoom(g, w, h) {
   const r = R(808), ty = L.ty, W = L.win, wy = ty - 150;
@@ -50,13 +61,8 @@ function drawRoom(g, w, h) {
   g.fillStyle = '#3a2c2c'; g.fillRect(0, wy - 6, w, 6);
   /* the window: the bridge at sunset */
   g.fillStyle = 'rgba(60,30,20,.25)'; rr(g, W.x - 6, W.y - 4, W.w + 20, W.h + 20, 8); g.fill(); g.fillStyle = '#3a2c2c'; rr(g, W.x - 9, W.y - 9, W.w + 18, W.h + 18, 7); g.fill();
-  g.save(); g.beginPath(); g.rect(W.x, W.y, W.w, W.h); g.clip();
-  gr = g.createLinearGradient(0, W.y, 0, W.y + W.h); gr.addColorStop(0, '#7f9fd0'); gr.addColorStop(.6, '#f2c9a0'); gr.addColorStop(.75, '#f6b070'); gr.addColorStop(.76, '#6f8fb0'); gr.addColorStop(1, '#4a6a94'); g.fillStyle = gr; g.fillRect(W.x, W.y, W.w, W.h);
-  const hz = W.y + W.h * .76; for (let x = W.x; x < W.x + W.w; x += 6 + r() * 9) { const bh = 8 + r() * r() * 46; g.fillStyle = r() < .5 ? '#5a5a7a' : '#6a6480'; g.fillRect(x, hz - bh, 5 + r() * 7, bh); }
-  g.fillStyle = 'rgba(255,220,170,.5)'; for (let i = 0; i < 30; i++) g.fillRect(W.x + r() * W.w, hz + 3 + r() * (W.h * .22), 8 + r() * 14, 1.4);
-  const bx = W.x + W.w * .3; g.fillStyle = '#3f5f8c'; g.fillRect(bx - 9, W.y + 6, 18, hz - W.y); g.fillStyle = '#f2c9a0'; rr(g, bx - 4, W.y + 26, 8, 34, 4); g.fill(); g.fillStyle = '#3f5f8c'; g.fillRect(W.x, W.y + W.h * .36, W.w, 9);
-  g.strokeStyle = '#3f5f8c'; g.lineWidth = 2; g.beginPath(); g.moveTo(W.x - 20, W.y + W.h * .3); g.quadraticCurveTo(bx - 60, W.y + W.h * .3, bx, W.y + 6); g.quadraticCurveTo(bx + 150, W.y + W.h * .42, W.x + W.w + 40, W.y + 2); g.stroke(); g.lineWidth = .7; for (let x = W.x + 6; x < W.x + W.w; x += 9) { g.beginPath(); g.moveTo(x, W.y + W.h * .36); g.lineTo(x, W.y + W.h * (x < bx ? .1 + .2 * (bx - x) / (bx - W.x) : .06 + .3 * Math.pow(1 - Math.abs(x - bx - 150) / 150, 2) * (x < bx + 150 ? 1 : .6))); g.stroke(); }
-  g.restore(); g.strokeStyle = '#3a2c2c'; g.lineWidth = 4; g.beginPath(); g.moveTo(W.x + W.w / 2, W.y); g.lineTo(W.x + W.w / 2, W.y + W.h); g.stroke();
+  drawWindow(g, W, r);
+  g.strokeStyle = '#3a2c2c'; g.lineWidth = 4; g.beginPath(); g.moveTo(W.x + W.w / 2, W.y); g.lineTo(W.x + W.w / 2, W.y + W.h); g.stroke();
   /* string lights and globe lamps */
   g.strokeStyle = 'rgba(40,24,24,.6)'; g.lineWidth = 1.2; g.beginPath(); for (let x = 0; x < w; x += 150) { g.moveTo(x, 30); g.quadraticCurveTo(x + 75, 60, x + 150, 30); } g.stroke();
   for (const fx of L.wide ? [.14, .86] : [.3, .72]) { const x = w * fx, y = L.wide ? 300 : 340; g.strokeStyle = '#3a2c2c'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, y - 30); g.stroke(); gr = g.createRadialGradient(x - 8, y - 10, 4, x, y, 32); gr.addColorStop(0, '#fffdf6'); gr.addColorStop(1, '#f0e4cc'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 30, 0, TAU); g.fill(); }
@@ -108,7 +114,7 @@ function closeView() {
   if (T.i < COURSES.length - 1) { T.i++; T.state = 'arrive'; T.t = 0; setStep(); }
   else { T.state = 'over'; setStep(); if (!T.endShown) { T.endShown = true; $('tbend').hidden = false; $('tbstay').focus(); [523, 659, 784, 1047].forEach((f, i) => tone(f, .9, 'sine', .05, i * .22)); } }
 }
-function lift() { if (T.state !== 'wait') return; T.state = 'lift'; T.t = 0; setStep(); tone(1568, .5, 'sine', .07); tone(2093, .4, 'sine', .04, .06); says.push({ text: ['Ooh.', 'Yes.', 'Tea?', 'This one.', 'Obviously.', 'So much food.', 'Perfect.', 'Pour it.', 'We made this.', 'Cheers.', 'Of course.'][T.i], life: 1.8 }); }
+function lift() { if (T.state !== 'wait') return; T.state = 'lift'; T.t = 0; setStep(); tone(1568, .5, 'sine', .07); tone(2093, .4, 'sine', .04, .06); const text = ['Ooh.', 'Yes.', 'Tea?', 'This one.', 'Obviously.', 'So much food.', 'Perfect.', 'Pour it.', 'We made this.', 'Cheers.', 'Of course.'][T.i]; if (R3) R3.say(R3.world([0, 17.4, 6]), text, 1.8); else says.push({ text, life: 1.8 }); }
 function update(dt) {
   const t = G.time; T.t += dt;
   if (T.state === 'arrive' && T.t > 1.5) { T.state = 'wait'; T.t = 0; setStep(); tone(880, .1, 'sine', .05); }
@@ -116,8 +122,41 @@ function update(dt) {
   for (let i = says.length - 1; i >= 0; i--) { says[i].life -= dt; if (says[i].life <= 0) says.splice(i, 1); }
   moth.x = lerp(moth.x, L.cxm + Math.sin(t * .8) * 30, 1 - Math.exp(-dt * 2)); moth.y = lerp(moth.y, L.ty - (L.wide ? 100 : 190) + Math.sin(t * 2.1) * 10, 1 - Math.exp(-dt * 2));
 }
+/* ------------------------------------------------------------------ the same restaurant as a stage set (rooms3d.js)
+   The model is the room. This adds the two of them behind the table (painted as ever, each on a cut-out whose cut-off edge is hidden by the table),
+   the dish under the cloche (painted as ever), the view in the window, and the photos: the two gold frames as before, and on the rail above,
+   one small frame for each course, hung once that course has been served. Every picture opens the room's own viewer. */
+let R3 = null, touched = false;
+const U = .05, PW = 176, PH = 224, DW = 168, DH = 156;
+function set3() {
+  const R = R3, my = R.my, T3 = R.T3; my.ph = '';
+  R.tap = name => { if (busy()) return; if (name === 'leave') { G.go('map'); return; } if (name === 'cloche') { lift(); return; } if (T.state === 'lift') return; const c = /^frame:c(\d+)$/.exec(name);
+    if (c) { if (+c[1] < T.done) open(COURSES[+c[1]]); } else if (name === 'frame:window') open(EXTRA.window); else if (name === 'frame:vest') open(EXTRA.vest); else if (name === 'frame:boat') open(EXTRA.boat); else if (name === 'flowers') open(EXTRA.flowers);
+    if (view) tone(660, .1, 'sine', .05); };
+  if (my.made) return; my.made = true; my.hung = [];
+  { const c = document.createElement('canvas'); c.width = 750; c.height = 450; const g = c.getContext('2d'); g.scale(2.5, 2.5); drawWindow(g, { x: 0, y: 0, w: 300, h: 180 }, G.R(809)); R.hang('window', c, { tap: () => R.tap('frame:window') }); }
+  for (const who of ['j', 'f']) { const at = R.at(who === 'j' ? 'pj' : 'pf'); my[who] = R.actor({ at: [at.x, at.y - 8 * U, at.z], w: PW * U, h: PH * U, cw: PW * 3, ch: PH * 3, turn: .3, draw: (g, w, h, t) => { const x = who === 'j' ? L.jx : L.fx, y = L.ty + 6; g.scale(3, 3); g.translate(PW / 2 - x, PH - 8 - y); person(g, x, who, t, T.state === 'lift'); } }); }
+  { const at = R.at('dish'); my.dish = R.actor({ at: [at.x, at.y + 1.39 - 32 * U, at.z], w: DW * U, h: DH * U, cw: DW * 2.5, ch: DH * 2.5, shadow: false, turn: 1, draw: (g, w, h, t) => { g.scale(2.5, 2.5); g.translate(DW / 2, DH - 32); g.scale(1.25, 1.25); DISH[COURSES[T.i].id](g, t);
+      if (T.state === 'lift' && !G.RM) for (let i = 0; i < 4; i++) { const k = (t * .5 + i / 4) % 1; g.fillStyle = `rgba(255,255,255,${.25 * (1 - k)})`; g.beginPath(); g.arc(-20 + i * 14 + Math.sin(t + i) * 4, -30 - k * 50, 6 + k * 8, 0, TAU); g.fill(); } } }); }
+  R.mover('cloche').after = m => { const s = T.state, o = m.o; if (s === 'arrive') { const k = sm(T.t, .2, 1.3); o.position.y += (1 - k) * 5; o.scale.multiplyScalar(.35 + .65 * k); } else if (s === 'lift') { const l = sm(T.t, 0, .8); o.position.y += l * 8.1; o.scale.multiplyScalar(Math.max(.001, 1 - sm(l, .5, 1))); } };
+  my.moth = R.actor({ at: [0, 16.5, 4], w: 2.6, h: 2.6, cw: 96, ch: 96, shadow: false, turn: 1, draw: (g, w, h, t) => { const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.translate(w / 2, h / 2); g.scale(1.9, 1.9); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill(); } }); my.moth.mesh.geometry.translate(0, -1.3, 0);
+  { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    my.mothGlow = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), color: 0xffd682, blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); my.mothGlow.scale.setScalar(4.8); my.mothGlow.renderOrder = 6; R.root.add(my.mothGlow); }
+  my.ring = new T3.Mesh(new T3.RingGeometry(1, 1.06, 48), new T3.MeshBasicMaterial({ color: 0xffecaa, transparent: true, opacity: .8, depthTest: false, toneMapped: false, side: T3.DoubleSide })); my.ring.renderOrder = 8; R.root.add(my.ring);
+}
+function frame3(dt) {
+  const R = R3, my = R.my, t = G.time, s = T.state, tall = G.H > G.W, pu = .5 + .5 * Math.sin(t * 5), at = R.at('dish');
+  if (my.ph !== 'set') { my.ph = 'set'; if (tall) R.focus([0, 14.6, 0], .92, 0, 1.14); else R.home(); }
+  R.named.cloche.visible = s === 'arrive' ? T.t > .2 : s === 'wait' || (s === 'lift' && T.t < .8); R.mover('cloche').hot.on = s === 'wait'; my.dish.mesh.visible = s === 'lift' || s === 'over';
+  /* a course that has been served hangs on the rail from then on */
+  for (let i = 0; i < COURSES.length; i++) { const on = i < T.done; if (on && !my.hung[i]) { my.hung[i] = R.hang('c' + i, `media/tb_${COURSES[i].items[0].id}.jpg`, { tap: () => R.tap('frame:c' + i) }); if (my.hung[i] && !$('tbview').hidden) R.fx.burst('spark', my.hung[i].mesh.getWorldPosition(new R.T3.Vector3()), 10, .3); } if (my.hung[i]) my.hung[i].mesh.visible = on; }
+  my.ring.visible = s === 'wait'; if (s === 'wait') { my.ring.position.set(at.x, at.y + 2.6, at.z); my.ring.quaternion.copy(R.camera.quaternion); my.ring.scale.setScalar(5.4 * (1 + .05 * pu)); my.ring.material.opacity = .5 + .4 * pu; }
+  my.moth.mesh.position.set(Math.sin(t * .8) * 1.8, 17 + Math.sin(t * 2.1) * .5, 4 + Math.cos(t * .6) * 1.2); my.mothGlow.position.copy(my.moth.mesh.position); my.mothGlow.material.opacity = .42 + .1 * Math.sin(t * 6);
+  R.frame(dt);
+}
 function frame(dt) {
-  if (!L || !SPR) return; update(dt);
+  if (!L || !SPR) return; if (!R3 && !touched && $('tbview').hidden && $('tbend').hidden && G.room3 && G.room3.ready('table')) { G.scenes.table.leave(); G.scenes.table.enter(); return; }
+  update(dt); if (R3) { frame3(dt); return; }
   const t = G.time, g = cx, cxm = L.cxm, ty = L.ty; g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   g.drawImage(SPR.room, 0, 0, VW, VH);
   /* frames with the real photos */
@@ -149,7 +188,7 @@ const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.l
 const busy = () => !active || !$('tbview').hidden || !$('tbend').hidden;
 const inR = (x, y, r, p = 10) => x > r.x - p && x < r.x + r.w + p && y > r.y - p && y < r.y + r.h + p;
 cv.addEventListener('pointerdown', e => {
-  if (busy()) return; const [x, y] = pt(e);
+  if (busy() || R3) return; touched = true; const [x, y] = pt(e);
   if (T.state === 'wait' && Math.abs(x - L.cxm) < 96 && y > L.cy - 110 && y < L.cy + 34) { lift(); return; }
   if (T.state === 'lift') return;
   if (inR(x, y, L.win)) open(EXTRA.window); else if (inR(x, y, L.fr.vest)) open(EXTRA.vest); else if (inR(x, y, L.fr.boat)) open(EXTRA.boat); else if (Math.abs(x - L.fl.x) < 50 && y > L.fl.y - 110 && y < L.fl.y + 14) open(EXTRA.flowers);
@@ -158,7 +197,7 @@ cv.addEventListener('pointerdown', e => {
 addEventListener('keydown', e => {
   if (!active || e.metaKey || e.ctrlKey) return;
   if (!$('tbview').hidden) { if (e.key === 'Escape') closeView(); else if (e.key === 'ArrowRight' && view.i < view.src.items.length - 1) { view.i++; show(); } else if (e.key === 'ArrowLeft' && view.i > 0) { view.i--; show(); } return; }
-  if (busy() || (e.target && e.target.tagName === 'BUTTON')) return; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); lift(); } else if ('1234'.includes(e.key) && T.state !== 'lift') open(EXTRA[['window', 'flowers', 'vest', 'boat'][+e.key - 1]]);
+  if (busy() || (e.target && e.target.tagName === 'BUTTON')) return; touched = true; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); lift(); } else if ('1234'.includes(e.key) && T.state !== 'lift') open(EXTRA[['window', 'flowers', 'vest', 'boat'][+e.key - 1]]);
 });
 const soundLabel = () => { $('tbsound').textContent = G.sound ? 'Sound on' : 'Sound off'; $('tbsound').setAttribute('aria-pressed', G.sound); };
 $('tbsound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); });
@@ -171,8 +210,8 @@ $('tbback').addEventListener('click', () => { $('tbend').hidden = true; G.go('ma
 
 G.scenes.table = {
   frame, resize: layout,
-  enter() { active = true; $('tbui').hidden = false; layout(); if (T.state === 'lift') { T.state = 'wait'; } setStep(); soundLabel(); moth.x = L.cxm; moth.y = L.ty - 120; if (document.fonts && document.fonts.load) document.fonts.load('700 15px Nunito'); },
-  leave() { active = false; $('tbview').hidden = true; view = null; $('tbend').hidden = true; $('tbui').hidden = true; },
-  debug: { T, COURSES, lift, get L() { return L; }, get S() { return S; } }
+  enter() { active = true; touched = false; $('tbui').hidden = false; R3 = G.room3 ? G.room3.open('table', 'Table for two: a small restaurant, the two of them behind a long table, a cloche in the middle of it. The cloche, the window, the flowers and the frames on the wall can be tapped.') : null; layout(); if (R3) set3(); if (T.state === 'lift') { T.state = 'wait'; } setStep(); soundLabel(); moth.x = L.cxm; moth.y = L.ty - 120; if (document.fonts && document.fonts.load) document.fonts.load('700 15px Nunito'); },
+  leave() { active = false; $('tbview').hidden = true; view = null; $('tbend').hidden = true; $('tbui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { get R3() { return R3; }, get view() { return view; }, T, COURSES, lift, get L() { return L; }, get S() { return S; } }
 };
 })();

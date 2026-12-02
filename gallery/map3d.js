@@ -25,7 +25,7 @@ const labels = document.createElement('div'); labels.id = 'm3labels'; labels.hid
 G.cv.after(cv3, labels);
 
 /* games that live at a place: each has its own label there; tapping it walks the two of them over and straight into the game */
-const GAMES = [{ id: 'claw', name: 'The claw machine', at: 'garden' }];
+const GAMES = [{ id: 'claw', name: 'The claw machine', at: 'garden' }, { id: 'cake', name: 'The cake counter', at: 'chai' }, { id: 'flat', name: 'The apartment', at: 'frontdoor' }, { id: 'sneak', name: 'The getaway', at: 'jail' }];
 
 /* ------------------------------------------------------------------ roads: the shortest way between two places, walked around the buildings and not through them */
 const adj = {}, plen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };

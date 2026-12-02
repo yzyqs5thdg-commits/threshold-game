@@ -23,7 +23,7 @@ function layout() {
   S = Math.min(G.W / 430, G.H / 720); if (G.W / S >= 760) S *= 1.2; VW = G.W / S; VH = G.H / S; const wide = VW >= 760, fl = VH - (wide ? 110 : 150);
   L = { wide, fl, ix: wide ? VW / 2 - 190 : 128, iy: fl - (wide ? 430 : 470), dx: wide ? VW / 2 + 200 : VW - 96, dw: wide ? 170 : 132, dh: wide ? 360 : 330 };
   L.sx = L.ix - 92; L.sy = L.iy + 18; L.tx = L.ix - 86; L.ty = L.iy + 232; L.tw = 172;
-  if (R3) { R3.inset = { l: 0, t: G.W > G.H ? 46 : 84, r: 0, b: 0 }; R3.size(); }
+  if (R3) { R3.inset = { l: 0, t: G.W > G.H ? 46 : 84, r: 0, b: 0 }; R3.size(); R3.my.cam = ''; }
   $('fui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
 }
 function setStep() {
@@ -102,7 +102,7 @@ function again(n) {                                                             
   if (busy() || D.state === 'open' || n > D.seen) return; peek = n; $('fimg').src = `media/fd_${VISITS[n - 1].id}.jpg`; $('fimg').alt = 'Jana at the front door camera'; $('fno').textContent = ''; $('fclose').textContent = 'Close'; $('fview').hidden = false; $('fclose').focus(); tone(660, .1, 'sine', .05);
 }
 function set3() {
-  const R = R3, my = R.my, T3 = R.T3, col = c => new T3.Color(c).convertSRGBToLinear(); my.key = ''; my.open = D.open; my.pressed = false;
+  const R = R3, my = R.my, T3 = R.T3, col = c => new T3.Color(c).convertSRGBToLinear(); my.key = ''; my.open = D.open; my.pressed = false; my.cam = '';
   if (my.made) return; my.made = true; my.col = { amber: col('#f2b45c'), cream: col('#ece7dc'), ink: col('#2c2a3d'), grey: col('#b9b2a4'), green: col('#5fc86a') };
   my.screen = document.createElement('canvas'); my.screen.width = 368; my.screen.height = 280; R.hang('screen', my.screen, { tip: 'The screen', tap: () => { if (!busy()) answer(); } });
   const tr = R.at('track'), led = R.at('led'), mo = R.at('moth');
@@ -124,8 +124,10 @@ function frame3(dt) {
   R.frames.screen.hot.on = s === 'ring'; my.slide.on = live; my.knob.position.x = lerp(my.x0, my.x1, s === 'open' ? 1 : D.knob); my.disc.color.copy(live ? c.amber : c.cream); my.chev.color.copy(live ? c.ink : c.grey); my.led.material.color.copy(s === 'open' ? c.green : s === 'ring' ? c.amber : c.grey);
   /* the door, and Jana coming in through it */
   my.open = lerp(my.open, sm(D.open), 1 - Math.exp(-dt * 10)); R.mover('door').open = my.open;
-  const a = my.jana, on = s === 'open' && D.walk > 0; a.mesh.visible = on; if (on) { a.mesh.position.lerpVectors(R.at('out'), R.at('in'), sm(D.walk)); a.state.walk = D.walk < 1 ? 1 : 0; a.state.phase = D.walk * 16; }
+  const a = my.jana, on = s === 'open' && D.walk > 0; if (a.mesh.visible && !on) R.hush(); a.mesh.visible = on; if (on) { a.mesh.position.lerpVectors(R.at('out'), R.at('in'), sm(D.walk)); a.state.walk = D.walk < 1 ? 1 : 0; a.state.phase = D.walk * 16; }
   for (const q of says) if (!q.s3) { q.s3 = true; R.say(a, q.text, 2.2); }
+  /* on a tall screen the view goes where things are happening: in to the entry phone when it rings, across to the door as she comes in, and back out */
+  { const want = G.H < G.W * 1.1 ? 'home' : s === 'ring' || live ? 'phone' : s === 'open' ? 'door' : 'home'; if (want !== my.cam) { my.cam = want; if (want === 'home') R.home(); else if (want === 'phone') R.focus(R.at('phone'), .47); else R.focus([15.5, 12.5, -8], .56); if (G.RM) R.snap(); } }
   /* every visit that has happened hangs on the wall */
   for (let n = 1; n <= D.seen; n++) { if (!R.frames['log' + n]) R.hang('log' + n, `media/fd_${VISITS[n - 1].id}.jpg`, { tip: VISITS[n - 1].date, tap: () => again(n) }); R.frames['log' + n].hot.on = s !== 'open'; }
   { const mo = R.at('moth'), m = my.moth.mesh.position; m.x = mo.x + Math.sin(t * .8) * 1.2; m.y = mo.y - 6.45 + Math.sin(t * 2.1) * 1; }

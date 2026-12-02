@@ -31,7 +31,8 @@ const ell = (g, x, y, rx, ry, a0 = 0, a1 = TAU) => { g.beginPath(); g.ellipse(x,
 
 /* ------------------------------------------------------------------ layout and sprites */
 function layout() {
-  S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S;
+  S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; $('rui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
+  if (R3) { S = 1 / G.DPR; VW = 1600; VH = 800; }                                   /* the set paints its cut-outs and its sky from one fixed plan of the room */
   const wide = VW >= 760, cxm = wide ? VW / 2 - 40 : VW / 2 - 28, sp = wide ? 180 : 132, tw = wide ? 150 : 112, tx = VW - tw - (wide ? 70 : 6);
   const win = []; for (let i = 0; i < 6; i++) win.push({ x: tx + tw * .36 - 15, y: 352 + i * 46, w: 30, h: 30 });
   /* the far skyline, kept so that lights can twinkle on real buildings */
@@ -41,8 +42,8 @@ function layout() {
   L = { wide, cxm, sp, tw, tx, win, far, floor: 150, par: 205, rail: 362, base: 292, jx: cxm - sp, fx: cxm + sp,
     gj: { x: cxm - 54, y: 170 }, gf: { x: cxm + 54, y: 170 }, bo: { x: cxm - 19, y: 187 }, br: { x: cxm + 19, y: 187 }, bag: { x: cxm, y: 158 } };
   fgCv.width = cv.width; fgCv.height = cv.height;
-  const key = `${Math.round(VW)}x${Math.round(VH)}`; if (!SPR || SPR.key !== key) build(key);
-  $('rui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
+  const key = `${R3 ? '3d' : ''}${Math.round(VW)}x${Math.round(VH)}`; if (!SPR || SPR.key !== key) build(key);
+  if (R3) { R3.inset = G.W > G.H ? { l: 0, t: 46, r: 0, b: 0 } : { l: 0, t: 96, r: 0, b: 0 }; R3.size(); R3.my.ph = ''; }
 }
 function build(key) {
   const q = clamp(S * G.DPR, 1, 2.5), mk = (w, h, f, a) => G.spr(w, h, (g, ww, hh) => f(g, ww, hh, a), q);
@@ -186,10 +187,10 @@ const LOOK = {
   /* her friend: tan trench coat, long black hair */
   f: { coat: '#cdb48e', dark: '#a98f69', skin: '#c99a74', hair: '#17141a', hi: 'rgba(86,78,104,.85)', lo: 'rgba(0,0,0,.5)', wave: .4, len: 130 }
 };
-function drawPerson(g, x, who, t) {
+function drawPerson(g, x, who, t, bare) {
   const d = who === 'j' ? 1 : -1, k = LOOK[who];
-  g.fillStyle = 'rgba(40,30,40,.3)'; ell(g, x, Y(34), 62, 11); g.fill();
-  g.fillStyle = '#24252a'; rr(g, x - 54, Y(106), 108, 74, 9); g.fill(); g.fillStyle = 'rgba(255,255,255,.08)'; rr(g, x - 54, Y(106), 108, 8, 5); g.fill();
+  if (!bare) { g.fillStyle = 'rgba(40,30,40,.3)'; ell(g, x, Y(34), 62, 11); g.fill();
+  g.fillStyle = '#24252a'; rr(g, x - 54, Y(106), 108, 74, 9); g.fill(); g.fillStyle = 'rgba(255,255,255,.08)'; rr(g, x - 54, Y(106), 108, 8, 5); g.fill(); }
   /* outer arm, then the coat */
   g.strokeStyle = k.dark; g.lineWidth = 21; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - d * 33, Y(204)); g.quadraticCurveTo(x - d * 46, Y(170), x - d * 40, Y(128)); g.stroke();
   const gr = g.createLinearGradient(x - 46, 0, x + 46, 0); gr.addColorStop(0, d > 0 ? k.dark : k.coat); gr.addColorStop(1, d > 0 ? k.coat : k.dark);
@@ -220,10 +221,10 @@ function drawArm(g, x, who, hx, hy) {
 }
 
 /* ------------------------------------------------------------------ play */
-function say(text, x, y, col = INK) { T.says.push({ text, x: clamp(x, 100, VW - 100), y, life: 2.4, col }); }
+function say(text, x, y, col = INK, at3) { if (R3) { const q = R3.say(R3.world(at3 || [0, 15, -4.9]), text, 2.4); if (col !== INK) q.el.style.color = col; return; } T.says.push({ text, x: clamp(x, 100, VW - 100), y, life: 2.4, col }); }
 function setStep(p) { $('rstep').textContent = p === 'tower' ? `${STEP.tower} Round ${Math.min(T.round + 1, 3)} of 3.` : STEP[p] || ''; }
 function go(p) { T.phase = p; setStep(p); }
-function sparkle(x, y, n, cols) { if (G.RM) return; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = 40 + Math.random() * 130; T.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: .8, c: cols[Math.random() * cols.length | 0], s: 1.5 + Math.random() * 2 }); } }
+function sparkle(x, y, n, cols) { if (R3) { R3.fx.burst('spark', R3.world([0, 12.4, -4.5]), n, .5); R3.fx.burst('heart', R3.world([0, 12.4, -4.5]), 5, .6); return; } if (G.RM) return; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = 40 + Math.random() * 130; T.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: .8, c: cols[Math.random() * cols.length | 0], s: 1.5 + Math.random() * 2 }); } }
 function unpack() { if (T.phase !== 'unpack' || T.unpack > 0) return; T.unpack = .001; for (let i = 0; i < 4; i++) tone(700 + Math.random() * 900, .05, 'triangle', .03, i * .05); }
 function finishPour(who) { T.fill[who] = 1; tone(880, .14, 'sine', .06); tone(1320, .2, 'sine', .04, .08); T.held = null; T.pour = null; if (T.fill.j >= 1 && T.fill.f >= 1) go('cheers'); }
 function cheers() { if (T.phase !== 'cheers' || T.cheers >= 0) return; T.cheers = 0; T.clinked = false; }
@@ -233,7 +234,7 @@ function press(i) {
   if (T.phase === 'free') { flash(i); return; }
   if (T.phase !== 'tower' || T.show || T.input < 0) return;
   flash(i);
-  if (i !== T.seq[T.input]) { tone(196, .25, 'triangle', .06, .12, .8); say('Watch it again', L.tx - 40, Y(520), MISS); T.wait = 1.3; T.input = -1; return; }
+  if (i !== T.seq[T.input]) { tone(196, .25, 'triangle', .06, .12, .8); say('Watch it again', L.tx - 40, Y(520), MISS, [17, 21, -22.6]); T.wait = 1.3; T.input = -1; return; }
   if (++T.input < T.seq.length) return;
   T.round++; T.input = -1;
   if (T.round >= 3) { T.phase = 'won'; T.wait = 1.6; [0, 1, 2, 3, 4, 5].forEach(k => setTimeout(() => { if (active) flash(k); }, 250 + k * 130)); }
@@ -253,14 +254,14 @@ function update(dt) {
     for (const who of ['j', 'f']) { const gl = who === 'j' ? L.gj : L.gf; if (Math.abs(h.x - gl.x) < 44 && h.y < Y(gl.y) - 6 && h.y > Y(gl.y) - 170 && T.fill[who] < 1) {
       const right = (h.kind === 'orange') === (who === 'j');
       if (right) { T.pour = { who, side: h.x >= gl.x ? 1 : -1 }; T.fill[who] += dt / 1.5; if (!G.RM && Math.random() < dt * 20) tone(500 + T.fill[who] * 500 + Math.random() * 60, .06, 'sine', .018); if (T.fill[who] >= 1) finishPour(who); }
-      else if (T.sayCool <= 0) { T.sayCool = 2.6; h.shake = .5; say(who === 'j' ? "Red's mine. Orange is yours." : "That's your orange. Mine's the red.", L.fx - 20, Y(330), MISS); tone(260, .12, 'triangle', .05, 0, .8); }
+      else if (T.sayCool <= 0) { T.sayCool = 2.6; h.shake = .5; say(who === 'j' ? "Red's mine. Orange is yours." : "That's your orange. Mine's the red.", L.fx - 20, Y(330), MISS, [8.6, 15.6, -4.9]); tone(260, .12, 'triangle', .05, 0, .8); }
     } }
     if (h.shake) h.shake = Math.max(0, h.shake - dt);
   }
   /* cheers, then the evening falls */
   if (T.cheers >= 0 && T.cheers < 1) {
     T.cheers = Math.min(1, T.cheers + dt / 2.6);
-    if (!T.clinked && T.cheers > .42) { T.clinked = true; tone(2093, .5, 'sine', .08); tone(2794, .6, 'sine', .05, .015); tone(3520, .3, 'sine', .02, .02); sparkle(L.cxm, Y(258), 22, ['#fff6da', '#ffd27a', '#f7a8c4']); say('Cheers', L.cxm, Y(300)); }
+    if (!T.clinked && T.cheers > .42) { T.clinked = true; tone(2093, .5, 'sine', .08); tone(2794, .6, 'sine', .05, .015); tone(3520, .3, 'sine', .02, .02); sparkle(L.cxm, Y(258), 22, ['#fff6da', '#ffd27a', '#f7a8c4']); say('Cheers', L.cxm, Y(300), INK, [0, 14.6, -4.9]); }
     if (T.cheers >= 1) { T.fill.j = T.fill.f = .78; go('dusk'); }
   }
   if (T.phase === 'dusk') { T.e = Math.min(1, T.e + dt / (G.RM ? 6 : 20)); if (T.e >= .985) { go('tower'); newSeq(3); } }
@@ -281,16 +282,11 @@ function tag(g, text, x, y, col, a) {
   g.font = `700 14.5px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(text).width + 20; g.globalAlpha = a;
   g.fillStyle = 'rgba(20,16,30,.3)'; rr(g, x - w / 2 + 1.5, y - 10.5, w, 25, 12.5); g.fill(); g.fillStyle = PAPER; rr(g, x - w / 2, y - 12.5, w, 25, 12.5); g.fill(); g.fillStyle = col; g.fillText(text, x, y + .5); g.globalAlpha = 1;
 }
-function frame(dt) {
-  if (!L || !SPR) return;
-  update(dt);
-  const t = G.time, g = cx, e = T.e, night = sm(e, .45, 1), k = S * G.DPR, amb = G.RM ? 0 : 1;
-  g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  /* sky */
-  const by = Y(L.base), sg = g.createLinearGradient(0, Math.min(0, by - 760), 0, by);
+/* the sky, with its stars, moon, clouds and the odd plane, and the far skyline standing on the line `by` (the painted room and the set's backdrop both use this) */
+function drawSky(g, t, e, night, by, mx, my, low) {
+  const amb = G.RM ? 0 : 1, sg = g.createLinearGradient(0, Math.min(0, by - 760), 0, by);
   sg.addColorStop(0, rgb(k3(SKY.top, e))); sg.addColorStop(.6, rgb(k3(SKY.mid, e))); sg.addColorStop(1, rgb(k3(SKY.hor, e))); g.fillStyle = sg; g.fillRect(0, 0, VW, by + 2);
   const st = R(88); for (let i = 0; i < 120; i++) { const x = st() * VW, y = st() * (by - 150), tw = .55 + .45 * Math.sin(t * (1 + st() * 2) + i); g.fillStyle = `rgba(255,250,235,${night * tw * (.4 + st() * .6)})`; const s2 = .7 + st() * 1.1; g.fillRect(x, y, s2, s2); }
-  const mx = VW * .2, my = Math.max(84, (by - 60) * .22);
   if (night > 0) { g.globalCompositeOperation = 'lighter'; glow(g, mx, my, 90, '220,226,255', .22 * night); g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(255,248,224,${night})`; g.beginPath(); g.arc(mx, my, 15, -.5 * Math.PI, .5 * Math.PI); g.bezierCurveTo(mx + 9, my + 8, mx + 9, my - 8, mx, my - 15); g.fill(); }
   const cl = G.SP && G.SP.clouds, duskA = sm(e, .12, .5);
   if (cl) for (const [i, fx, hy, sc, sp] of [[0, .08, 250, .9, 3], [2, .5, 380, 1.1, 2], [4, .86, 180, .6, 4], [1, .3, 110, .38, 1.4], [3, .68, 520, 1, 2.6], [5, .16, 640, 1.2, 2]]) {
@@ -299,11 +295,110 @@ function frame(dt) {
   }
   g.globalAlpha = 1;
   if (T.plane >= 0) { const px = lerp(-20, VW + 20, T.plane), py = lerp(by - 420, by - 470, T.plane); g.fillStyle = Math.sin(t * 7) > .2 ? 'rgba(255,90,80,.95)' : 'rgba(255,255,255,.55)'; g.fillRect(px, py, 2, 2); }
-  /* skyline, the nearer blocks and the park, the tower */
-  g.fillStyle = rgb(mix(mix(k3(SKY.hor, e), [150, 160, 190], .5), [24, 31, 62], sm(e, .32, .9))); g.fillRect(0, by - 1, VW, Y(L.par) - by + 2);
+  g.fillStyle = rgb(mix(mix(k3(SKY.hor, e), [150, 160, 190], .5), [24, 31, 62], sm(e, .32, .9))); g.fillRect(0, by - 1, VW, low + 2);
   g.drawImage(SPR.far[0], 0, by - 250, VW, 250); g.globalAlpha = sm(e, .32, .9); g.drawImage(SPR.far[1], 0, by - 250, VW, 250); g.globalAlpha = 1;
   if (night > .2) { const tr = R(17 + (t * 1.5 | 0)); g.fillStyle = `rgba(255,236,180,${night})`; for (let i = 0; i < 26; i++) { const b = L.far[tr() * L.far.length | 0]; g.fillRect(b.x + 1 + tr() * (b.w - 3), by - 4 - tr() * (b.h - 8), 1.7, 2.2); }
     g.globalCompositeOperation = 'lighter'; for (const b of L.far) if (b.kind !== 'box') { const tx = b.x + b.w / 2, ty = by - b.h - (b.kind === 'spire' ? b.h * .2 : 0); glow(g, tx, ty, b.kind === 'spire' ? 26 : 12, b.kind === 'spire' ? '120,255,170' : b.kind === 'crown' ? '255,120,150' : '220,230,255', .5 * night); if (b.kind === 'spire') glow(g, tx, ty + 18, 20, '255,90,90', .4 * night); } g.globalCompositeOperation = 'source-over'; }
+}
+/* ------------------------------------------------------------------ the same rooftop as a stage set (rooms3d.js)
+   The model is the roof, the tower and the roofs between. This adds what the evening changes: the sky and the far skyline (painted as ever, on a
+   backdrop far behind), the light, the two of them from behind (painted as ever, each on a cut-out in line with her glass, so her arm reaches it),
+   the bottles and glasses as things to pick up, the takeout coming out of its bag, and the tower's windows.
+   The cut-outs and the backdrop are painted from one fixed plan of the room (see layout), .052 of a unit to the pixel. */
+let R3 = null, touched = false;
+const U = .052, ZA = -4.9, HT = 7.07, SB = .16, BY = 508, CUT = { w: 264, h: 200, top: 294 };
+const X3 = px => (px - L.cxm) * U, UP3 = cy => (VH - cy - 34) * U;                    /* a point of the painted plan, as a place across the roof and a height above it */
+const lifted = () => { const c = T.cheers >= 0 ? T.cheers : 0; return c <= 0 ? 0 : c < .4 ? sm(c, 0, .4) : c < .6 ? 1 : 1 - sm(c, .6, 1); };
+const glassAt = who => { const d = who === 'j' ? 1 : -1, gl = who === 'j' ? L.gj : L.gf, lift = lifted(); return [lerp(gl.x, L.cxm - d * 9, lift), lerp(Y(gl.y), Y(240), lift), d * .3 * lift, lift]; };
+function set3() {
+  const R = R3, my = R.my, T3 = R.T3, col = c => new T3.Color(c).convertSRGBToLinear(), std = (c, o) => new T3.MeshStandardMaterial(Object.assign({ color: col(c), roughness: .5 }, o)), V2 = (r, y) => new T3.Vector2(r, y);
+  my.ph = ''; my.skyAt = -1; my.lamp = -1; my.bgE = -1;
+  R.tap = name => { if (name === 'leave') G.go('map'); else if (name === 'bag') unpack(); else if (name === 'glass') cheers(); else if (name.slice(0, 3) === 'win' && (T.phase === 'tower' || T.phase === 'free')) press(+name[3]); };
+  if (my.made) return; my.made = true;
+  const add = (geo, mat, parent, shadow) => { const m = new T3.Mesh(geo, mat); m.castShadow = shadow !== false; (parent || R.root).add(m); return m; };
+  R.scene.traverse(o => { if (o.material && o.material.isShadowMaterial) o.visible = false; });                    /* there is no ground up here for shadows to fall on */
+  /* the backdrop: sky, stars, moon, clouds and the far skyline, repainted as the evening falls; and the colour of the air beyond it */
+  my.skyC = document.createElement('canvas'); my.skyC.width = 1120; my.skyC.height = 650; my.skyT = new T3.CanvasTexture(my.skyC); my.skyT.encoding = T3.sRGBEncoding; my.skyT.minFilter = T3.LinearFilter; my.skyT.generateMipmaps = false;
+  { const m = add(new T3.PlaneGeometry(1600 * SB, 928 * SB), new T3.MeshBasicMaterial({ map: my.skyT, toneMapped: false }), null, false); m.position.set((800 - L.cxm) * SB, -10 + (BY - 464) * SB, -96); m.renderOrder = -1; }
+  my.bgC = document.createElement('canvas'); my.bgC.width = 4; my.bgC.height = 128; my.bgT = new T3.CanvasTexture(my.bgC); my.bgT.encoding = T3.sRGBEncoding; R.scene.background = my.bgT;
+  my.day = { sky: R.hemi.color.clone(), sun: R.sun.color.clone(), dusk: col('#ffc49a'), set: col('#ff9860'), night: col('#6f7fca'), moon: col('#aab8ff') };
+  /* the two of them, from behind, under the same evening wash as the painted deck */
+  const who3 = who => { const d = who === 'j' ? 1 : -1, x = who === 'j' ? L.jx : L.fx, x0 = who === 'j' ? x - 66 : x - CUT.w + 66; return { x0, draw: (g, w, h, t) => { const q = w / CUT.w, e = T.e, night = sm(e, .45, 1), warm = 1 - sm(e, .3, .65), [gx, gy, , lift] = glassAt(who);
+    g.scale(q, q); g.translate(-x0, -Y(CUT.top)); drawPerson(g, x, who, t, true); drawArm(g, x, who, gx - d * 12, gy - 12 - 6 * lift);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; if (warm > 0) { g.fillStyle = `rgba(255,168,90,${.13 * warm})`; g.fillRect(0, 0, w, h); } if (night > 0) { g.fillStyle = `rgba(14,18,48,${.52 * night})`; g.fillRect(0, 0, w, h); } g.globalCompositeOperation = 'source-over'; } }; };
+  for (const who of ['j', 'f']) { const q = who3(who); my[who] = R.actor({ at: [X3(q.x0 + CUT.w / 2), (CUT.top - CUT.h - 34) * U, ZA], w: CUT.w * U, h: CUT.h * U, cw: 686, ch: 520, face: false, draw: q.draw }); }
+  my.moth = R.actor({ at: [-13, 15, ZA], w: 5.4, h: 5.4, cw: 128, ch: 128, shadow: false, turn: 1, draw: (g, w, h, t) => { const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.translate(w / 2, h / 2); g.scale(1.24, 1.24);
+    g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill(); } });
+  my.moth.mesh.geometry.translate(0, -2.7, 0); my.mp = new T3.Vector3(-13, 15, ZA);
+  /* two wine glasses that fill */
+  const BOWL = [[.03, 1.16], [.31, 1.22], [.55, 1.46], [.68, 1.82], [.7, 2.13], [.63, 2.44], [.57, 2.7]], rad = y => { for (let i = 1; i < BOWL.length; i++) if (y <= BOWL[i][1]) return lerp(BOWL[i - 1][0], BOWL[i][0], (y - BOWL[i - 1][1]) / (BOWL[i][1] - BOWL[i - 1][1])); return BOWL[BOWL.length - 1][0]; };
+  const clear = new T3.MeshStandardMaterial({ color: 0xeef8fb, transparent: true, opacity: .32, roughness: .06, depthWrite: false, side: T3.DoubleSide }), shell = new T3.LatheGeometry([V2(0, 0), V2(.52, 0), V2(.5, .04), V2(.05, .1), V2(.05, 1.14)].concat(BOWL.map(q => V2(q[0] + .02, q[1]))), 20);
+  my.glass = {}; for (const who of ['j', 'f']) { const g = new T3.Group(), X = { g, lvl: -1 }; X.wine = add(new T3.BufferGeometry(), std(who === 'j' ? WINE.orange : WINE.red, { roughness: .2 }), g, false); X.wine.material.emissive.copy(X.wine.material.color).multiplyScalar(.25); add(shell, clear, g).renderOrder = 5; R.root.add(g);
+    X.fill = f => { if (Math.abs(f - X.lvl) < .01) return; X.lvl = f; X.wine.visible = f > .01; if (!X.wine.visible) return; const yT = 1.16 + 1.04 * Math.min(1, f), pts = [V2(0, 1.17)]; for (const [r, y] of BOWL) if (y < yT && y > 1.17) pts.push(V2(Math.max(.01, r - .015), y)); pts.push(V2(rad(yT) - .015, yT), V2(0, yT)); X.wine.geometry.dispose(); X.wine.geometry = new T3.LatheGeometry(pts, 18); };
+    X.hot = R.hot(g, { name: 'glass', pad: 1.5, free: true }); my.glass[who] = X; }
+  /* two bottles: orange wine in clear glass, red in dark; each is picked up and carried */
+  const prof = [[0, 0], [.47, 0], [.47, 2.18], [.4, 2.7], [.18, 3.02], [.18, 3.95], [0, 3.95]].map(q => V2(q[0], q[1])), onPlane = e => { const r = G.k3.cv3.getBoundingClientRect(), rc = my.ray || (my.ray = new T3.Raycaster()), pl = my.pl || (my.pl = new T3.Plane(new T3.Vector3(0, 0, 1), -(ZA + .6) * R.K)), v = new T3.Vector3();
+    rc.setFromCamera(new T3.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), R.camera); if (!rc.ray.intersectPlane(pl, v)) return null; R.root.worldToLocal(v); return [L.cxm + v.x / U, VH - 34 - v.y / U]; };
+  my.bottle = {}; for (const kind of ['orange', 'red']) { const g = new T3.Group(), who = kind === 'orange' ? 'j' : 'f', X = { g, kind, who, home: R.at(kind === 'orange' ? 'bo' : 'br'), at: new T3.Vector3(), rot: 0 };
+    if (kind === 'orange') { X.wine = add(new T3.CylinderGeometry(.4, .4, 1, 14).translate(0, .5, 0), std(WINE.orange, { roughness: .25 }), g, false); X.wine.position.y = .06; X.wine.material.emissive.copy(X.wine.material.color).multiplyScalar(.2); add(new T3.LatheGeometry(prof, 16), new T3.MeshStandardMaterial({ color: 0xe6f0e4, transparent: true, opacity: .5, roughness: .08, depthWrite: false }), g).renderOrder = 5;
+      add(new T3.CylinderGeometry(.485, .485, 1.25, 16, 1, true), std('#f6efdc', { side: T3.DoubleSide, roughness: .8 }), g, false).position.y = 1.25; for (const [x, y, s] of [[-.16, 1.55, .13], [.18, 1.3, .1], [.16, 1.6, .09], [-.2, .9, .1]]) add(new T3.SphereGeometry(s, 8, 6), std('#e07a2c'), g, false).position.set(x, y, .47); add(new T3.CylinderGeometry(.21, .21, .47, 10), std('#d9a03c', { metalness: .3 }), g, false).position.y = 3.93; }
+    else { add(new T3.LatheGeometry(prof, 16), std('#1c2620', { roughness: .22 }), g); add(new T3.CylinderGeometry(.485, .485, 1.4, 16, 1, true), std('#efe7cf', { side: T3.DoubleSide, roughness: .8 }), g, false).position.y = 1.28; add(new T3.BoxGeometry(.28, .28, .04), std('#7a1426'), g, false).position.set(0, 1.22, .48); add(new T3.CylinderGeometry(.2, .2, 1.05, 10), std('#5a1420'), g, false).position.y = 3.45; }
+    R.root.add(g); g.position.copy(X.home); X.at.copy(X.home);
+    X.hot = R.hot(g, { name: 'bottle', pad: 1.5, free: true, drag: {
+      start: (h, p, e) => { const q = onPlane(e); if (T.phase !== 'pour' || T.fill[who] >= 1 || !q) return; const lift = e.pointerType === 'mouse' ? 30 : 70; T.held = { kind, x: q[0], y: q[1] - lift, px: q[0], lift }; tone(520, .05, 'triangle', .04); },
+      move: (h, p, e) => { const q = onPlane(e); if (!T.held || T.held.kind !== kind || !q) return; T.held.px = lerp(T.held.px, T.held.x, .5); T.held.x = q[0]; T.held.y = q[1] - T.held.lift; },
+      end: () => { if (T.held && T.held.kind === kind) letGo(); } } }); my.bottle[kind] = X; }
+  my.stream = add(new T3.CylinderGeometry(.07, .05, 1, 6).translate(0, -.5, 0), new T3.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), null, false); my.stream.visible = false;
+  /* what came in the bag; the tower's six windows, each with its own light; the nudges */
+  my.food = ['tray', 'box0', 'box1', 'soup', 'sticks'].map((n, i) => ({ o: R.named[n], at: R.named[n].position.clone(), i: [0, 1, 1, 2, 3][i] }));
+  R.mover('bag').after = m => { const k = T.unpack; m.o.scale.set(1 - .3 * k, Math.max(.02, 1 - k), 1 - .3 * k); };
+  const halo = document.createElement('canvas'); halo.width = halo.height = 64; { const g = halo.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); } const haloT = new T3.CanvasTexture(halo);
+  my.win = []; for (let i = 0; i < 6; i++) { const at = R.at('win' + i), pane = add(new T3.PlaneGeometry(2.3, 2.3), new T3.MeshBasicMaterial({ toneMapped: false }), null, false); pane.position.copy(at); add(new T3.BoxGeometry(.14, 2.3, .06), new T3.MeshBasicMaterial({ color: 0xe9dfc8, toneMapped: false }), pane, false);
+    const sp = new T3.Sprite(new T3.SpriteMaterial({ map: haloT, blending: T3.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, toneMapped: false })); sp.position.copy(at); sp.position.z += .5; sp.renderOrder = 6; R.root.add(sp);
+    my.win.push({ pane, sp, bar: pane.children[0], hot: R.hot(pane, { name: 'win' + i, tip: 'Window ' + (i + 1), pad: 1.22, grow: .08 }) }); }
+  my.mothGlow = new T3.Sprite(new T3.SpriteMaterial({ map: haloT, color: 0xffd682, blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); my.mothGlow.scale.setScalar(5.6); my.mothGlow.renderOrder = 6; R.root.add(my.mothGlow);
+  my.rings = [0, 1].map(() => { const m = add(new T3.RingGeometry(1, 1.07, 48), new T3.MeshBasicMaterial({ color: 0xffecaa, transparent: true, opacity: .8, depthTest: false, toneMapped: false, side: T3.DoubleSide }), null, false); m.renderOrder = 8; m.visible = false; return m; });
+  my.c = new T3.Color(); my.v = new T3.Vector3();
+}
+function frame3(dt) {
+  const R = R3, my = R.my, t = G.time, p = T.phase, e = T.e, night = sm(e, .45, 1), tall = G.H > G.W, h = T.held, c = my.c, pu = .5 + .5 * Math.sin(t * 5);
+  const view = p === 'unpack' || p === 'pour' || p === 'cheers' ? 'table' : p === 'dusk' ? 'sky' : 'tower';
+  if (my.ph !== view) { my.ph = view; if (view === 'table') R.focus([0, tall ? 9.4 : 10.2, -6], tall ? .42 : .72, 0, tall ? 1.24 : 1.32); else if (view === 'tower' && tall) R.focus([15.5, 16.5, -17], .52, 0, 1.4); else R.home();
+    for (const w of my.win) w.hot.on = view === 'tower'; my.glass.j.hot.tip = my.glass.f.hot.tip = p === 'cheers' ? 'Cheers' : ''; R.keysDirty = true; }
+  for (const who of ['j', 'f']) my.glass[who].hot.on = p === 'cheers'; for (const k in my.bottle) my.bottle[k].hot.on = p === 'pour' && T.fill[my.bottle[k].who] < 1; R.mover('bag').hot.on = T.unpack === 0;
+  /* the evening: the lamps come on, the light goes from gold to blue, and the backdrop is repainted a few times a second */
+  { const n = sm(e, .34, .62), D = my.day, a = sm(e, .1, .42), b = sm(e, .45, .95); if (Math.abs(n - my.lamp) > .004) { my.lamp = n; R.relight(n); }
+    R.hemi.color.copy(D.sky).lerp(D.dusk, a).lerp(D.night, b); R.hemi.intensity = lerp(.72, .34, b); R.sun.color.copy(D.sun).lerp(D.set, a).lerp(D.moon, b); R.sun.intensity = lerp(1.05, .2, sm(e, .3, .85));
+    if (t - my.skyAt > .12 || t < my.skyAt) { my.skyAt = t; const g = my.skyC.getContext('2d'); g.setTransform(.7, 0, 0, .7, 0, 0); drawSky(g, t, e, night, BY, L.cxm - 150, BY - 250, 422); my.skyT.needsUpdate = true; }
+    if (Math.abs(e - my.bgE) > .002) { my.bgE = e; const g = my.bgC.getContext('2d'), top = mix(k3(SKY.top, e), k3(SKY.mid, e), (760 - BY) / 760 / .6), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, rgb(top)); gr.addColorStop(.55, rgb(top)); gr.addColorStop(.8, rgb(mix([40, 34, 52], [14, 16, 34], night))); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); my.bgT.needsUpdate = true; } }
+  /* the bag gives way to what was in it */
+  R.named.bag.visible = T.unpack < 1; for (const f of my.food) { const v = clamp(T.unpack * 4 - f.i, 0, 1); f.o.visible = v > 0; f.o.position.copy(f.at); f.o.position.y -= (1 - v) * .75; f.o.scale.setScalar(.55 + .45 * v); }
+  for (const em of R.emit('soup', 'steam')) em.on = T.unpack >= 1 ? 1 : 0;
+  /* the glasses, on the table or raised; the bottles, standing, carried, or tipped over a glass */
+  for (const who of ['j', 'f']) { const X = my.glass[who], [gx, gy, rot] = glassAt(who); X.g.position.set(X3(gx), UP3(gy), ZA + .45); X.g.rotation.z = -rot; X.fill(T.fill[who]); }
+  my.stream.visible = false;
+  for (const kind in my.bottle) { const X = my.bottle[kind], held = h && h.kind === kind, lv = 1 - .3 * T.fill[X.who], v = my.v; let rot = 0; if (X.wine) X.wine.scale.y = 2.75 * lv;
+    if (held && T.pour) { const gl = T.pour.who === 'j' ? L.gj : L.gf, s = T.pour.side, f = T.fill[T.pour.who]; v.set(X3(gl.x) + s * 3.4, HT + 4.6, ZA + .6); rot = s * 1.95; my.stream.visible = true; my.stream.position.set(X3(gl.x) - s * .27, HT + 3.1, ZA + .6); my.stream.scale.y = 3.1 - 1.2 - 1.04 * f; my.stream.material.color.set(WINE[kind]).convertSRGBToLinear(); }
+    else if (held) { v.set(X3(h.x) + Math.sin(t * 50) * .26 * (h.shake || 0), UP3(h.y + 40), ZA + .6); rot = -clamp((h.x - h.px) * .02, -.4, .4); }
+    else v.copy(X.home);
+    X.at.lerp(v, 1 - Math.exp(-dt * (held ? 26 : 9))); X.rot = lerp(X.rot, rot, 1 - Math.exp(-dt * 14)); X.g.position.copy(X.at); X.g.rotation.z = X.rot; }
+  /* the tower's windows: lit one by one as it gets dark, and each flashing its own colour */
+  my.win.forEach((w, i) => { const lit = sm(e, .5 + i * .06, .62 + i * .06), f = T.flash[i], k = mix(mix(hex('#a9c2d8'), hex('#fff0c4'), lit), FLASH[i], f); w.pane.material.color.setRGB(k[0] / 255, k[1] / 255, k[2] / 255).convertSRGBToLinear(); w.bar.material.color.set(lit > .5 ? 0x7a5a52 : 0xe9dfc8);
+    const fc = f > 0 ? FLASH[i] : [255, 236, 180]; w.sp.material.color.setRGB(fc[0] / 255, fc[1] / 255, fc[2] / 255); w.sp.material.opacity = Math.min(1, .3 * lit + .8 * f); w.sp.scale.setScalar(5.2 + f * 6.5); w.sp.visible = w.sp.material.opacity > .01; });
+  /* a nudge toward whatever comes next; the moth */
+  { const B = my.bottle, G2 = my.glass, want = p === 'unpack' && T.unpack === 0 ? [[0, HT + 1.7, -6.6, 3.2]] : p === 'pour' && !h ? [B.orange, B.red].filter(X => T.fill[X.who] < 1).map(X => [X.home.x, HT + 2, X.home.z, 2.6]) : p === 'cheers' && T.cheers < 0 ? [G2.j, G2.f].map(X => [X.g.position.x, HT + 1.4, ZA, 2]) : [];
+    my.rings.forEach((m, i) => { const q = want[i]; m.visible = !!q; if (!q) return; m.position.set(q[0], q[1], q[2]); m.quaternion.copy(R.camera.quaternion); m.scale.setScalar(q[3] * (1 + .06 * pu)); m.material.opacity = .5 + .4 * pu; }); }
+  { const at = view === 'tower', k = 1 - Math.exp(-dt * 1.6); my.v.set(at ? 16.4 + Math.sin(t * .9) * .5 : -13.6 + Math.sin(t * .8) * .8, (at ? 19 : 15.4) + Math.sin(t * 2) * .6, at ? -21 : ZA + 1); my.mp.lerp(my.v, k); my.moth.mesh.position.copy(my.mp); my.mothGlow.position.copy(my.mp); my.mothGlow.material.opacity = .26 + .34 * night + .1 * Math.sin(t * 6); }
+  R.frame(dt);
+}
+function frame(dt) {
+  if (!L || !SPR) return; if (!R3 && !touched && !T.held && G.room3 && G.room3.ready('rooftop')) { G.scenes.rooftop.leave(); G.scenes.rooftop.enter(); return; }
+  update(dt); if (R3) { frame3(dt); return; }
+  const t = G.time, g = cx, e = T.e, night = sm(e, .45, 1), k = S * G.DPR, amb = G.RM ? 0 : 1;
+  g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  /* sky, and the far skyline */
+  const by = Y(L.base); drawSky(g, t, e, night, by, VW * .2, Math.max(84, (by - 60) * .22), Y(L.par) - by);
+  /* the nearer blocks and the park, the tower */
   const my0 = Y(L.par) - 118; g.drawImage(SPR.mid[0], 0, my0, VW, 130); g.globalAlpha = sm(e, .3, .88); g.drawImage(SPR.mid[1], 0, my0, VW, 130); g.globalAlpha = 1;
   const ty0 = Y(L.par) - 452; g.drawImage(SPR.tower[0], L.tx, ty0, L.tw, 460); g.globalAlpha = sm(e, .3, .88); g.drawImage(SPR.tower[1], L.tx, ty0, L.tw, 460); g.globalAlpha = 1;
   L.win.forEach((w, i) => {
@@ -362,7 +457,7 @@ function frame(dt) {
 const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S]; };
 const hitWin = (x, y) => L.win.findIndex(w => Math.abs(x - (w.x + 15)) < 34 && Math.abs(y - Y(w.y + 15)) < 23);
 cv.addEventListener('pointerdown', e => {
-  if (!active || !L) return; const [x, y] = pt(e);
+  if (!active || !L || R3) return; touched = true; const [x, y] = pt(e);
   const wi = hitWin(x, y); if (wi >= 0 && (T.phase === 'tower' || T.phase === 'free')) { press(wi); return; }
   if (T.phase === 'unpack') { if (Math.abs(x - L.bag.x) < 60 && Math.abs(y - Y(L.bag.y + 30)) < 60) unpack(); return; }
   if (T.phase === 'pour') {
@@ -371,12 +466,12 @@ cv.addEventListener('pointerdown', e => {
   }
   if (T.phase === 'cheers' && Math.abs(x - L.cxm) < 130 && y > Y(300) && y < Y(120)) cheers();
 });
-cv.addEventListener('pointermove', e => { if (!active || !T.held) return; const [x, y] = pt(e); T.held.px = lerp(T.held.px, T.held.x, .5); T.held.x = x; T.held.y = y - T.held.lift; });
+cv.addEventListener('pointermove', e => { if (!active || !T.held || R3) return; const [x, y] = pt(e); T.held.px = lerp(T.held.px, T.held.x, .5); T.held.x = x; T.held.y = y - T.held.lift; });
 const letGo = () => { T.held = null; T.pour = null; };
 cv.addEventListener('pointerup', letGo); cv.addEventListener('pointercancel', letGo);
 addEventListener('keydown', e => {
   if (!active || e.metaKey || e.ctrlKey || !$('rwin').hidden) return;
-  const i = '123456'.indexOf(e.key); if (i >= 0) { press(i); return; }
+  touched = true; const i = '123456'.indexOf(e.key); if (i >= 0) { press(i); return; }
   if (e.key !== ' ' && e.key !== 'Enter') return; if (e.target && e.target.tagName === 'BUTTON') return;
   if (T.phase === 'unpack') unpack(); else if (T.phase === 'pour') { finishPour(T.fill.j < 1 ? 'j' : 'f'); } else if (T.phase === 'cheers') cheers();
 });
@@ -388,8 +483,8 @@ $('rback').addEventListener('click', () => { $('rwin').hidden = true; G.go('map'
 
 G.scenes.rooftop = {
   frame, resize: layout,
-  enter() { active = true; $('rui').hidden = false; layout(); setStep(T.phase); soundLabel(); moth.x = L.jx - 70; moth.y = Y(330); if (document.fonts && document.fonts.load) document.fonts.load('700 14px Nunito'); },
-  leave() { active = false; letGo(); $('rui').hidden = true; },
-  debug: { T, press, unpack, cheers, finishPour, get L() { return L; }, get S() { return S; }, Y: y => Y(y) }
+  enter() { active = true; touched = false; $('rui').hidden = false; R3 = G.room3 ? G.room3.open('rooftop', 'The rooftop at golden hour: the two of them at a small table by the railing, the skyline beyond and a brick tower across the street. The bag, the bottles, the glasses and the tower windows can be handled.') : null; layout(); if (R3) set3(); setStep(T.phase); soundLabel(); moth.x = L.jx - 70; moth.y = Y(330); if (document.fonts && document.fonts.load) document.fonts.load('700 14px Nunito'); },
+  leave() { active = false; letGo(); $('rui').hidden = true; if (R3) { R3.close(); R3 = null; } },
+  debug: { get R3() { return R3; }, T, press, unpack, cheers, finishPour, get L() { return L; }, get S() { return S; }, Y: y => Y(y) }
 };
 })();

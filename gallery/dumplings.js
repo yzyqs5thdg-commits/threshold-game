@@ -298,8 +298,8 @@ function slip(g, x, y) {
   g.fillStyle = '#a8231c'; g.font = `800 11px ${UI}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('SPICY VILLAGE  ·  TABLE FOR TWO', -94, -28); g.fillStyle = INK; g.font = `600 16px ${UI}`;
   if (D.order > .5) g.fillText('Scallion dumplings', -94, -2); if (D.order > 1.1) g.fillText('Scallion noodles', -94, 22); if (D.order > 1.7) { g.fillStyle = MISS; g.font = `italic 600 18px ${DISPLAY}`; g.fillText('the usual', 10, 44); } g.restore(); g.globalAlpha = 1;
 }
-function flutter(g, x, y, t) {
-  g.globalCompositeOperation = 'lighter'; glow(g, x, y, 46, '255,214,130', .34 + .08 * Math.sin(t * 6)); g.globalCompositeOperation = 'source-over';
+function flutter(g, x, y, t, bare) {
+  if (!bare) { g.globalCompositeOperation = 'lighter'; glow(g, x, y, 46, '255,214,130', .34 + .08 * Math.sin(t * 6)); g.globalCompositeOperation = 'source-over'; }
   const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(x + d * (2 + 4.5 * f), y - 2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(x + d * (1.5 + 3 * f), y + 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, x, y, 2.2, 4.6); g.fill();
 }
 /* ------------------------------------------------------------------ the same room as a stage set (rooms3d.js)
@@ -329,7 +329,9 @@ function set3() {
   /* the two of them, and the moth by the light */
   const who3 = who => (g, w, h, t) => { const q = w / CUT.w; g.scale(q, q); g.translate(-(who === 'j' ? CUT.x : 1200 - CUT.x - CUT.w), -CUT.y); person(g, who, t, true); arm(g, who, t, true); };
   for (const who of ['j', 'f']) my[who] = R.actor({ at: [(who === 'j' ? 1 : -1) * (CUT.x + CUT.w / 2 - PX0) * U, (FLOOR - CUT.y - CUT.h) * U, ZP], w: CUT.w * U, h: CUT.h * U, cw: 725, ch: 785, face: false, draw: who3(who) });
-  my.moth = R.actor({ at: [6, 17, 3], w: 4.9, h: 4.9, cw: 128, ch: 128, shadow: false, turn: 1, draw: (g, w, h, t) => { g.translate(w / 2, h / 2); g.scale(1.3, 1.3); flutter(g, 0, 0, t); } }); my.moth.mesh.geometry.translate(0, -2.45, 0);
+  my.moth = R.actor({ at: [6, 17, 3], w: 4.9, h: 4.9, cw: 128, ch: 128, shadow: false, turn: 1, draw: (g, w, h, t) => { g.translate(w / 2, h / 2); g.scale(1.3, 1.3); flutter(g, 0, 0, t, true); } }); my.moth.mesh.geometry.translate(0, -2.45, 0);
+  { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    my.mothGlow = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), color: 0xffd682, blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); my.mothGlow.scale.setScalar(4.8); my.mothGlow.renderOrder = 6; R.root.add(my.mothGlow); }
   my.slip = R.actor({ at: [0, 7.4, 6.4], w: 11.6, h: 5.8, cw: 696, ch: 348, shadow: false, turn: 1, draw: (g, w, h) => { g.scale(3, 3); slip(g, 116, 56); } });
   /* ten dumplings: a fat half-moon with its pleated seam on top, scallion showing, and whatever sauce has landed on it */
   const body = new T3.SphereGeometry(1, 14, 10), bp = body.attributes.position; for (let i = 0; i < bp.count; i++) bp.setXYZ(i, bp.getX(i) * .8, Math.max(-.17, bp.getY(i) * .42), bp.getZ(i) * .45); body.computeVertexNormals();
@@ -398,7 +400,7 @@ function frame3(dt) {
   { const want = p === 'look' && D.idle > 11 ? [FIND[D.fi].id] : p === 'split' && !D.line ? ['bowl'] : p === 'sauce' && D.taps === 0 ? ['vinegar', 'chili'] : (p === 'eat' && mine('j').length === 5 && !D.act.j) || (p === 'noodles' && D.ns >= 1 && !D.slurping && D.slurp < .05) ? ['plate'] : [];
     my.rings.forEach((m, i) => { const q = NUDGE[want[i]]; m.visible = !!q; if (!q) return; m.position.set(q[0], q[1], q[2]); m.quaternion.copy(R.camera.quaternion); m.scale.setScalar(q[3] * (1 + .06 * pu)); m.material.opacity = .55 + .4 * pu; }); }
   my.bar.visible = p === 'noodles' && D.slurp > 0; my.fill.scale.x = Math.max(.3, 5.9 * D.slurp);
-  my.moth.mesh.position.set(6 + Math.sin(t * .8) * 1.6, 17.2 + Math.sin(t * 2.1) * .6, 3 + Math.cos(t * .5) * 1.2);
+  my.moth.mesh.position.set(6 + Math.sin(t * .8) * 1.6, 17.2 + Math.sin(t * 2.1) * .6, 3 + Math.cos(t * .5) * 1.2); my.mothGlow.position.copy(my.moth.mesh.position); my.mothGlow.material.opacity = .42 + .1 * Math.sin(t * 6);
   R.frame(dt);
 }
 function frame(dt) {
