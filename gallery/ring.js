@@ -15,7 +15,7 @@ const F = { f: mk(1, 0), j: mk(-1, 1.4) };
 
 function setStep() {
   if (!U) return; const you = F[me], her = NAME[OTHER[me]], live = R3 && !S.done && S.fin < 0;
-  U.pills.count.textContent = `Meher ${F.f.hits} · Jana ${F.j.hits}`; U.btn.hit.hidden = U.btn.guard.hidden = !live; U.btn.swap.hidden = !R3 || (S.fin >= 0 && !S.done); U.btn.swap.textContent = `Play as ${her}`;
+  U.pills.count.textContent = `Meher ${F.f.hits} · Jana ${F.j.hits}`; U.btn.hit.hidden = U.btn.guard.hidden = !live; U.btn.swap.hidden = !R3 || (S.fin >= 0 && !S.done); U.btn.swap.textContent = G.W < 520 ? 'Swap' : `Play as ${her}`; U.btn.swap.setAttribute('aria-label', `Play as ${her}`);
   U.step.textContent = !R3 ? (G.k3 && G.k3.ok ? 'The ring is being put up…' : 'This game needs 3D, which is not available here.') : S.done ? 'Knockout.' : S.fin >= 0 ? 'Oh no.' : you.stun > .3 ? 'Dazed. Shake it off.' : `You are ${NAME[me]}. Tap to bonk. Hold Guard when ${her} draws her glove back. First to ${NEED}.`;
 }
 function reset() {
@@ -97,7 +97,7 @@ function update(dt) {
     m.position.set(S.done ? (lost ? d * 3.6 : -d * 9) : at.x + d * (lunge - a.jolt * 1.1 - a.wind * .7), at.y + (lost ? ko * 1.5 : 0), at.z); m.rotation.z = lost ? d * ko * Math.PI / 2 : d * a.jolt * .18;
     a.st.expr = S.done ? (lost ? 'tongue' : 'joy') : a.jolt > .25 ? 'o' : a.stun > 0 ? 'pout' : a.punch > 0 ? 'grin' : a.up ? 'smirk' : 'smile'; a.st.walk = S.done ? 0 : .22; }
 }
-function layout() { if (R3) { R3.inset = { l: 0, t: 44, r: 0, b: 70 }; R3.size(); R3.my.cam = ''; } }
+function layout() { setStep(); if (R3) { R3.inset = { l: 0, t: 44, r: 0, b: 70 }; R3.size(); R3.my.cam = ''; } }
 function frame(dt) {
   if (!R3) { const g = G.cx; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2a2038'; g.fillRect(0, 0, G.cv.width, G.cv.height); if (G.room3 && G.room3.ready('ring')) open3(); return; }
   update(Math.min(dt, .05)); const tall = G.H > G.W * 1.05, want = tall ? 't' : 'w'; if (R3.my.cam !== want) { R3.my.cam = want; if (tall) R3.focus([0, R3.my.f0.y + 7.5, 0], .6, 0); else R3.home(); R3.snap(); }
@@ -105,11 +105,11 @@ function frame(dt) {
 }
 function open3() { R3 = G.room3 ? G.room3.open('ring', 'A small boxing ring under bright lamps, with a row of pigeons in hats watching. Meher and Jana face each other in big soft gloves. Tap anywhere, or the Bonk button, to throw a bonk; hold the Guard button to block.') : null; if (R3) { set3(); layout(); } setStep(); }
 function build() {
-  U = G.room3.ui('rg', { pills: ['count'], bar: [['guard', 'Guard'], ['hit', 'Bonk'], ['swap', 'Play as Jana']], end: [['again', 'Rematch'], ['back', 'Back to the map', true]] }); U.end.h.textContent = 'Knockout';
+  U = G.room3.ui('rg', { pills: ['count'], bar: [['guard', 'Guard'], ['hit', 'Bonk'], ['swap', 'Play as Jana']], end: [['again', 'Rematch'], ['back', 'Back to the map', true]] }); U.end.h.textContent = 'Knockout'; U.bar.style.alignContent = 'flex-end'; U.bar.style.flexWrap = 'nowrap';
   U.btn.hit.addEventListener('click', bonk);
   const gb = U.btn.guard, down = e => { e.preventDefault(); hold = true; }, up = () => { hold = false; }; gb.addEventListener('pointerdown', down); gb.addEventListener('pointerup', up); gb.addEventListener('pointerleave', up); gb.addEventListener('pointercancel', up); gb.style.touchAction = 'none'; gb.style.userSelect = 'none';
   gb.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); keyHold = true; } }); gb.addEventListener('keyup', () => { keyHold = false; });
-  U.btn.swap.addEventListener('click', () => { me = OTHER[me]; reset(); tone(660, .1, 'sine', .05); tone(880, .14, 'sine', .04, .08); });
+  U.btn.swap.addEventListener('click', () => { U.btn.swap.blur(); me = OTHER[me]; reset(); tone(660, .1, 'sine', .05); tone(880, .14, 'sine', .04, .08); });
   addEventListener('keydown', e => { if (!active || e.metaKey || e.ctrlKey || (e.target && e.target.tagName === 'BUTTON')) return; if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); bonk(); } else if (e.key === 'ArrowDown' || e.key === 'g' || e.key === 'G' || e.key === 'Shift') { e.preventDefault(); keyHold = true; } });
   addEventListener('keyup', e => { if (e.key === 'ArrowDown' || e.key === 'g' || e.key === 'G' || e.key === 'Shift') keyHold = false; }); addEventListener('blur', () => { hold = keyHold = false; });
   U.end.again.addEventListener('click', () => { reset(); tone(1568, .5, 'sine', .07); }); U.end.back.addEventListener('click', () => G.go('map'));
