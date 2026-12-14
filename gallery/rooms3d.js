@@ -18,7 +18,8 @@
      R.mover(name)             a moving part of the model: .on (0 stops it), .open (0 to 1 for a door or lid), .after(m, dt, t) to take over
      R.paint('plank_8a5c38')   a material like the model's own, for things the script builds itself with R.T3 and adds to R.root
      R.focus(p, closeness, th, ph), R.home(), R.goal   the camera;   R.inset = { l, t, r, b } then R.refit()   keep clear of the room's panels
-     R.relight(n)              how lit the lamps are (0 to 1);  R.hemi, R.sun  the lights themselves */
+     R.relight(n)              how lit the lamps are (0 to 1);  R.hemi, R.sun  the lights themselves
+     R.look = { bloom, th, vig, water }   how the picture is finished (look.js);  R.view = (camera, dt) => …   the script holds the camera itself */
 (() => {
 'use strict';
 const G = window.G, k3 = G && G.k3; if (!k3 || !window.ROOMS) return;
@@ -141,13 +142,13 @@ function Room(id, S) {
       if (m.hot && !a.lift && !a.open) o.scale.copy(m.hot.s0).multiplyScalar(1 + .05 * h); if (m.after) m.after(m, dt, t); }
     /* the camera settles towards where it has been asked to be */
     const k = 1 - Math.exp(-dt * 5), px = drag || G.RM ? 0 : par.x * .05, py = drag || G.RM ? 0 : par.y * .025; cam.th = lerp(cam.th, goal.th - px, k); cam.ph = lerp(cam.ph, goal.ph - py, k); cam.d = lerp(cam.d, goal.d, k); cam.t.lerp(goal.t, k);
-    camera.position.set(cam.t.x + Math.sin(cam.th) * Math.sin(cam.ph) * cam.d, cam.t.y + Math.cos(cam.ph) * cam.d, cam.t.z + Math.cos(cam.th) * Math.sin(cam.ph) * cam.d); camera.lookAt(cam.t); camera.updateMatrixWorld();
+    if (R.view) R.view(camera, dt); else { camera.position.set(cam.t.x + Math.sin(cam.th) * Math.sin(cam.ph) * cam.d, cam.t.y + Math.cos(cam.ph) * cam.d, cam.t.z + Math.cos(cam.th) * Math.sin(cam.ph) * cam.d); camera.lookAt(cam.t); } camera.updateMatrixWorld();
     for (const a of actors) { if (!a.mesh.visible) continue; if (a.live && a.draw) { a.g.setTransform(1, 0, 0, 1, 0, 0); a.g.clearRect(0, 0, a.c.width, a.c.height); a.draw(a.g, a.c.width, a.c.height, t); a.tex.needsUpdate = true; }
       if (a.face) { a.mesh.getWorldPosition(v3); a.mesh.rotation.y = Math.atan2(camera.position.x - v3.x, camera.position.z - v3.z) * (a.o.turn == null ? .6 : a.o.turn); } }
     fx.frame(dt, t, still, R.lamps, GROUND);
     for (let i = says.length - 1; i >= 0; i--) { const s = says[i]; s.t += dt; if (s.t > s.life) { s.el.remove(); says.splice(i, 1); continue; } const w = s.where.mesh ? s.where.mesh.getWorldPosition(v4).setY(v4.y + s.where.o.h * K * (s.where.o.sayY || .95)) : s.where.isObject3D ? s.where.getWorldPosition(v4) : v4.copy(s.where); v3.copy(w).project(camera);
       s.el.style.opacity = Math.min(1, s.t * 6, (s.life - s.t) * 3); s.el.style.transform = `translate(${((v3.x + 1) / 2 * G.W).toFixed(1)}px,${((1 - v3.y) / 2 * G.H - s.t * 6).toFixed(1)}px) translate(-50%,-100%)`; }
-    k3.renderer.shadowMap.needsUpdate = true; k3.renderer.render(scene, camera);
+    k3.renderer.shadowMap.needsUpdate = true; if (k3.look) k3.look.render(scene, camera, R.look); else k3.renderer.render(scene, camera);
   };
   R.show = () => { mood(R.mats, R.lamps); R.size(); R.home(); R.snap(); R.keysync(); };
   R.close = () => { if (cur !== R) return; cur = null; R.hush(); R.flash(0); tip.hidden = true; keys.textContent = ''; over.hidden = true; cv3.hidden = true; G.cv.style.visibility = ''; hover = null; drag = null; ptrs.clear(); };

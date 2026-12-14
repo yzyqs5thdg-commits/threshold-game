@@ -25,7 +25,7 @@ const labels = document.createElement('div'); labels.id = 'm3labels'; labels.hid
 G.cv.after(cv3, labels);
 
 /* games that live at a place: each has its own label there; tapping it walks the two of them over and straight into the game */
-const GAMES = [{ id: 'claw', name: 'The claw machine', at: 'garden' }, { id: 'cake', name: 'The cake counter', at: 'chai' }, { id: 'flat', name: 'The apartment', at: 'frontdoor' }, { id: 'sneak', name: 'The getaway', at: 'jail' }, { id: 'ring', name: 'The ring', at: 'medal' }];
+const GAMES = [{ id: 'claw', name: 'The claw machine', at: 'garden' }, { id: 'cake', name: 'The cake counter', at: 'chai' }, { id: 'flat', name: 'The apartment', at: 'frontdoor' }, { id: 'sneak', name: 'The getaway', at: 'jail' }, { id: 'ring', name: 'The ring', at: 'medal' }, { id: 'reef', name: 'The reef', at: 'bahamas' }];
 
 /* ------------------------------------------------------------------ roads: the shortest way between two places, walked around the buildings and not through them */
 const adj = {}, plen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
@@ -79,7 +79,7 @@ function creased(geo, deg) {
 /* Paint for the surfaces, worked out from where each point is in the world: grain everywhere, shade gathering towards the ground,
    and courses of brick, roof tiles, planks, paving and thatch where the material calls for them. A material's name says what it is
    ('brick_a85a44'): the part before the underscore picks the paint, and for a few (glass, bulbs, neon, flags) how it behaves. */
-const TIME = { value: 0 }, NIGHT = { value: 0 };
+const TIME = { value: 0 }, NIGHT = { value: 0 }, LOOKO = { bloom: .24, th: .86, vig: .18 };
 const LOOK = { plain: 'Plain', brick: 'Brick', tile: 'Tile', plank: 'Plank', stone: 'Stone', leaf: 'Leaf', land: 'Land', shingle: 'Shingle', stucco: 'Stucco', pave: 'Pave', check: 'Check', thatch: 'Thatch', glass: 'Glass', glassd: 'Glass', curtain: 'Curtain', water: 'Water', sand: 'Stucco' };
 const EMIS = { curtain: 'Curtain', bulb: 'Bulb', neon: 'Neon' };
 const kindOf = m => (m.name === 'land' ? 'land' : m.name.split('_')[0] || 'plain');
@@ -415,7 +415,7 @@ function frame3(dt) {
     put.push({ x: P.sx, y, w: P.lw }); P.dy = lerp(P.dy || 0, y - P.sy, 1 - Math.exp(-dt * 12)); P.label.style.transform = `translate(${P.sx.toFixed(1)}px,${(P.sy + P.dy).toFixed(1)}px) translate(-50%,-100%)`; }
   /* shadows are redrawn every other frame: nothing here moves fast enough to show it, and it halves their cost */
   if ((slow.f = (slow.f || 0) + 1) % 2 === 0 || night !== nightGoal) renderer.shadowMap.needsUpdate = true;
-  renderer.render(scene, camera);
+  if (G.k3.look) { LOOKO.bloom = lerp(.24, .62, night); LOOKO.th = lerp(.86, .7, night); G.k3.look.render(scene, camera, LOOKO); } else renderer.render(scene, camera);      /* by night the lamps and windows glow */
 }
 let ratio = 2;
 function size() { if (!renderer) return; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio)); renderer.setSize(G.W, G.H, false); camera.aspect = G.W / G.H; camera.updateProjectionMatrix(); if (FX) FX.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); const th = !touched; if (th) { frameHome(); if (!trip) { goal.d = home.d; goal.ph = home.ph; goal.t.copy(home.t); } } }
