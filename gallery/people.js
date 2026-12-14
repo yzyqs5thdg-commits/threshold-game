@@ -250,6 +250,17 @@ function figure(g, x, y, who, o = {}) {
   if (!cheer) arm(ph, c.top, 1);
   g.restore();
 }
-G.people = WHO; G.head = head; G.headFront = headFront; G.figure = figure;
+/* only the features of a face seen from the front, about (0, 0), for a face painted onto a modelled head: blush, eyes, brows and mouth.
+   o: r (the head's radius), expr, blink, gaze */
+function features(g, who, o = {}) {
+  const k = WHO[who], r = o.r || 14, expr = o.expr || 'smile', m = makeup(who), mode = expr === 'joy' || expr === 'grin' || expr === 'tongue' ? 'happy' : o.blink ? 'blink' : 'open';
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.fillStyle = `rgba(${k.blush},${Math.min(.86, .42 * m.blush)})`; for (const d of [-1, 1]) { ell(g, d * r * .5, r * .47, r * .2, r * .12); g.fill(); }
+  for (const d of [-1, 1]) eye(g, d * r * .38, r * .12, r * .15 * k.eyeR[0], r * .22 * k.eyeR[1], k, mode, d, m, o.gaze || 0, 0);
+  g.strokeStyle = k.brow; g.lineWidth = Math.max(1, r * k.browW); for (const d of [-1, 1]) { g.beginPath(); g.moveTo(d * r * .13, -r * .3); g.quadraticCurveTo(d * r * .36, -r * (.32 + k.arch * .62), d * r * .58, -r * .27); g.stroke(); }
+  mouth(g, 0, r * (k.chin ? .63 : .6), r * .14, k, expr, m);
+  g.restore();
+}
+G.people = WHO; G.head = head; G.headFront = headFront; G.figure = figure; G.faceFeatures = features;
 G.wardrobe = WARD; G.look = LOOKJ; G.setLook = setLook; G.janaTop = () => { const sp = chosen(); return sp ? sp.c : null; };
 })();
