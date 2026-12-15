@@ -6,6 +6,9 @@
        o.bloom (how much glow), o.th (how bright a thing must be before it glows), o.vig (darkening at the corners),
        o.water = { y, shallow, deep, dens, caus, shafts, sun: [x, z] }   under water: y is the height of the surface in the scene
 
+   Under water the things themselves want different surfaces too (see `wet`, further down): k3.look.wet.mat(material, kind)
+   gives a material that is lit the way the sea lights things, and k3.look.wet.sea() the surface as seen from below.
+
    Where the browser cannot do this (no WebGL 2) the scene is drawn straight to the screen as before. */
 (() => {
 'use strict';
@@ -47,7 +50,7 @@ const mWater = mat(`varying vec2 vUv; uniform sampler2D t, td, tc; uniform mat4 
     float n = 0., reach = min(dist, far * .6), st = reach / 12., j = h(gl_FragCoord.xy + fract(time * 7.) * 37.);
     for (int i = 0; i < 12; i++) { float s = (float(i) + j) * st; vec3 q = eye + rd * s; float dep = y0 - q.y; if (dep < 0.) continue; vec2 u = (q.xz + sun * dep) * .045; float b = texture2D(tc, u * 2.3 + vec2(time * .011, -time * .007)).r * (.25 + 1.5 * texture2D(tc, u * .6 + vec2(-time * .003, time * .005) + .21).g);
       n += b * exp(-dep * .05) * exp(-s * dens * .6) * st; }
-    float toSun = max(0., dot(rd, normalize(vec3(sun.x, 1., sun.y)))); c += sunc * n * shafts * (.55 + 1.6 * toSun * toSun); gl_FragColor = vec4(c, 1.); }`,
+    float toSun = max(0., dot(rd, normalize(vec3(sun.x, 1., sun.y)))); c += sunc * n * shafts * (.55 + 1.6 * toSun * toSun); gl_FragColor = vec4(c, 1.); }`.replace('c = c * ext + wc * (1. - ext);', 'wc *= 1. + .45 * pow(max(0., dot(rd, normalize(vec3(sun.x, 1., sun.y)))), 3.); c = c * ext + wc * (1. - ext);'),
   { t: { value: null }, td: { value: null }, tc: { value: null }, inv: { value: new T3.Matrix4() }, cw: { value: new T3.Matrix4() }, eye: { value: new T3.Vector3() }, shallow: { value: new T3.Color() }, deep: { value: new T3.Color() }, sunc: { value: new T3.Color() }, sun: { value: new T3.Vector2() }, time: { value: 0 }, y0: { value: 10 }, dens: { value: .05 }, caus: { value: 1 }, shafts: { value: .05 }, far: { value: 100 } });
 
 /* the net of light itself, made once: red is the bright web that sunlight makes on a sea bed (the borders between scattered cells,
@@ -89,5 +92,150 @@ function render(scene, camera, o) {
     u = mOut.uniforms; u.t.value = src; u.tg.value = halves[0].texture; u.bloom.value = o.bloom == null ? DEF.bloom : o.bloom; u.vig.value = o.vig == null ? DEF.vig : o.vig; u.time.value = G.RM ? 0 : t; u.res.value.set(W, H); pass(mOut, null);
   } catch (err) { bad = true; console.warn('The finishing pass could not be used; scenes are drawn plainly.', err); r.setRenderTarget(null); r.render(scene, camera); }
 }
-k3.look = { render, DEF, get on() { return !bad; } };
+/* ------------------------------------------------------------------ under water, the things themselves
+   A surface under the sea is not painted a colour: sand lies in ripples, rock is crusted and furred with weed where the light
+   reaches it, and the sunlight on all of it comes down through the waves in a moving net, redder light first lost on the way.
+   wet.mat(material, kind) gives a copy of a material that is drawn that way. The kinds: 'plain', 'seabed' (sand, turning to rock
+   where the table of the bottom says so), 'rock', 'coral', 'soft' and 'kelp' (which also sway, by how far above the bottom each
+   point is), 'fish' (dark-backed, pale-bellied, and swimming with their bodies), 'beast' (mottled), and 'body' (lit by the sea,
+   otherwise left alone). wet.sea() is the surface from underneath: straight up, a round window of sky with the sun broken up in
+   it; further out, where light cannot get through, a mirror of the deep. */
+const WU = { wetT: { value: null }, wetC: { value: null }, wetH: { value: null }, wetO: { value: new T3.Vector3() }, wetA: { value: new T3.Vector3(.07, .022, .012) }, wetS: { value: new T3.Vector4(.1, 13, 0, 262) }, wetN: { value: 2 }, wetSun: { value: new T3.Vector2() } };
+const KIND = { plain: 0, seabed: 1, rock: 2, coral: 3, soft: 4, kelp: 5, fish: 6, beast: 7, body: 8 };
+const W_PARS = `varying vec3 wPos; varying vec3 wNor; varying vec3 oPos; varying vec3 oNor;
+uniform sampler2D wetH; uniform vec3 wetO; uniform vec4 wetS; uniform float wetN;
+vec2 whm(vec2 xz) { vec2 g = clamp((vec2(xz.x, -xz.y) / wetS.w * .5 + .5) * (wetN - 1.), vec2(0.), vec2(wetN - 1.001)); ivec2 i = ivec2(floor(g)); vec2 f = fract(g);
+  vec4 a = texelFetch(wetH, i, 0), b = texelFetch(wetH, i + ivec2(1, 0), 0), c = texelFetch(wetH, i + ivec2(0, 1), 0), d = texelFetch(wetH, i + ivec2(1, 1), 0), m = mix(mix(a, b, f.x), mix(c, d, f.x), f.y); return vec2((m.r * 65280. + m.g * 255.) / 100., m.b); }
+`;
+const W_FRAG = `uniform sampler2D wetT, wetC; uniform vec3 wetA; uniform vec2 wetSun; uniform float wetF, wetL;
+vec4 wtri(vec3 p, vec3 w, float s) { return texture2D(wetT, p.zy * s) * w.x + texture2D(wetT, p.xz * s) * w.y + texture2D(wetT, p.xy * s) * w.z; }
+vec3 wbump(vec3 p, vec3 w, float s) { vec2 a = texture2D(wetT, p.zy * s).xy - .5, b = texture2D(wetT, p.xz * s).xy - .5, c = texture2D(wetT, p.xy * s).xy - .5; return vec3(0., a.y, a.x) * w.x + vec3(b.x, 0., b.y) * w.y + vec3(c.x, c.y, 0.) * w.z; }
+float wnet(vec2 p, float t) { vec2 w = vec2(sin(p.y * .09 + t * .7), cos(p.x * .08 - t * .6)) * .05; float a = texture2D(wetC, p * .034 + w + vec2(t * .012, t * .008)).r, b = texture2D(wetC, p * .023 - w * 1.3 + vec2(-t * .01, t * .013) + .37).r; return a * b * 2.6 + (a + b) * .55; }
+vec3 wrock(vec3 base, vec3 mp, vec3 mn, vec4 t1, vec4 t2, vec4 t3) {
+  vec3 c = base * (.5 + 1. * t2.b) * (.75 + .5 * t1.b); c *= .88 + .12 * sin(mp.y * 1.1 + t3.b * 9.); float up = smoothstep(.2, .8, mn.y);
+  c = mix(c, vec3(.3, .16, .2) * (.6 + .8 * t1.b), smoothstep(.55, .63, t3.a + (t2.b - .5) * .3) * .7);                 /* a pink-mauve crust */
+  c = mix(c, vec3(.12, .15, .055) * (.5 + 1. * t1.b), up * smoothstep(.44, .6, t2.a) * .8);                          /* weed, where the light falls */
+  c = mix(c, vec3(.47, .41, .29) * (.8 + .3 * t1.b), up * smoothstep(.46, .26, t2.b) * .6); return c; }               /* sand settled in the hollows */
+`;
+const W_COLOUR = `
+#if WET >= 6
+  vec3 mp = oPos, mn = normalize(oNor);
+#else
+  vec3 mp = (wPos - wetO) / wetS.x, mn = normalize(wNor);
+#endif
+  vec3 ww = pow(abs(mn), vec3(4.)); ww /= ww.x + ww.y + ww.z; vec3 wbmp = vec3(0.), wc0 = diffuseColor.rgb; float wcav = 1.;
+#if WET == 0
+  { vec4 t1 = wtri(mp, ww, .21), t2 = wtri(mp, ww, .043); vec3 c = wc0 * (.65 + .6 * t2.b) * (.85 + .3 * t1.b); diffuseColor.rgb = mix(c, c * vec3(.5, .72, .45), smoothstep(.3, .9, mn.y) * smoothstep(.42, .6, t2.a) * .55); wbmp = wbump(mp, ww, .21) * .8; }
+#elif WET == 1
+  { vec4 t1 = wtri(mp, ww, .21), t2 = wtri(mp, ww, .043), t3 = wtri(mp + 31., ww, .0113); float rk = smoothstep(.3, .6, whm(mp.xz).y + (1. - mn.y) * 1.3 + (t2.b - .5) * .5);
+    float rph = dot(mp.xz + (vec2(t3.b, t3.a) - .5) * 34., vec2(.83, .55)) * 2.5 + t2.a * 3.;
+    vec3 sand = wc0 * (.8 + .34 * t1.b) * (.93 + .07 * sin(rph)) * (.82 + .36 * t3.b); sand = mix(sand, sand * vec3(.5, .47, .45), smoothstep(.69, .77, t1.a) * .6);
+    diffuseColor.rgb = mix(sand, wrock(vec3(.17, .155, .135), mp, mn, t1, t2, t3), rk);
+    wbmp = mix(wbump(mp, ww, .21) * .6 + vec3(.83, 0., .55) * cos(rph) * .26, wbump(mp, ww, .21) * 1.4 + wbump(mp, ww, .043) * 2.2, rk); wcav = mix(1., .5 + .7 * t2.b, rk); }
+#elif WET == 2
+  { vec4 t1 = wtri(mp, ww, .21), t2 = wtri(mp, ww, .043), t3 = wtri(mp + 31., ww, .0113); diffuseColor.rgb = wrock(wc0, mp, mn, t1, t2, t3); wbmp = wbump(mp, ww, .21) * 1.4 + wbump(mp, ww, .043) * 2.2; wcav = .5 + .7 * t2.b; }
+#elif WET == 3
+  { vec4 t1 = wtri(mp, ww, .5), t2 = wtri(mp, ww, .06); diffuseColor.rgb = wc0 * (.55 + .9 * t1.b) * (.8 + .4 * t2.b) * mix(.72, 1.22, smoothstep(-.3, .9, mn.y)); wbmp = wbump(mp, ww, .5) * 1.6; wcav = .7 + .4 * t1.b; }
+#elif WET == 4 || WET == 5
+  { vec4 t1 = wtri(mp, ww, .3); diffuseColor.rgb = wc0 * (.6 + .8 * t1.b); }
+#elif WET == 6
+  { vec4 t1 = wtri(mp, ww, .9); vec3 c = wc0 * (.75 + .5 * t1.b) * mix(1., .5, smoothstep(.15, .9, mn.y)); diffuseColor.rgb = mix(c, vec3(.6, .65, .66), smoothstep(-.1, -.85, mn.y) * .5); }
+#elif WET == 7
+  { vec4 t1 = wtri(mp, ww, .33), t2 = wtri(mp, ww, .09); diffuseColor.rgb = wc0 * (.62 + .76 * t1.b) * (.8 + .4 * t2.b); }
+#endif
+`;
+const W_NORMAL = `
+#if WET < 6
+  { vec3 n2 = normalize((viewMatrix * vec4(normalize(normalize(wNor) + wbmp), 0.)).xyz); normal = gl_FrontFacing ? n2 : -n2; }
+#endif
+`;
+const W_LIGHT = `
+  { float wd = max(0., wetS.y - wPos.y); vec3 wab = mix(vec3(1.), exp(-wd * wetA), wetF);
+    float wcf = mix(1., .42 + 1.9 * wnet((wPos.xz + wetSun * wd) / wetS.x, wetS.z), exp(-wd * .035) * mix(.45, 1., wetF));
+    reflectedLight.directDiffuse *= wab * wcf * wetL; reflectedLight.directSpecular *= wab * wcf * wetL; irradiance *= mix(vec3(1.), exp(-wd * wetA * .6), wetF) * wcav; }
+#if WET == 8
+  irradiance = mix(irradiance, vec3(dot(irradiance, vec3(.3333))) * vec3(1.05, 1., .95), .7);                        /* a person keeps her own colouring: the blue of the water is not laid over her skin */
+#endif
+`;
+const W_VNORMAL = `
+  oNor = objectNormal; oPos = position; { vec3 n0 = objectNormal;
+#ifdef USE_INSTANCING
+    n0 = mat3(instanceMatrix) * n0;
+#endif
+    wNor = normalize(mat3(modelMatrix) * n0); }
+`;
+const W_VBEGIN = `
+#if WET == 6
+  { float ph = 0.;
+#ifdef USE_INSTANCING
+    ph = instanceMatrix[3].x * .7 + instanceMatrix[3].z * .9;
+#endif
+    transformed.x += sin(transformed.z * 1.2 + wetS.z * 9. + ph) * .1 * max(0., .4 - transformed.z); }
+#endif
+`;
+const W_VPROJECT = `
+  vec4 wp = vec4(transformed, 1.);
+#ifdef USE_INSTANCING
+  wp = instanceMatrix * wp;
+#endif
+  wp = modelMatrix * wp;
+#if WET == 4 || WET == 5
+  { vec3 mp = (wp.xyz - wetO) / wetS.x; float hh = max(0., mp.y - whm(mp.xz).x), t = wetS.z;
+#if WET == 4
+    float bend = hh * hh / (hh + 8.) * .1;
+#else
+    float bend = hh * hh / (hh + 30.) * .15;
+#endif
+    wp.xz += wetS.x * bend * vec2(sin(t * .9 + mp.x * .05 + mp.z * .04 - hh * .06), cos(t * .7 + mp.x * .045 - mp.z * .06 - hh * .05) * .8); }
+#endif
+  wPos = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+`;
+/* the grain of things, made once and laid over everything from three sides: red and green say which way the surface tips, blue
+   is how high it stands (lumps, with pores in them), and the last is a slow blotchiness, for crusts and patches of weed */
+function grain() {
+  const N = 256, rnd = G.R(9127), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N), D = im.data, H = new Float32Array(N * N);
+  const lat = P => { const v = new Float32Array(P * P); for (let i = 0; i < P * P; i++) v[i] = rnd(); return (x, y) => { x *= P; y *= P; const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), a = v[(j % P) * P + i % P], b = v[(j % P) * P + (i + 1) % P], d = v[((j + 1) % P) * P + i % P], e = v[((j + 1) % P) * P + (i + 1) % P]; return a + (b - a) * sx + (d - a) * sy + (a - b - d + e) * sx * sy; }; };
+  const o = [lat(4), lat(8), lat(16), lat(32), lat(64)], lo = [lat(3), lat(6), lat(12)], C = 14, px = []; for (let i = 0; i < C * C; i++) px.push([(i % C + rnd()) / C, (Math.floor(i / C) + rnd()) / C]);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N; let h = .42 * o[0](u, v) + .24 * o[1](u, v) + .15 * o[2](u, v) + .11 * o[3](u, v) + .08 * o[4](u, v); h = h * .75 + .25 * (1 - Math.abs(2 * o[1](u + .31, v + .17) - 1));
+    let a = 9; const ci = Math.floor(u * C), cj = Math.floor(v * C); for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const q = px[((cj + dj + C) % C) * C + (ci + di + C) % C]; let dx = Math.abs(u - q[0]), dy = Math.abs(v - q[1]); dx = Math.min(dx, 1 - dx); dy = Math.min(dy, 1 - dy); a = Math.min(a, dx * dx + dy * dy); }
+    H[y * N + x] = h - .16 * Math.max(0, 1 - Math.sqrt(a) * C * 2.6); }
+  let mn = 9, mx = -9; for (const h of H) { mn = Math.min(mn, h); mx = Math.max(mx, h); }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = (y * N + x) * 4, at = (i, j) => H[((j + N) % N) * N + (i + N) % N], u = x / N, v = y / N, b = .5 * lo[0](u, v) + .32 * lo[1](u, v) + .18 * lo[2](u, v);
+    D[k] = clamp(128 + (at(x + 1, y) - at(x - 1, y)) * 900, 0, 255); D[k + 1] = clamp(128 + (at(x, y + 1) - at(x, y - 1)) * 900, 0, 255); D[k + 2] = (H[y * N + x] - mn) / (mx - mn) * 255; D[k + 3] = clamp((b - .5) * 2.1 + .5, 0, 1) * 255; }
+  const t = new T3.DataTexture(new Uint8Array(D.buffer), N, N, T3.RGBAFormat); t.wrapS = t.wrapT = T3.RepeatWrapping; t.minFilter = T3.LinearMipmapLinearFilter; t.magFilter = T3.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+const { clamp } = G;
+const wetKit = {
+  U: WU, KIND,
+  /* the table of the bottom: n by n heights h (in the model's units, across ±s) and, in k, how rocky each is (a digit, 0 to 9) */
+  bottom(n, s, h, k) { const d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const v = clamp(Math.round(h[i] * 100), 0, 65535); d[i * 4] = v >> 8; d[i * 4 + 1] = v & 255; d[i * 4 + 2] = k ? (k.charCodeAt(i) - 48) * 28 : 0; d[i * 4 + 3] = 255; }
+    if (WU.wetH.value) WU.wetH.value.dispose(); const t = new T3.DataTexture(d, n, n, T3.RGBAFormat); t.minFilter = t.magFilter = T3.NearestFilter; t.needsUpdate = true; WU.wetH.value = t; WU.wetN.value = n; WU.wetS.value.w = s; },
+  /* each frame: the scale of the model, where its origin is, how high the surface, the hour, and which way the sun's light leans */
+  set(K, root, y, time, sun) { if (!WU.wetT.value) WU.wetT.value = grain(); if (!caust) caust = ripple(); WU.wetC.value = caust; WU.wetS.value.x = K; WU.wetS.value.y = y; WU.wetS.value.z = time; WU.wetO.value.copy(root); WU.wetSun.value.set(sun[0], sun[1]); },
+  mat(src, kind, f, l) {
+    const m = src.clone(), n = KIND[kind] == null ? 0 : KIND[kind], own = { value: f == null ? 1 : f }, sun = { value: l == null ? 1 : l }; m.userData = Object.assign({}, src.userData, { wet: kind }); m.extensions = { derivatives: true };
+    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, WU, { wetF: own, wetL: sun }); const D = '#define WET ' + n + '\n';
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + D + W_PARS).replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n' + W_VNORMAL).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + W_VBEGIN).replace('#include <project_vertex>', W_VPROJECT);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + D + W_PARS + W_FRAG).replace('#include <color_fragment>', '#include <color_fragment>\n' + W_COLOUR).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + W_NORMAL).replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + W_LIGHT); if (n === 6) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = .4;'); };
+    m.customProgramCacheKey = () => 'wet' + n; m.needsUpdate = true; return m;
+  },
+  sea(o) {
+    o = o || {}; const col = c => new T3.Color(c).convertSRGBToLinear();
+    return new T3.ShaderMaterial({ side: T3.DoubleSide, uniforms: { wetT: WU.wetT, wetS: WU.wetS, sunDir: { value: new T3.Vector3(o.sun ? o.sun[0] : .2, 1, o.sun ? o.sun[1] : -.4).normalize() }, sky: { value: col(o.sky || '#8fd0f0') }, skyH: { value: col(o.skyH || '#d8f2f8') }, deep: { value: col(o.deep || '#0a4a70') }, lit: { value: col(o.lit || '#2a8ab0') } },
+      vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vW; uniform sampler2D wetT; uniform vec4 wetS; uniform vec3 sunDir, sky, skyH, deep, lit;
+        void main() { vec3 v = normalize(vW - cameraPosition); vec2 p = vW.xz / wetS.x; float t = wetS.z, far = length(vW - cameraPosition) / wetS.x;
+          vec2 g = (texture2D(wetT, p * .011 + t * vec2(.011, .006)).xy - .5) + (texture2D(wetT, p * .027 - t * vec2(.009, .013)).xy - .5) * .7 + (texture2D(wetT, p * .071 + t * vec2(-.012, .017)).xy - .5) * .4;
+          vec3 n = normalize(vec3(g.x * 2.4, -1., g.y * 2.4)); if (v.y < 0.) { gl_FragColor = vec4(sky, 1.); return; }
+          float ci = dot(-v, n), k = 1. - 1.777 * (1. - ci * ci), win = smoothstep(0., .1, k); vec3 r = refract(v, n, 1.333), rf = reflect(v, n);
+          float s = max(0., dot(r, sunDir)); vec3 up = mix(skyH, sky, smoothstep(0., .7, r.y)) * 1.5 + vec3(1., .96, .86) * (pow(s, 900.) * 60. + pow(s, 60.) * 1.6 + pow(s, 8.) * .5);
+          vec3 down = mix(lit, deep, smoothstep(-.05, -.6, rf.y)) * (.75 + .5 * g.x); vec3 c = mix(down, up, win * (1. - .5 * pow(1. - ci, 3.)));
+          gl_FragColor = vec4(c, 1.);
+          #include <tonemapping_fragment>
+          #include <encodings_fragment>
+        }` });
+  }
+};
+
+k3.look = { render, DEF, wet: wetKit, get on() { return !bad; } };
 })();

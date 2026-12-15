@@ -1,17 +1,19 @@
-/* The reef: under the yacht in the Bahamas, the two of them go for a swim. There is nothing to win. Hold (or W) to swim, slide (or
+/* The reef: off the coast of Mexico, under the little boat, the two of them go for a swim. There is nothing to win. Hold (or W) to swim, slide (or
    drag, or A and D) to steer, and go and see: turtles, a manta ray, shoals of fish, jellyfish, an octopus, a clam with a pearl
    in it, and somebody's treasure. Seven things to find, counted as she comes near them. The other one swims alongside.
-   The sea bed and everything on it is modelled in world/rooms/reef.py; look.js gives the water its haze, its rippling light
-   and its shafts of sun. A 3D-only place: where 3D is not available it says so. */
+   The sea bed and everything on it is modelled in world/rooms/reef.py; look.js gives the water its haze and its shafts of sun,
+   and gives everything under it the surfaces of the sea (sand in ripples, crusted rock, light that comes down in a moving net).
+   A 3D-only place: where 3D is not available it says so. */
 (() => {
 'use strict';
 const G = window.G; if (!G) return;
-const { lerp, clamp, sm, TAU, tone } = G, NAME = { f: 'Meher', j: 'Jana' }, OTHER = { f: 'j', j: 'f' }, SIDE = { L: 1, R: -1 }, HIP = 4.4, NECK = 4.75, HEAD_C = 2.45, HEAD_R = 2.6, SURF = 130, SUN = [.2, -.42];
+const { lerp, clamp, sm, TAU, tone } = G, NAME = { f: 'Meher', j: 'Jana' }, OTHER = { f: 'j', j: 'f' }, SIDE = { L: 1, R: -1 }, HIP = 4.4, NECK = 4.75, HEAD_C = 2.45, HEAD_R = 2.6, SURF = 130, SUN = [.2, -.42], BODYF = .4, BODYL = .5;
 const FINDS = [['turtle', 'A sea turtle'], ['manta', 'A manta ray'], ['jelly', 'Jellyfish'], ['octo', 'An octopus'], ['clam', 'A pearl'], ['chest', 'Treasure'], ['star', 'A starfish']];
 let U = null, R3 = null, active = false, me = 'j';
 const S = { found: new Set(), endT: -1, ended: false, joy: 0 }, P = { yaw: 0, pitch: 0, sp: 0, held: false, boost: false, idle: 0 }, keys = new Set(), ptrs = new Map(), coarse = matchMedia('(pointer:coarse)').matches;
-/* how high the sand is (the same sum as in reef.py) */
-const floorY = (x, z) => { const y = -z, e = Math.max(0, Math.hypot(x, y) / 210 - .62); return 12 + 6 * Math.sin(x * .021 + 1.3) * Math.cos(y * .017 + .4) + 3.2 * Math.sin(x * .047 + y * .039) + 2 * Math.cos(x * .09 - y * .07 + 2) + 414 * e * e; };
+/* how high the bottom is, from the table that comes with the model */
+let HM = null;
+const floorY = (x, z) => { if (!HM) return 12; const n = HM.n, g = v => clamp((v / HM.s * .5 + .5) * (n - 1), 0, n - 1.001), u = g(x), v = g(-z), i = u | 0, j = v | 0, fx = u - i, fy = v - j, h = HM.h, a = h[j * n + i], b = h[j * n + i + 1], c = h[(j + 1) * n + i], d = h[(j + 1) * n + i + 1]; return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
 
 function setStep() {
   if (!U) return; U.pills.count.textContent = `Found ${S.found.size} of ${FINDS.length}`; U.btn.swap.hidden = !R3; U.btn.swap.textContent = G.W < 520 ? 'Swap' : `Swim as ${NAME[OTHER[me]]}`; U.btn.swap.setAttribute('aria-label', `Swim as ${NAME[OTHER[me]]}`);
@@ -27,7 +29,7 @@ function rig(who) {
   for (const s of ['L', 'R']) { const up = put(N[p + 'arm' + s], g.body, SIDE[s] * 1.95, 3.4, 0), fo = put(N[p + 'fore' + s], up, 0, -2.2, 0); up.rotation.order = 'YXZ'; g.arm[s] = { up, fo }; g.leg[s] = put(N[p + 'leg' + s], root, SIDE[s] * .82, HIP, 0); }
   const c = document.createElement('canvas'); c.width = c.height = 256; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; tex.anisotropy = 4;
   const face = new T3.Mesh(new T3.SphereGeometry(HEAD_R * 1.014, 28, 20, Math.PI / 2 - 1, 2, Math.PI / 2 - 1, 2), new T3.MeshStandardMaterial({ map: tex, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  face.position.y = HEAD_C; face.scale.y = .97; face.renderOrder = 3; g.head.add(face); g.face = { g: c.getContext('2d'), tex, key: '' }; return g;
+  if (R.my.wet) face.material = R.my.wet.mat(face.material, 'body', BODYF, BODYL); face.position.y = HEAD_C; face.scale.y = .97; face.renderOrder = 3; g.head.add(face); g.face = { g: c.getContext('2d'), tex, key: '' }; return g;
 }
 function paintFace(who, g, expr, blink) {
   const key = expr + (blink ? 'b' : '') + (who === 'j' ? JSON.stringify(G.look) : ''); if (g.face.key === key) return; g.face.key = key;
@@ -51,22 +53,27 @@ function swim(who, pos, fwd, sp, t, dt) {
 
 function set3() {
   const R = R3, my = R.my, T3 = R.T3, N = R.named, col = c => new T3.Color(c).convertSRGBToLinear(), V = (x, y, z) => new T3.Vector3(x || 0, y || 0, z || 0), parts = o => (o.isMesh ? [o] : o.children.filter(c => c.isMesh));
-  R.relight(1); R.tap = null; R.miss = null;
-  for (const m of R.mats) { if (m.name === 'plain_dcab82' || m.name === 'plain_f7d7bf') { m.roughness = .8; m.emissive.copy(m.color).multiplyScalar(.1); }                 /* skin keeps its own colour in the shade */
+  R.relight(1); R.tap = null; R.miss = null; HM = R.data.hmap || null;
+  const wet = G.k3.look && G.k3.look.wet;
+  /* every thing gets the surface of its kind (the bottom and the rocks are first smoothed over, so they read as worn stone) */
+  if (wet && HM && !my.seaMats) { my.wet = wet; my.seaMats = []; wet.bottom(HM.n, HM.s, HM.h, HM.k); const made = new Map(), kindOf = name => name === 'seabed' ? 'seabed' : /^(rocks|ruin)$/.test(name) ? 'rock' : name === 'coral' ? 'coral' : name === 'soft' ? 'soft' : name === 'kelp' ? 'kelp' : /^fish_/.test(name) ? 'fish' : /^(turtle|manta|octo)/.test(name) ? 'beast' : /^[fj]_|^pearl$/.test(name) ? 'body' : name === 'jelly' ? '' : 'plain';
+    for (const name in N) { const kind = kindOf(name); if (!kind) continue; for (const o of parts(N[name])) { const src = o.material, k = /^(metal|glow)_/.test(src.name) && kind === 'plain' ? 'body' : kind; if (/^glow_/.test(src.name) && name !== 'pearl') continue;
+      if (name === 'seabed' || name === 'rocks') o.geometry = G.k3.creased(o.geometry, 78); let m = made.get(src.uuid + k); if (!m) { m = wet.mat(src, k, /^[fj]_/.test(name) ? BODYF : 1, /^[fj]_/.test(name) ? BODYL : 1); made.set(src.uuid + k, m); my.seaMats.push(m); } o.material = m; } } }
+  for (const m of [...R.mats, ...(my.seaMats || [])]) { if (m.name === 'plain_dcab82' || m.name === 'plain_f7d7bf') { m.roughness = .8; m.emissive.copy(m.color).multiplyScalar(.1); }                 /* skin keeps its own colour in the shade */
     else if (/^plain_(17141d|241c24)$/.test(m.name)) { m.color.copy(col('#2c2735')); m.roughness = .34; m.emissive.copy(col('#17141d')).multiplyScalar(.5); }
     else if (/^plain_(4e4a66|5c3725|8a5632|b47a44|deaa70)$/.test(m.name)) { m.roughness = .4; m.emissive.copy(m.color).multiplyScalar(.3); }
     else if (m.name === 'plain_7a2a5b' || m.name === 'plain_5a1e44') { const c = G.janaTop(); m.color.copy(col(c ? (m.name === 'plain_7a2a5b' ? c.top : c.leg || c.dark || c.top) : '#' + m.name.slice(6))); }      /* Jana swims in whatever she chose in the wardrobe */
     else if (m.name === 'glow_ff9fd8') { m.transparent = true; m.opacity = .86; } }
-  /* the picture's finish: thick blue-green water, light crawling over the sand, shafts of sun */
-  R.look = { bloom: .5, th: .93, vig: .34, water: { y: R.root.position.y + SURF * R.K, shallow: '#46c2d4', deep: '#0b5788', sunc: '#e6fff2', dens: .072, caus: .5, shafts: .05, sun: SUN, far: 70 } };
-  R.camera.near = .2; R.camera.far = 90; R.sun.shadow.radius = 5; R.hemi.intensity = .6; R.sun.intensity = .48; R.hemi.color.set('#f6fbf8'); R.hemi.groundColor.set('#a9cccb'); R.sun.position.set(SUN[0], 1, SUN[1]).multiplyScalar(90).add(R.root.position);      /* the sun is ahead of where she starts, so its light comes down towards the view */
+  /* the picture's finish: clear blue water that thickens with distance, and shafts of sun (the light on things is their own affair) */
+  R.look = { bloom: .42, th: .9, vig: .3, water: { y: R.root.position.y + SURF * R.K, shallow: '#2c94d6', deep: '#083f78', sunc: '#e2f2ff', dens: .058, caus: wet ? 0 : .5, shafts: .068, sun: SUN, far: 70 } };
+  R.camera.near = .2; R.camera.far = 90; R.sun.shadow.radius = 4; R.hemi.intensity = wet ? .62 : .6; R.sun.intensity = wet ? 1.5 : .48; R.hemi.color.set(wet ? '#a4d2f2' : '#f6fbf8'); R.hemi.groundColor.set(wet ? '#4f84a0' : '#a9cccb'); R.sun.position.set(SUN[0], 1, SUN[1]).multiplyScalar(90).add(R.root.position);      /* the sun is ahead of where she starts, so its light comes down towards the view */
   if (my.made) return; my.made = true; const rnd = G.R(2718);
   my.T = { up: V(0, 1, 0), r: V(), x: V(), z: V(), h: V(), a: V(), b: V(), c: V(), m: new T3.Matrix4(), qp: new T3.Quaternion(), qu: new T3.Quaternion(), q: new T3.Quaternion(), e: new T3.Euler(0, 0, 0, 'YXZ'), s: V(1, 1, 1) };
   my.start = R.at('start'); my.pos = my.start.clone(); my.f = V(0, 0, -1); my.camL = null; my.lookL = V(); my.mpos = my.start.clone(); my.mpos.x += 12; my.mvel = V(); my.mf = V(0, 0, -1); my.rig = { f: rig('f'), j: rig('j') }; my.rocks = R.data.rocks || [];
   /* the surface from underneath, and the sun through it */
-  const sea = new T3.Mesh(new T3.PlaneGeometry(4000, 4000).rotateX(Math.PI / 2), new T3.MeshBasicMaterial({ color: col('#a6ecee'), toneMapped: false })); sea.position.y = SURF; R.root.add(sea);
+  const sea = new T3.Mesh(new T3.PlaneGeometry(4000, 4000).rotateX(Math.PI / 2), wet ? wet.sea({ sun: SUN, deep: '#084478', lit: '#2684c0' }) : new T3.MeshBasicMaterial({ color: col('#a6ecee'), toneMapped: false })); sea.position.y = SURF; R.root.add(sea);
   const sc = document.createElement('canvas'); sc.width = sc.height = 128; { const g = sc.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,240,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
-  const dot = new T3.CanvasTexture(sc); my.sun = new T3.Mesh(new T3.PlaneGeometry(150, 150).rotateX(Math.PI / 2), new T3.MeshBasicMaterial({ map: dot, transparent: true, depthWrite: false, blending: T3.AdditiveBlending, toneMapped: false })); my.sun.position.y = SURF - .6; my.sun.renderOrder = 4; R.root.add(my.sun);
+  const dot = new T3.CanvasTexture(sc); my.sun = new T3.Mesh(new T3.PlaneGeometry(150, 150).rotateX(Math.PI / 2), new T3.MeshBasicMaterial({ map: dot, transparent: true, depthWrite: false, blending: T3.AdditiveBlending, toneMapped: false })); my.sun.position.y = SURF - .6; my.sun.renderOrder = 4; my.sun.visible = !wet; R.root.add(my.sun);
   /* specks adrift in the water, kept round wherever the view is */
   const n = 340, pa = new Float32Array(n * 3); my.snow0 = Array.from({ length: n * 3 }, () => rnd() * 120); const sg = new T3.BufferGeometry(); sg.setAttribute('position', new T3.BufferAttribute(pa, 3));
   my.snow = new T3.Points(sg, new T3.PointsMaterial({ map: dot, size: .11, color: 0xe6fbff, transparent: true, opacity: .5, depthWrite: false })); my.snow.frustumCulled = false; my.snow.renderOrder = 5; R.root.add(my.snow);
@@ -76,10 +83,10 @@ function set3() {
     o.fl = ['L', 'R'].map(s => { const f = take('turtle_f' + s, i); f.position.set(SIDE[s] * 3.4, 0, 3); g.add(f); return f; }); o.hd = ['L', 'R'].map(s => { const f = take('turtle_h' + s, i); f.position.set(SIDE[s] * 3, -.2, -4); g.add(f); return f; }); R.root.add(g); o.g = g; return o; });
   { const g = new T3.Group(); g.rotation.order = 'YXZ'; g.scale.setScalar(1.7); g.add(take('manta_body')); my.manta = { g, w: ['L', 'R'].map(s => { const w = take('manta_w' + s); w.position.set(SIDE[s] * 3.2, 0, 0); g.add(w); return w; }) }; R.root.add(g); }
   /* jellyfish, each its own colour */
-  my.jellies = ['#ff9fd8', '#a9b6ff', '#9af0e2', '#ffc9a0', '#d9a6ff', '#ff9fd8', '#a9b6ff', '#9af0e2', '#ffe0f2'].map((c, i) => { const o = take('jelly', i); for (const m of parts(o)) if (/^glow_/.test(m.material.name)) { m.material = m.material.clone(); m.material.color.copy(col(c)).multiplyScalar(.7); m.material.emissive.copy(col(c)); m.material.emissiveIntensity = .42; m.material.transparent = true; m.material.opacity = .84; }
+  my.jellies = ['#f4c4e6', '#c4d0ff', '#c4eee8', '#ffdcc4', '#dcc8ff', '#f4c4e6', '#c4d0ff', '#c4eee8', '#f6e6f0'].map((c, i) => { const o = take('jelly', i); for (const m of parts(o)) if (/^glow_/.test(m.material.name)) { m.material = m.material.clone(); m.material.color.copy(col(c)).multiplyScalar(.7); m.material.emissive.copy(col(c)); m.material.emissiveIntensity = .3; m.material.transparent = true; m.material.opacity = .72; }
     const a = rnd() * TAU, d = i < 5 ? 26 + rnd() * 30 : 60 + rnd() * 110; o.scale.setScalar(.9 + rnd() * .9); R.root.add(o); return { o, s: o.scale.x, at: i < 5 ? V(-20 + Math.cos(a) * d, 0, -130 + Math.sin(a) * d) : V(Math.cos(a) * d, 0, Math.sin(a) * d), y: 62 + rnd() * 40, ph: rnd() * 6 }; });
   /* fish, in shoals that circle a place and scatter a little when she comes through */
-  my.shoals = [['fish_a', 34, [0, 52, -30], 44, 14], ['fish_b', 30, [-88, 34, -2], 26, 10], ['fish_c', 22, [98, 30, -74], 24, 8], ['fish_a', 26, [122, 52, 62], 26, 12], ['fish_b', 30, [-140, 50, -10], 30, 16], ['fish_c', 20, [-40, 28, 72], 18, 7], ['fish_b', 24, [30, 44, 110], 30, 9], ['fish_a', 22, [-112, 30, -92], 22, 8]].map(([kind, n, c, r, h], k) => {
+  my.shoals = [['fish_a', 34, [0, 58, -30], 46, 12], ['fish_b', 26, [-88, 34, -2], 26, 10], ['fish_c', 24, [98, 32, -74], 24, 8], ['fish_a', 26, [122, 60, 62], 28, 12], ['fish_c', 26, [-140, 50, -10], 30, 16], ['fish_b', 18, [-40, 30, 72], 18, 7], ['fish_d', 130, [18, 62, 70], 24, 9], ['fish_d', 110, [-74, 44, 98], 22, 8], ['fish_d', 90, [110, 50, -40], 22, 9], ['fish_e', 5, [10, 50, -24], 40, 6], ['fish_e', 3, [-120, 46, -126], 24, 5]].map(([kind, n, c, r, h], k) => {
     const meshes = parts(N[kind]).map(m => { const im = new T3.InstancedMesh(m.geometry, m.material, n); im.castShadow = true; im.frustumCulled = false; R.root.add(im); return im; }); N[kind].visible = false;
     return { meshes, n, c: V(...c), r, h, k, dir: k % 2 ? 1 : -1, open: 1, at: V(), fish: Array.from({ length: n }, () => ({ a: rnd() * TAU, rr: .45 + rnd() * .55, hh: rnd() - .5, sp: .75 + rnd() * .5, s: .8 + rnd() * .7, ph: rnd() * 6 })) }; });
   my.lid = N.chest_lid; my.lid0 = my.lid.quaternion.clone(); my.top = N.clam_top; my.open = { chest: 0, clam: 0 };
@@ -104,6 +111,7 @@ function found(k, at) {
 }
 function update(dt) {
   const R = R3, my = R.my, T = my.T, t = G.time, still = G.RM ? 0 : 1, K = k => keys.has(k);
+  if (my.wet) my.wet.set(R.K, R.root.position, R.root.position.y + SURF * R.K, G.RM ? 0 : t, SUN);
   /* the swimmer */
   const turn = (K('d') || K('arrowright') ? 1 : 0) - (K('a') || K('arrowleft') ? 1 : 0), go = P.held || K('w') || K('arrowup') ? 1 : K('s') || K('arrowdown') ? -.45 : 0, rise = (K('e') || K(' ') ? 1 : 0) - (K('q') || K('c') ? 1 : 0), fast = P.boost || K('shift');
   P.yaw += turn * dt * 1.5; if (!go && !rise && !turn) { P.idle += dt; if (P.idle > 1.2 && !S.noturn) P.pitch = lerp(P.pitch, 0, 1 - Math.exp(-dt * 1.2)); } else P.idle = 0;
@@ -125,7 +133,7 @@ function update(dt) {
     q.fl[0].rotation.z = fl * .55; q.fl[1].rotation.z = -fl * .55; q.fl[0].rotation.y = -Math.cos(t * 2.1 + i * 2) * .2 * still; q.fl[1].rotation.y = -q.fl[0].rotation.y; q.hd[0].rotation.z = -fl * .2; q.hd[1].rotation.z = fl * .2; });
   { const a = t * .055 * still + 1, g = my.manta.g, fl = Math.sin(t * 1.5) * still; g.position.set(Math.cos(a) * 128, 86 + Math.sin(a * 3) * 10 + fl * 1.2, Math.sin(a) * 118); g.rotation.set(-Math.cos(a * 3) * .1, Math.atan2(-Math.sin(a) * 128, Math.cos(a) * 118), .18); my.manta.w[0].rotation.z = fl * .42; my.manta.w[1].rotation.z = -fl * .42; }
   for (const j of my.jellies) { const b = Math.sin(t * 1.6 + j.ph) * still, y = j.y + Math.sin(t * .23 + j.ph) * 9 * still; j.o.position.set(j.at.x + Math.sin(t * .1 + j.ph) * 6 * still, y, j.at.z + Math.cos(t * .13 + j.ph) * 6 * still); j.o.scale.set(j.s * (1 + b * .13), j.s * (1 - b * .12), j.s * (1 + b * .13)); j.o.rotation.z = Math.sin(t * .4 + j.ph) * .12 * still; }
-  for (const s of my.shoals) { const k = s.k; s.at.set(s.c.x + Math.sin(t * .11 + k) * 12 * still, s.c.y + Math.sin(t * .17 + k * 2) * 4 * still, s.c.z + Math.cos(t * .09 + k) * 12 * still); s.open = lerp(s.open, s.at.distanceTo(p) < s.r + 8 ? 1.7 : 1, 1 - Math.exp(-dt * 2));
+  for (const s of my.shoals) { if (!s.fish) continue; const k = s.k; s.at.set(s.c.x + Math.sin(t * .11 + k) * 12 * still, s.c.y + Math.sin(t * .17 + k * 2) * 4 * still, s.c.z + Math.cos(t * .09 + k) * 12 * still); s.open = lerp(s.open, s.at.distanceTo(p) < s.r + 8 ? 1.7 : 1, 1 - Math.exp(-dt * 2));
     s.fish.forEach((f, i) => { const a = f.a + t * .5 * f.sp * s.dir * still, rr = s.r * f.rr * s.open, x = s.at.x + Math.cos(a) * rr, z = s.at.z + Math.sin(a) * rr * .8, y = Math.max(s.at.y + f.hh * s.h * s.open + Math.sin(t * 1.3 + f.ph) * 1.2 * still, floorY(x, z) + 3);
       T.a.set(x, y, z); T.e.set(0, Math.atan2(-Math.sin(a) * s.dir, Math.cos(a) * .8 * s.dir) + Math.sin(t * 9 * f.sp + f.ph) * .22 * still, 0); T.q.setFromEuler(T.e); T.s.setScalar(f.s); T.m.compose(T.a, T.q, T.s); for (const im of s.meshes) im.setMatrixAt(i, T.m); });
     for (const im of s.meshes) im.instanceMatrix.needsUpdate = true; }
@@ -149,7 +157,7 @@ function frame(dt) {
   if (!R3) { const g = G.cx; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0b4a70'; g.fillRect(0, 0, G.cv.width, G.cv.height); if (G.room3 && G.room3.ready('reef')) open3(); return; }
   update(Math.min(dt, .05)); R3.frame(dt);
 }
-function open3() { R3 = G.room3 ? G.room3.open('reef', 'Under the sea in the Bahamas: sand, rocks and bright coral in blue-green water, with shafts of sunlight coming down. Jana and Meher are swimming. Hold the W key or press on the picture to swim, and steer with A and D or by dragging.') : null; if (R3) { set3(); reset(); layout(); tone(392, .6, 'sine', .04); tone(523, .7, 'sine', .035, .12); } setStep(); }
+function open3() { R3 = G.room3 ? G.room3.open('reef', 'Under the sea off Mexico: rippled sand, rocks grown over with coral, and old stone steps in clear blue water, with sunlight coming down. Jana and Meher are swimming. Hold the W key or press on the picture to swim, and steer with A and D or by dragging.') : null; if (R3) { set3(); reset(); layout(); tone(392, .6, 'sine', .04); tone(523, .7, 'sine', .035, .12); } setStep(); }
 function build() {
   U = G.room3.ui('rf', { pills: ['count'], bar: [['swap', 'Swim as Meher']], end: [['again', 'Keep swimming'], ['back', 'Back to the map', true]] }); U.end.h.textContent = 'The reef'; U.end.p.textContent = 'All seven found.'; U.bar.style.alignContent = 'flex-end';
   U.btn.swap.addEventListener('click', () => { U.btn.swap.blur(); me = OTHER[me]; if (R3) { const my = R3.my, a = my.pos.clone(); my.pos.copy(my.mpos); my.mpos.copy(a); my.camL = null; my.rig.f.st.wave = my.rig.j.st.wave = 0; } tone(660, .1, 'sine', .05); tone(880, .14, 'sine', .04, .08); setStep(); });
