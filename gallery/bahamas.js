@@ -11,6 +11,36 @@ const P4 = a => a.map(hex), KT = [0, .55, .82, 1];
 const k4 = (k, t) => { for (let i = 0; i < 3; i++) if (t <= KT[i + 1]) return mix(k[i], k[i + 1], sm((t - KT[i]) / (KT[i + 1] - KT[i]))); return k[3]; };
 const SKY = { top: P4(['#2f7fd6', '#3f78c8', '#5d6fc0', '#0e1638']), mid: P4(['#7fc0ee', '#9fc0e4', '#c79ad0', '#1c2a5c']), hor: P4(['#dff3f6', '#fbe2b8', '#ffc2b0', '#38447a']) };
 const SEA = { a: P4(['#7fe0d6', '#86d2c6', '#c7a0c4', '#24467a']), b: P4(['#1f9fb8', '#2a8fae', '#3a6f9c', '#0c1c3c']) };
+const SEA3 = { sh: P4(['#74ecdc', '#8ae2cc', '#e2b4c8', '#2a5a84']), mid: P4(['#1fb6cc', '#32acbc', '#7c8ab8', '#12305c']), deep: P4(['#0e7cbc', '#1c74a6', '#3c5a94', '#081838']), foam: P4(['#ffffff', '#fff4e2', '#ffe4de', '#8a98c8']),
+  sun: P4(['#fff4d8', '#ffd49a', '#ffa890', '#3a4878']), cloud: P4(['#ffffff', '#fff0d6', '#ffb4a6', '#2c3662']), cloudD: P4(['#c4d6e6', '#e2b88e', '#ae6c9e', '#141a38']) };
+const SEA_V = 'varying vec3 vW; varying vec2 vP; void main() { vP = vec2(position.x, -position.z); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
+const SEA_F = `uniform float uTime, uK, uChop, uRefl, uCaus; uniform sampler2D uShore, uGrain; uniform vec4 uBox; uniform vec2 uLoHi; uniform vec3 uSun, uSunC, uTop, uHor, uShallow, uMid, uDeep, uFoam, uHaze; varying vec3 vW; varying vec2 vP;
+float sandH(vec2 p) { vec2 uv = (p - uBox.xy) * uBox.zw; float h = mix(uLoHi.x, uLoHi.y, texture2D(uShore, clamp(uv, 0., 1.)).r), o = max(max(-uv.x, uv.x - 1.), max(-uv.y, uv.y - 1.)); return mix(h, -3.3, smoothstep(0., .04, o)); }
+void main() { vec2 p = vP; float lvl = .05 * sin(uTime * .9 + p.x * .21 + p.y * .13) + .03 * sin(uTime * 1.6 - p.x * .47 + p.y * .31), depth = lvl - sandH(p); if (depth < -.012) discard;
+  vec3 v = normalize(cameraPosition - vW); float dist = length(cameraPosition - vW) / uK, fine = smoothstep(120., 30., dist);
+  vec2 a = texture2D(uGrain, p * .03 + uTime * vec2(.006, .012)).rg - .5, b = texture2D(uGrain, p * .1 + uTime * vec2(-.011, .016)).rg - .5, c = texture2D(uGrain, p * .31 + uTime * vec2(.022, .026)).rg - .5;
+  vec2 t = (a + b * .7 + c * .5 * fine) * uChop * smoothstep(0., .5, depth); vec3 n = normalize(vec3(t.x, 1., -t.y));
+  float cs = max(dot(n, v), 0.), F = min(.02 + .98 * pow(1. - cs, 5.), .5); vec3 r = reflect(-v, n); r.y = abs(r.y);
+  vec3 sky = mix(uHor, uTop, pow(r.y, .5)); float s = max(dot(r, uSun), 0.); vec3 glit = uSunC * (pow(s, 300.) * 3.2 + pow(s, 30.) * .09);
+  float blot = texture2D(uGrain, p * .011 + .37).a; vec3 body = mix(uShallow, uMid, 1. - exp(-depth * 1.1)); body = mix(body, uDeep, smoothstep(1.9, 3.2, depth)) * (.86 + .28 * blot);
+  float c1 = texture2D(uGrain, p * .17 + uTime * vec2(.021, .013) + t * .25).b, c2 = texture2D(uGrain, p * .23 - uTime * vec2(.016, -.019) - t * .2).b;
+  body += uSunC * (1. - smoothstep(0., .07, abs(c1 - c2))) * smoothstep(2.4, .15, depth) * uCaus;                      /* the light dancing on the bottom, where it is shallow */
+  float alpha = mix(.4, .96, 1. - exp(-depth * 1.7)); vec3 col = mix(body, sky, F * uRefl) + glit;
+  float l1 = texture2D(uGrain, p * .15 + uTime * vec2(.006, .03)).b, l2 = texture2D(uGrain, p * .4 - uTime * vec2(.012, -.02)).b, lace = smoothstep(.42, .62, l1) * (.55 + .45 * smoothstep(.3, .7, l2));
+  float foam = clamp(max(smoothstep(.13, .02, depth) * (.7 + .3 * l2), smoothstep(.5, .1, depth) * lace * .8), 0., 1.); col = mix(col, uFoam, foam); alpha = max(alpha, foam * .95) * smoothstep(-.012, .04, depth);
+  float edge = smoothstep(26., 61., p.y); edge *= edge; col = mix(col, uHaze, edge * .92); alpha = max(alpha, edge); gl_FragColor = vec4(col, alpha);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}`;
+const AIR_F = `uniform float uTime, uCov; uniform sampler2D uGrain; uniform vec3 uHor, uCloud, uCloudD, uSunC; uniform vec2 uSunP; varying vec2 vU;
+void main() { float h = vU.y, band = exp(-max(h, 0.) / 6.5); vec2 cp = vec2(vU.x * .0105 + uTime * .0016, h * .034);
+  float cn = texture2D(uGrain, cp).a * .62 + texture2D(uGrain, cp * 2.6 + vec2(.31, .12)).a * .27 + texture2D(uGrain, cp * 7.).b * .11;
+  float cov = smoothstep(uCov, uCov + .16, cn) * smoothstep(1.5, 9., h) * smoothstep(64., 30., h), near = max(0., 1. - length((vU - uSunP) / vec2(46., 24.)));
+  vec3 cl = mix(uCloud, uCloudD, smoothstep(uCov + .05, uCov + .4, cn)) + uSunC * near * near * .45; float al = max(band * .92, cov * .94);
+  gl_FragColor = vec4(mix(uHor, cl, cov / max(al, .001)), al);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+}`;
 /* what they wore that evening: black top and jeans, red polka-dot halter and jeans */
 const EVE = { j: { top: '#2a2226', dark: '#1a1418', leg: '#27375c', shoe: '#3a2c20', trim: '#2a2226' }, f: { top: '#8e1a2a', dark: '#6e1220', leg: '#27375c', shoe: '#3a2c20', trim: '#8e1a2a' } };
 const TOTAL = 7300;
@@ -318,6 +348,19 @@ function set3() {
     my.sun = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, fog: false })); my.sun.scale.setScalar(30); R.root.add(my.sun); }
   { const r = G.R(41), n = 120, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = (r() - .5) * 620; pos[i * 3 + 1] = 12 + r() * 70; pos[i * 3 + 2] = -90; } const geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.BufferAttribute(pos, 3));
     my.stars = new T3.Points(geo, new T3.PointsMaterial({ color: 0xfffaeb, size: 2.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false })); R.root.add(my.stars); }
+  /* the sea itself: clear over the sand, turquoise on the shelves, blue in the channels; it is told how high the sand is everywhere */
+  { const S = R.data.shore, K = R.K, TIME = G.k3.TIME, GRAIN = G.k3.GRAIN, col = () => ({ value: new T3.Color() }), bin = atob(S.h), hs = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) hs[i] = bin.charCodeAt(i);
+    const tex = new T3.DataTexture(hs, S.nx, S.ny, T3.LuminanceFormat); tex.minFilter = tex.magFilter = T3.LinearFilter; tex.needsUpdate = true;
+    my.seaU = { uTime: TIME, uGrain: GRAIN, uK: { value: K }, uShore: { value: tex }, uBox: { value: new T3.Vector4(S.x0, S.y0, 1 / (S.x1 - S.x0), 1 / (S.y1 - S.y0)) }, uLoHi: { value: new T3.Vector2(S.lo, S.hi) }, uChop: { value: .62 }, uRefl: { value: .7 }, uCaus: { value: .3 }, uSun: { value: new T3.Vector3(0, 1, 0) } };
+    for (const k of ['uSunC', 'uTop', 'uHor', 'uShallow', 'uMid', 'uDeep', 'uFoam', 'uHaze']) my.seaU[k] = col();
+    my.sea = new T3.Mesh(new T3.PlaneGeometry(680, 152).rotateX(-Math.PI / 2).translate(0, 0, 15), new T3.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: my.seaU, vertexShader: SEA_V, fragmentShader: SEA_F })); my.sea.renderOrder = 1; my.sea.frustumCulled = false; R.root.add(my.sea);
+    my.airU = { uTime: TIME, uGrain: GRAIN, uCov: { value: .55 }, uSunP: { value: new T3.Vector2() }, uHor: my.seaU.uHaze, uSunC: my.seaU.uSunC, uCloud: col(), uCloudD: col() };
+    my.air = new T3.Mesh(new T3.PlaneGeometry(900, 76).translate(0, 34, -63), new T3.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: my.airU, fragmentShader: AIR_F, vertexShader: 'varying vec2 vU; void main() { vU = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }' })); my.air.frustumCulled = false; R.root.add(my.air);
+    for (const o of R.scene.children) if (o.isMesh && o.material && o.material.isShadowMaterial) o.visible = false;                /* the stage's own floor is not wanted at sea */
+    for (const name in R.named) { if (!/^sand\d/.test(name)) continue; R.named[name].traverse(o => { if (!o.isMesh) return; o.castShadow = false; const m = o.material; if (m.userData.wet) return; m.userData.wet = true; const prev = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
+      m.onBeforeCompile = sh => { prev(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `{ float bhH = (vWp.y - ${G.k3.GROUND.toFixed(4)}) / ${K.toFixed(4)}, bhK = (1. - smoothstep(.06, .42, bhH)) * smoothstep(-1.2, -.2, bhH); diffuseColor.rgb *= mix(1., .7, bhK); lkR = mix(lkR, .25, bhK * bhK); }\n#include <roughnessmap_fragment>`); };
+      m.customProgramCacheKey = () => key + 'bhWet'; m.needsUpdate = true; }); }
+    const sh = R.sun.shadow, hs2 = 46 * K; sh.camera.left = -hs2; sh.camera.right = hs2; sh.camera.top = hs2; sh.camera.bottom = -hs2; sh.camera.updateProjectionMatrix(); my.sun0 = R.sun.position.clone(); my.sunX = null; my.c3 = new T3.Color(); }
   my.base = { sun: R.sun.color.clone(), sunI: R.sun.intensity, hemi: R.hemi.color.clone(), hemiI: R.hemi.intensity, gold: new T3.Color(0xffc27a), pink: new T3.Color(0xff9aa8), night: new T3.Color(0x7f92ff) }; my.lamps = -1;
 }
 function frame3(dt) {
@@ -336,9 +379,12 @@ function frame3(dt) {
   my.napT -= dt; if (my.napT < 0 && !G.RM && Math.abs(R.cam.t.x / R.K - my.nap.mesh.position.x) < 30) { my.napT = 1.5; R.say(my.nap, 'z', 1.3, 'zz'); }
   /* the day turning */
   { const key = Math.round(T * 200) + ''; if (key !== my.skyKey) { my.skyKey = key; const g = my.sky.g, sg = g.createLinearGradient(0, 0, 0, 160); sg.addColorStop(0, rgb(k4(SKY.top, T))); sg.addColorStop(.5, rgb(k4(SKY.mid, T))); sg.addColorStop(.86, rgb(k4(SKY.hor, T))); sg.addColorStop(1, rgb(k4(SEA.b, T))); g.fillStyle = sg; g.fillRect(0, 0, 4, 160); my.sky.tex.needsUpdate = true;
+      { const U = my.seaU, set = (u, c) => u.value.setRGB(c[0] / 255, c[1] / 255, c[2] / 255).convertSRGBToLinear(); set(U.uTop, k4(SKY.top, T)); set(U.uHor, k4(SKY.hor, T)); set(U.uHaze, k4(SKY.hor, T)); set(U.uShallow, k4(SEA3.sh, T)); set(U.uMid, k4(SEA3.mid, T)); set(U.uDeep, k4(SEA3.deep, T)); set(U.uFoam, k4(SEA3.foam, T)); set(U.uSunC, k4(SEA3.sun, T));
+        set(my.airU.uCloud, k4(SEA3.cloud, T)); set(my.airU.uCloudD, k4(SEA3.cloudD, T)); U.uCaus.value = .3 * (1 - night) * (1 - .5 * pink); U.uRefl.value = lerp(.7, .85, Math.max(pink, night)); }
       R.sun.color.copy(my.base.sun).lerp(my.base.gold, gold * .6).lerp(my.base.pink, pink * .65).lerp(my.base.night, night * .7); R.sun.intensity = my.base.sunI * (1 - .12 * pink - .6 * night); R.hemi.color.copy(my.base.hemi).lerp(my.base.gold, gold * .3).lerp(my.base.pink, pink * .45).lerp(my.base.night, night * .6); R.hemi.intensity = my.base.hemiI * (1 - .1 * pink - .5 * night); }
     const lamps = Math.round(Math.max(night, lit) * 40) / 40; if (lamps !== my.lamps) { my.lamps = lamps; R.relight(lamps); }
-    const sx = R.cam.t.x / R.K + 20 - 12 * T, sy = lerp(52, -6, sm(T / .9)); my.sun.position.set(sx, sy, -80); my.sun.material.opacity = .85 * sm(sy, -5, 6) * (1 - night); my.sun.material.color.setRGB(1, 1 - .25 * pink, 1 - .35 * pink); my.stars.material.opacity = night * (.8 + .2 * Math.sin(t * 2.1) * st); }
+    const sx = R.cam.t.x / R.K + 20 - 12 * T, sy = lerp(52, -6, sm(T / .9)); my.sun.position.set(sx, sy, -80); my.seaU.uSun.value.set(20 - 12 * T, Math.max(sy, 3), -80).normalize(); my.airU.uSunP.value.set(sx, sy);
+    { const qx = Math.round(R.cam.t.x / (4 * R.K)) * 4 * R.K; if (qx !== my.sunX) { my.sunX = qx; R.sun.position.set(my.sun0.x + qx, my.sun0.y, my.sun0.z); R.sun.target.position.x = qx; R.sun.target.updateMatrixWorld(); } } my.sun.material.opacity = .85 * sm(sy, -5, 6) * (1 - night); my.sun.material.color.setRGB(1, 1 - .25 * pink, 1 - .35 * pink); my.stars.material.opacity = night * (.8 + .2 * Math.sin(t * 2.1) * st); }
   R.frame(dt);
 }
 
