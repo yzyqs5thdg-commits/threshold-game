@@ -80,7 +80,7 @@ function creased(geo, deg) {
    and courses of brick, roof tiles, planks, paving and thatch where the material calls for them. A material's name says what it is
    ('brick_a85a44'): the part before the underscore picks the paint, and for a few (glass, bulbs, neon, flags) how it behaves. */
 const TIME = { value: 0 }, NIGHT = { value: 0 }, GRAIN = { value: null }, LOOKO = { bloom: .24, th: .86, vig: .18, ao: .75, aor: .3 }; let ENV = null;
-const LOOK = { metal: 'Metal', plain: 'Plain', brick: 'Brick', tile: 'Tile', plank: 'Plank', stone: 'Stone', leaf: 'Leaf', land: 'Land', shingle: 'Shingle', stucco: 'Stucco', pave: 'Pave', check: 'Check', thatch: 'Thatch', glass: 'Glass', glassd: 'Glass', curtain: 'Curtain', water: 'Water', sand: 'Stucco' };
+const LOOK = { metal: 'Metal', plain: 'Plain', brick: 'Brick', tile: 'Tile', plank: 'Plank', stone: 'Stone', leaf: 'Leaf', land: 'Land', shingle: 'Shingle', stucco: 'Stucco', pave: 'Pave', check: 'Check', thatch: 'Thatch', bark: 'Bark', grass: 'Grass', glass: 'Glass', glassd: 'Glass', curtain: 'Curtain', water: 'Water', sand: 'Stucco' };
 const EMIS = { curtain: 'Curtain', bulb: 'Bulb', neon: 'Neon' };
 const kindOf = m => (m.name === 'land' ? 'land' : m.name.split('_')[0] || 'plain');
 const GLSL = `
@@ -112,6 +112,10 @@ vec3 lookPave(vec3 p, vec3 c){ vec3 n = faceN(p); if (n.y < .7) return lookPlain
   return c * mix(.62, .9 + .16 * h21(floor(q)), face) * (.84 + .3 * g.b); }
 vec3 lookCheck(vec3 p, vec3 c){ vec3 n = faceN(p); vec2 q = (n.y > .7 ? p.xz : vec2(along(p, n), p.y)) / .1, f = fract(q); float face = inset(f.x, .05) * inset(f.y, .05); lkH = face * .003; lkR = .42; return mix(vec3(.94), c, mod(floor(q.x) + floor(q.y), 2.)) * mix(.7, 1., face) * (.96 + .06 * vn(p.xz * 20.)); }
 vec3 lookThatch(vec3 p, vec3 c){ vec3 w = triW(p); vec4 g = gtri(p, w, 6.); lkB = gbump(p, w, 6.) * 1.2; lkH = fract(p.y / .17) * .02; return c * (.74 + .3 * vn(vec2((p.x + p.z) * 26., p.y * 3.)) + .16 * g.b) * mix(.66, 1.06, smoothstep(0., .6, fract(p.y / .17))); }
+vec3 lookBark(vec3 p, vec3 c){ vec3 n = faceN(p); float u = along(p, n); vec4 g = texture2D(uGrain, vec2(u * 5.5, p.y * .75)), f = texture2D(uGrain, vec2(u * 17., p.y * 3.1)); float ridge = smoothstep(.3, .68, g.b * .7 + f.b * .3);
+  lkH = ridge * .012; lkB = vec3(g.r - .5, (g.g - .5) * .25, g.r - .5) * 1.5 + vec3(f.r - .5, 0., f.g - .5) * .6; lkR = 1.12; return c * mix(.5, 1.12, ridge) * (.84 + .3 * f.b) * mix(vec3(1.), vec3(.86, 1., .8), smoothstep(.6, .85, g.a) * .3) * ground(p); }
+vec3 lookGrass(vec3 p, vec3 c){ vec4 g = texture2D(uGrain, p.xz * 1.7), g2 = texture2D(uGrain, p.xz * .29 + .37), f = texture2D(uGrain, vec2(p.x * 13. + p.z * 3., p.z * 4.6)); lkB = vec3(g.r - .5, 0., g.g - .5) * 1.1 + vec3(f.r - .5, 0., f.g - .5) * .8; lkR = 1.05;
+  vec3 o = c * (.8 + .4 * g.b) * (.86 + .28 * g2.b) * (.88 + .24 * f.b); return mix(o, o * vec3(1.16, 1.05, .68), smoothstep(.5, .8, g2.a) * .32); }
 vec3 lookLeaf(vec3 p, vec3 c){ vec3 w = triW(p); vec4 g = gtri(p, w, 2.2), f = gtri(p, w, 8.); lkB = gbump(p, w, 2.2) * 1.3 + gbump(p, w, 8.) * .7; lkR = .8 + .3 * f.b; return mix(c, c * vec3(1.18, 1.06, .62), smoothstep(.45, .8, g.a) * .4) * (.68 + .5 * g.b) * (.86 + .26 * f.b) * mix(.72, 1.06, smoothstep(GROUND + .2, GROUND + 1.1, p.y)); }
 vec3 lookGlass(vec3 p, vec3 c){ float d = (p.x + p.z) * 1.1 + p.y * 1.5, s = .5 + .5 * sin(d * 6.283); return c * mix(.86, 1.06, smoothstep(GROUND, GROUND + 3.4, p.y)) * (.94 + .1 * vn(p.xz * 5. + p.y * 5.)) + vec3(.1) * s * s * s * (1. - uNight); }
 vec2 pane(vec3 p){ vec3 n = faceN(p); return vec2(along(p, n) / .115, p.y / .15); }
@@ -142,10 +146,10 @@ vec3 relief(vec3 vpos, vec3 n, vec3 wp){ float keep = uDet * smoothstep(.09, .02
   vec2 dH = vec2(dFdx(lkH), dFdy(lkH)) * keep; vec3 sx = dFdx(vpos), sy = dFdy(vpos), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * (gl_FrontFacing ? 1. : -1.); return normalize(abs(det) * n - sign(det) * (dH.x * r1 + dH.y * r2)); }`;
 function dress(m) {
   const kind = m.userData.kind || (m.userData.kind = kindOf(m)), look = LOOK[kind] || 'Plain', em = EMIS[kind], det = m.userData.det || (m.userData.det = { value: 1 });
-  const cloth = kind === 'flag' ? 'transformed.z += sin(transformed.x * .9 - uTime * 5. + modelMatrix[3].x * 3.) * .1 * transformed.x;' : kind === 'hang' ? 'transformed.z += sin(transformed.x * .5 + uTime * 2.4 + modelMatrix[3].x) * .14 * max(0., -transformed.y);' : kind === 'sway' ? 'transformed.z += sin(transformed.x * .55 + uTime * 2.6 + modelMatrix[3].z) * .22;' : '';
+  const cloth = kind === 'flag' ? 'transformed.z += sin(transformed.x * .9 - uTime * 5. + modelMatrix[3].x * 3.) * .1 * transformed.x;' : kind === 'hang' ? 'transformed.z += sin(transformed.x * .5 + uTime * 2.4 + modelMatrix[3].x) * .14 * max(0., -transformed.y);' : kind === 'sway' ? 'transformed.z += sin(transformed.x * .55 + uTime * 2.6 + modelMatrix[3].z) * .22;' : kind === 'leaf' ? 'float lw = uTime * 2.3 + dot(position, vec3(.83, .57, .71)) + modelMatrix[3].x * 7.; transformed += uSway * vec3(sin(lw) + .6 * sin(uTime * .9 + modelMatrix[3].x * 3. + position.y * .05), .5 * cos(lw * 1.31), cos(lw * .77));' : '';
   m.extensions = { derivatives: true };
-  m.onBeforeCompile = sh => { sh.uniforms.uTime = TIME; sh.uniforms.uNight = NIGHT; sh.uniforms.uGrain = GRAIN; sh.uniforms.uDet = det;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + cloth).replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  m.onBeforeCompile = sh => { sh.uniforms.uTime = TIME; sh.uniforms.uNight = NIGHT; sh.uniforms.uGrain = GRAIN; sh.uniforms.uDet = det; sh.uniforms.uSway = m.userData.sway || (m.userData.sway = { value: 0 });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime, uSway;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + cloth).replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\n#define GROUND ' + (W.top * K).toFixed(3) + '\n#define SEALINE ' + ((W.sea + .62) * K).toFixed(4) + '\n' + GLSL).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = look' + look + '(vWp, diffuseColor.rgb);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * mix(1., lkR, uDet), .06, 1.);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = relief(-vViewPosition, normal, vWp);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (em ? 'totalEmissiveRadiance *= emis' + em + '(vWp);' : '')); };
@@ -181,8 +185,21 @@ function surround() {
     const pm = new T3.PMREMGenerator(renderer), t = pm.fromScene(s, .02).texture; pm.dispose(); return t; } catch (err) { return null; }
 }
 /* Take a model in: smooth its normals, say what casts a shadow, and set every material up for its kind. */
+/* Things that stand in many places (the trees, mostly) are in the model once, with a line for each place they stand. Here they are
+   gathered into one piece for each kind of paint, so that drawing them is no more work than if they had all been modelled. */
+function gather(root) {
+  const src = root.children.filter(o => o.name.startsWith('copy_')); if (!src.length) return; root.updateMatrixWorld(true);
+  const inv = new T3.Matrix4().copy(root.matrixWorld).invert(), flat = new Map(), by = new Map();
+  for (const o of src) o.traverse(c => { if (!c.isMesh) return; let g = flat.get(c.geometry); if (!g) flat.set(c.geometry, g = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry).attributes.position.array);
+    let e = by.get(c.material); if (!e) by.set(c.material, e = { n: 0, parts: [] }); e.parts.push([g, new T3.Matrix4().multiplyMatrices(inv, c.matrixWorld).elements]); e.n += g.length; });
+  for (const [mat, e] of by) { const out = new Float32Array(e.n); let k = 0;
+    for (const [g, m] of e.parts) for (let i = 0; i < g.length; i += 3) { const x = g[i], y = g[i + 1], z = g[i + 2]; out[k++] = m[0] * x + m[4] * y + m[8] * z + m[12]; out[k++] = m[1] * x + m[5] * y + m[9] * z + m[13]; out[k++] = m[2] * x + m[6] * y + m[10] * z + m[14]; }
+    const geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.BufferAttribute(out, 3)); const mesh = new T3.Mesh(geo, mat); mesh.name = 'deco_copies'; root.add(mesh); }
+  for (const o of src) root.remove(o);
+}
+const CREASED = new WeakMap();                                              /* the same model stood in several places is smoothed once */
 function adopt(root, mats) {
-  root.traverse(o => { if (!o.isMesh) return; const land = o.material.name === 'land'; if (land) o.geometry.computeVertexNormals(); else o.geometry = creased(o.geometry, 42); const k = kindOf(o.material); o.castShadow = !land && !/^(clear|beam|glass|glassd|glow|bulb|neon|water|flag|hang|sway|lit)$/.test(k); o.receiveShadow = k !== 'beam' && k !== 'lit'; if (k === 'clear' || k === 'beam') o.renderOrder = 2; mats.add(o.material); });
+  root.traverse(o => { if (!o.isMesh) return; const land = o.material.name === 'land'; if (land) o.geometry.computeVertexNormals(); else { const g0 = o.geometry; let g1 = CREASED.get(g0); if (!g1) CREASED.set(g0, g1 = creased(g0, 42)); o.geometry = g1; } const k = kindOf(o.material); o.castShadow = !land && !/^(clear|beam|glass|glassd|glow|bulb|neon|water|flag|hang|sway|lit)$/.test(k); o.receiveShadow = k !== 'beam' && k !== 'lit'; if (k === 'clear' || k === 'beam') o.renderOrder = 2; mats.add(o.material); });
   for (const m of mats) { if (m.userData.kind) continue; const k = m.userData.kind = kindOf(m), c0 = m.userData.c0 = m.color.clone(); m.flatShading = false; m.metalness = k === 'metal' ? (ENV ? .88 : .3) : 0; m.side = T3.DoubleSide; const env = !ENV ? 0 : k === 'metal' ? 1 : k === 'clear' ? .9 : k === 'water' ? .55 : /^(glass|glassd)$/.test(k) ? .45 : 0; if (env) { m.envMap = ENV; m.envMapIntensity = m.userData.env = env; }
     m.roughness = k === 'metal' ? (ENV ? .3 : .38) : /^(glass|glassd|curtain|water|clear)$/.test(k) ? .18 : k === 'land' ? .95 : .82;
     if (k === 'clear') { m.transparent = true; m.opacity = .42; m.depthWrite = false; } if (k === 'beam') { m.transparent = true; m.opacity = .16; m.depthWrite = false; m.blending = T3.AdditiveBlending; m.emissive.copy(m.color); m.fog = false; }
@@ -215,6 +232,7 @@ function build(gltf) {
   scene = new T3.Scene(); scene.fog = new T3.Fog(0xdfeaf0, 80, 300);
   camera = new T3.PerspectiveCamera(34, 1, .5, 900);
   world = new T3.Group(); world.scale.setScalar(K); world.position.set(OX, 0, OZ); scene.add(world); world.add(gltf.scene); scene.updateMatrixWorld(true);
+  gather(gltf.scene);
   adopt(gltf.scene, mats);
   /* each place becomes one group with its moving parts, so it can be picked, lifted and labelled as a whole */
   const kids = gltf.scene.children.slice(); for (const o of kids) X.named[o.name] = o;
@@ -493,5 +511,5 @@ try {
     if (outer && usingFlat) { usingFlat = false; flat.leave(); enter3(null); } if (G.room3) G.room3.warm(); }, undefined, () => { failed = true; if (G.room3) G.room3.warm(); });
 } catch (err) { failed = true; lost = true; }
 /* what the rooms share with the map (rooms3d.js): the one renderer and canvas, the paint, and the particles */
-G.k3 = { T3, K, C, W, GROUND: W.top * K, creased, adopt, mood, makeFx, TIME, NIGHT, GRAIN, cv3, get renderer() { return renderer; }, get ok() { return !!renderer && !lost; }, get ratio() { return ratio; } };
+G.k3 = { T3, K, C, W, GROUND: W.top * K, creased, adopt, gather, mood, makeFx, TIME, NIGHT, GRAIN, cv3, get renderer() { return renderer; }, get ok() { return !!renderer && !lost; }, get ratio() { return ratio; } };
 })();

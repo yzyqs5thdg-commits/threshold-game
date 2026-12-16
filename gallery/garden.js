@@ -170,6 +170,32 @@ function set3() {
   my.tok = MARKS.map((m, i) => { const at = R.at('t_' + m.id), a = R.actor({ at: [at.x, at.y, at.z], w: 7.7, h: 7.7, cw: 256, ch: 256, turn: 1, shadow: false, draw: (g, w, h, t) => { g.scale(2, 2); token(g, 64, 64, Math.round(seasonAt(m.x)), seen.has(m.id), t, i); } }); a.x = at.x; return a; });
   my.moth = R.actor({ at: [0, 12, WALK3], w: 2.6, h: 2.6, cw: 96, ch: 96, shadow: false, turn: 1, draw: (g, w, h, t) => { const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.translate(w / 2, h / 2); g.scale(1.9, 1.9); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill(); } }); my.moth.mesh.geometry.translate(0, -1.3, 0); my.mothP = new T3.Vector3(X3(P.x) + 3, 13, WALK3);
   { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; my.sky = { g: c.getContext('2d'), tex }; R.scene.background = tex; }
+  /* the ground turns with the year (fresh grass, deep grass, dry grass, snow; and the path with it), the leaves move in the wind, the lake
+     takes its light from the sky, and the shadows are kept sharp by casting them only over the stretch in view */
+  { const k3 = G.k3, lin = h => { const c = k3.C(h); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; }, four = a => a.map(lin).join(', ');
+    const YEAR = `float gYear(float wx){ float u = clamp((wx / ${(R.K * POS3).toFixed(6)} + ${(TOTAL / 2).toFixed(1)}) / ${ZONE.toFixed(1)}, 0., 3.999), i = floor(u); return min(3., i + smoothstep(.78, 1., u - i)); }
+vec3 gYearCol(float s, vec3 a, vec3 b, vec3 c, vec3 d){ return s < 1. ? mix(a, b, s) : s < 2. ? mix(b, c, s - 1.) : mix(c, d, s - 2.); }
+`;
+    const PAINT = { grass: ['diffuseColor.rgb = lookGrass(vWp, diffuseColor.rgb);', `float gs = gYear(vWp.x), gw = smoothstep(2.3, 2.9, gs); vec3 gc = gYearCol(gs, ${four(['#93c066', '#5f9947', '#a38c48', '#c9cfc0'])}) * (diffuseColor.rgb / ${lin('#7fb05a')}) * mix(1., .84, smoothstep(.9, 1.6, vWp.z));
+        vec3 gg = lookGrass(vWp, gc), sn = vec3(.86, .9, .96) * (.92 + .12 * texture2D(uGrain, vWp.xz * .7).b); diffuseColor.rgb = mix(gg, sn, gw); lkB *= 1. - .8 * gw; lkR = mix(lkR, .62, gw);`],
+      pave: ['diffuseColor.rgb = lookPave(vWp, diffuseColor.rgb);', `float gs = gYear(vWp.x), gw = smoothstep(2.3, 2.9, gs); diffuseColor.rgb = lookPave(vWp, gYearCol(gs, ${four(['#aaa4a2', '#a49e9c', '#9a8e86', '#b6bcc4'])}));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .96), gw * smoothstep(.3, .62, texture2D(uGrain, vWp.xz * .45).a + .25 * texture2D(uGrain, vWp.xz * 2.1).b) * .9);`] };
+    for (const m of R.mats) { const k = m.userData.kind; if (k === 'leaf') (m.userData.sway || (m.userData.sway = { value: 0 })).value = G.RM ? 0 : .085; if (!PAINT[k]) continue; const prev = m.onBeforeCompile, [was, now] = PAINT[k];
+      m.onBeforeCompile = sh => { prev(sh); sh.fragmentShader = sh.fragmentShader.replace('void main() {', YEAR + 'void main() {').replace(was, now); }; m.customProgramCacheKey = () => 'parkYear' + k; m.needsUpdate = true; }
+    const lake = R.named.lake; if (lake) { my.lake = new T3.ShaderMaterial({ extensions: { derivatives: true }, uniforms: { uGrain: k3.GRAIN, uTime: k3.TIME, skyT: { value: new T3.Color() }, skyB: { value: new T3.Color() }, body: { value: k3.C('#2c6a72') }, sunDir: { value: R.sun.position.clone().setY(R.sun.position.y - k3.GROUND).normalize() } },
+        vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: `varying vec3 vW; uniform sampler2D uGrain; uniform float uTime; uniform vec3 skyT, skyB, body, sunDir;
+          void main() { vec3 v = normalize(cameraPosition - vW); vec2 p = vW.xz;
+            vec2 a = texture2D(uGrain, p * .33 + uTime * vec2(.012, .008)).rg - .5, b = texture2D(uGrain, p * .9 - uTime * vec2(.02, .014)).rg - .5, c = texture2D(uGrain, p * 2.4 + uTime * vec2(.03, -.024)).rg - .5;
+            vec3 n = normalize(vec3((a.x + b.x * .7 + c.x * .4) * .5, 1., (a.y + b.y * .7 + c.y * .4) * .5)); float cs = max(0., dot(n, v)), F = .04 + .96 * pow(1. - cs, 5.); vec3 r = reflect(-v, n); r.y = abs(r.y);
+            vec3 sky = mix(skyB, skyT, smoothstep(0., .6, r.y)); sky = mix(sky, body * .6, smoothstep(.3, .1, r.y) * .75);                   /* the far bank and its trees, darkly, where the view comes in low */
+            float s = max(0., dot(r, sunDir)); vec3 glit = vec3(1., .95, .82) * (pow(s, 300.) * 4. + pow(s, 30.) * .14);
+            vec3 col = mix(body * (.75 + .5 * texture2D(uGrain, p * .13).b), sky, clamp(F * 1.5 + .14, 0., 1.)) + glit; gl_FragColor = vec4(col, 1.);
+            #include <tonemapping_fragment>
+            #include <encodings_fragment>
+          }` }); lake.traverse(o => { if (o.isMesh) { o.material = my.lake; o.castShadow = false; o.receiveShadow = false; } }); }
+    for (const n in R.named) if (/^far/.test(n)) R.named[n].traverse(o => { o.castShadow = false; });                                  /* too far back for their shadows to reach anything seen */
+    const sh = R.sun.shadow, hs = 7.6; sh.camera.left = -hs; sh.camera.right = hs; sh.camera.top = hs; sh.camera.bottom = -hs; sh.camera.updateProjectionMatrix(); my.sun0 = R.sun.position.clone(); my.sunX = null; }
   my.base = { sun: R.sun.color.clone(), sunI: R.sun.intensity, hemi: R.hemi.color.clone(), hemiI: R.hemi.intensity, gold: new T3.Color(0xffd29a), dusk: new T3.Color(0x8a90e8) }; my.lamps = -1;
 }
 function frame3(dt) {
@@ -178,8 +204,9 @@ function frame3(dt) {
   { const want = tall ? 'tall' : 'wide'; if (my.cam !== want) { my.cam = want; if (tall) R.focus([x, 13.5, 2], .56, 0); else R.home(); my.snap = true; } const half = tall ? 16 : 28; R.goal.t.x = clamp(x + P.dir * (tall ? 2 : 6), X3(0) + half, X3(TOTAL) - half) * R.K; if (my.snap) { my.snap = false; R.snap(); } }
   const cx3 = R.cam.t.x / R.K; for (const a of my.tok) a.mesh.visible = Math.abs(a.x - cx3) < 46;
   { const v = my.v || (my.v = new R.T3.Vector3()); v.set(x + P.dir * 3.4 + Math.sin(t * 1.1) * .9, 13.6 + Math.sin(t * 2.3) * .8, WALK3 + .6); my.mothP.lerp(v, 1 - Math.exp(-dt * 2.6)); my.moth.mesh.position.copy(my.mothP); }
+  { const sx = Math.round(R.cam.t.x / 2.5) * 2.5; if (sx !== my.sunX) { my.sunX = sx; R.sun.position.set(my.sun0.x + sx, my.sun0.y, my.sun0.z); R.sun.target.position.x = sx; R.sun.target.updateMatrixWorld(); } }
   /* the year: the sky and the light go with wherever the view is in it */
-  { const sc = seasonAt(cx3 / POS3 + TOTAL / 2), dusk = sm(sc, 2.45, 3), gold = sm(sc, 1.6, 2.2) * (1 - dusk), key = Math.round(sc * 60) + ''; if (key !== my.skyKey) { my.skyKey = key; const g = my.sky.g, sg = g.createLinearGradient(0, 0, 0, 128), top = mix(mixS(C.skyT, sc), [40, 48, 104], dusk * .5), low = mix(mixS(C.skyB, sc), [120, 110, 160], dusk * .45); sg.addColorStop(0, rgb(top)); sg.addColorStop(.75, rgb(low)); sg.addColorStop(1, rgb(low)); g.fillStyle = sg; g.fillRect(0, 0, 4, 128); my.sky.tex.needsUpdate = true;
+  { const sc = seasonAt(cx3 / POS3 + TOTAL / 2), dusk = sm(sc, 2.45, 3), gold = sm(sc, 1.6, 2.2) * (1 - dusk), key = Math.round(sc * 60) + ''; if (key !== my.skyKey) { my.skyKey = key; const g = my.sky.g, sg = g.createLinearGradient(0, 0, 0, 128), top = mix(mixS(C.skyT, sc), [40, 48, 104], dusk * .5), low = mix(mixS(C.skyB, sc), [120, 110, 160], dusk * .45); sg.addColorStop(0, rgb(top)); sg.addColorStop(.75, rgb(low)); sg.addColorStop(1, rgb(low)); g.fillStyle = sg; g.fillRect(0, 0, 4, 128); my.sky.tex.needsUpdate = true; if (my.lake) { my.lake.uniforms.skyT.value.setRGB(top[0] / 255, top[1] / 255, top[2] / 255).convertSRGBToLinear(); my.lake.uniforms.skyB.value.setRGB(low[0] / 255, low[1] / 255, low[2] / 255).convertSRGBToLinear(); }
       R.sun.color.copy(my.base.sun).lerp(my.base.gold, gold * .6).lerp(my.base.dusk, dusk * .6); R.sun.intensity = my.base.sunI * (1 - .5 * dusk); R.hemi.color.copy(my.base.hemi).lerp(my.base.gold, gold * .25).lerp(my.base.dusk, dusk * .5); R.hemi.intensity = my.base.hemiI * (1 - .4 * dusk);
       const lamps = Math.round(dusk * 30) / 30; if (lamps !== my.lamps) { my.lamps = lamps; R.relight(lamps); } } }
   R.frame(dt);

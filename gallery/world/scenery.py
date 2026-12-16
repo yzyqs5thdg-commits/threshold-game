@@ -76,19 +76,19 @@ def build(w):
             x, y = cx + R.uniform(-9, 9), cy + R.uniform(-9, 9)
             if not free(x, y, 2.6) or len(trees) >= 125: continue
             trees.append((x, y)); taken.append((x, y, 2.6)); z = height(x, y) - .2; s = R.uniform(.8, 1.2)
-            if isle(x) and R.random() < .6: palm(b, x, y, z, R.uniform(8, 11), R.uniform(.15, .3), rz=R.uniform(0, TAU), s=.85)
-            elif kind == 'pine': tree(b, x, y, z, s, 'pine', '#2f6a4a')
-            elif kind == 'cypress': tree(b, x, y, z, s, 'cypress', '#3a7a4c')
-            elif kind == 'blossom': tree(b, x, y, z, s, leaf=R.choice(('#f4b0c8', '#f7c4d6')), fine=False)
-            elif kind == 'autumn': tree(b, x, y, z, s, leaf=R.choice(('#e2a244', '#d8703a', '#e8b84a')), fine=False)
-            elif kind == 'birch': tree(b, x, y, z, s, 'birch', '#9ccf66', fine=False)
-            elif kind == 'apple': tree(b, x, y, z, s, leaf='#5fa052', fruit=R.choice((RED, '#f6a01a')), fine=False)
-            else: tree(b, x, y, z, s, leaf=R.choice(GREENS), fine=False)
+            if isle(x) and R.random() < .6: palm_copy(x, y, z, R.uniform(8, 11), R.uniform(.15, .3), rz=R.uniform(0, TAU), s=.85, v=len(trees))
+            elif kind == 'pine': tree_copy(x, y, z, s, 'pine', '#2f6a4a', fine=False, v=len(trees) % 2)
+            elif kind == 'cypress': tree_copy(x, y, z, s, 'cypress', '#3a7a4c', fine=False, v=len(trees) % 2)
+            elif kind == 'blossom': tree_copy(x, y, z, s, leaf=R.choice(('#f4b0c8', '#f7c4d6')), fine=False, v=len(trees) % 2)
+            elif kind == 'autumn': tree_copy(x, y, z, s, leaf=R.choice(('#e2a244', '#d8703a', '#e8b84a')), fine=False, v=len(trees) % 2)
+            elif kind == 'birch': tree_copy(x, y, z, s, 'birch', '#9ccf66', fine=False, v=len(trees) % 3)
+            elif kind == 'apple': tree_copy(x, y, z, s, leaf='#5fa052', fruit=R.choice((RED, '#f6a01a')), fine=False, v=len(trees) % 2)
+            else: tree_copy(x, y, z, s, leaf=R.choice(GREENS), fine=False, v=len(trees) % 2)
     for _ in range(420):
         x, y = R.uniform(8, 432), R.uniform(8, 212)
         if not free(x, y, 1.6, 4, 4.2, 1): continue
         z = height(x, y) - .05; k = R.random()
-        if k < .35: bush(b, x, y, z, R.uniform(.6, .95), R.choice(GREENS), R.choice((None, None, PINKH, WHITE, YEL)))
+        if k < .35: bush_copy(x, y, z, R.uniform(.6, .95), R.choice(GREENS), R.choice((None, None, PINKH, WHITE, YEL)), rz=x * 7 + y)
         elif k < .8: flowers(b, x, y, z, R.choice((4, 5, 6)), 1.5, R.choice(((PINKH, WHITE), (YEL, ORANGE), (RED, PINK), ('#b98ae0', WHITE), (WHITE, YEL))))
         elif k < .9: b.ball(pl('#8a9096'), x, y, z + .2, R.uniform(.6, 1.1), .6, sub=1, sx=R.uniform(.8, 1.4)); b.ball(pl('#9aa0a6'), x + .9, y + .3, z + .1, .5, .6, sub=1)
         else:                                                                                # a few toadstools
@@ -223,8 +223,8 @@ def build(w):
         x, y = cx3 + R.uniform(-rx3, rx3), cy3 + R.uniform(-ry3, ry3)
         if at(shore, x, y) < 4.5 or lot(x, y, 2) or (y < cy3 - 10 and abs(x - cx3) < 25) or any(math.hypot(x - q[0], y - q[1]) < 5.2 for q in mine): continue
         mine.append((x, y)); z = height(x, y) - .2
-        if len(mine) % 5 == 0: bush(b, x, y, z, R.uniform(1.3, 1.9), R.choice(('#4a8a48', '#5fa052')))
-        else: palm(b, x, y, z, R.uniform(8.5, 12.5), R.uniform(.14, .32), rz=R.uniform(0, TAU), s=R.uniform(.8, .95))
+        if len(mine) % 5 == 0: bush_copy(x, y, z, R.uniform(1.3, 1.9), R.choice(('#4a8a48', '#5fa052')), rz=x * 7 + y)
+        else: palm_copy(x, y, z, R.uniform(8.5, 12.5), R.uniform(.14, .32), rz=R.uniform(0, TAU), s=R.uniform(.8, .95), v=len(mine))
     for _ in range(60):
         a = R.uniform(0, TAU); x, y = cx3 + math.cos(a) * rx3 * R.uniform(.9, 1.12), cy3 + math.sin(a) * ry3 * R.uniform(.9, 1.12)
         if -1.5 < at(shore, x, y) < 2.5: b.ball(st(R.choice((STONE, STONED, '#a8a294'))), x, y, height(x, y) - .2, R.uniform(.7, 1.5), R.uniform(.5, .8), sub=1)

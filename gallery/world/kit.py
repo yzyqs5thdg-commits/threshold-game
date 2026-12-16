@@ -10,6 +10,7 @@ from mathutils import Vector, Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TAU, PI = math.tau, math.pi
+DETAIL = 1                            # how closely what is being built will be looked at: the map from the air (1, and 0 for what is only scenery); a room from inside it (2)
 ANIMS, FX = {}, []                    # how named objects move; where smoke, steam, lamplight and petals come from
 scene = None                          # the Blender scene new objects go into (set by the exporter)
 _fonts, _ico = {}, {}
@@ -232,58 +233,124 @@ def bench(b, x, y, z=0, rz=0, col=GREEN, w=5):
         for i in range(2): b.box(pk(col), 0, .78, 1.75 + i * .6, w, .14, .46)
         for sx in (-1, 1): b.box(mt(IRON), sx * (w / 2 - .5), .1, 0, .22, 1.5, 1.25); b.box(mt(IRON), sx * (w / 2 - .5), .78, 1.2, .2, .2, 1.7)
 
+def _seed(*v): return random.Random(hash(tuple(round(float(q), 3) for q in v)))
+def _tones(c): return (shade(c, .86), c, shade(c, 1.1), shade(c, 1.18))
+def _pinkish(c): h = c.lstrip('#'); r, g, bl = (int(h[i:i + 2], 16) for i in (0, 2, 4)); return r > 200 and r > g + 18 and bl > g - 6
+def bloom(b, rnd, x, y, z, col, h=1., r=.3, eye=YEL, stalk='#4a8a48'):
+    """A flower: a stalk with a leaf or two, a ring of petals turned up to the light, an eye."""
+    st = lf(stalk); t = rnd.uniform(0, TAU); c, s = math.cos(t) * .05 * h, math.sin(t) * .05 * h
+    b.raw(st, [(x - c, y - s, z), (x + c, y + s, z), (x, y, z + h), (x - s, y + c, z), (x + s, y - c, z)], [(0, 1, 2), (3, 4, 2)])
+    for q in range(2): a = t + 1.3 + q * 2.6; b.raw(st, [(x, y, z + h * (.2 + q * .2)), (x + math.cos(a) * h * .34, y + math.sin(a) * h * .34 + .04 * h, z + h * (.5 + q * .2)), (x + math.cos(a) * h * .5, y + math.sin(a) * h * .5 - .04 * h, z + h * (.36 + q * .2))], [(0, 1, 2)])
+    tip = rnd.uniform(-.25, .25); b.raw(pl(col), [(x, y, z + h)] + [(x + math.cos(t + i * TAU / 6) * r, y + math.sin(t + i * TAU / 6) * r, z + h + r * .35 + math.cos(i * TAU / 6) * tip * r) for i in range(6)], [(0, i + 1, (i + 1) % 6 + 1) for i in range(6)])
+    b.raw(pl(eye), [(x + math.cos(t + i * TAU / 3) * r * .34, y + math.sin(t + i * TAU / 3) * r * .34, z + h + r * .3) for i in range(3)] + [(x, y, z + h + r * .62)], [(0, 1, 3), (1, 2, 3), (2, 0, 3)])
 def pot(b, x, y, z=0, r=1, col='#c8744a', plant='ball', leaf=LEAF, flower=None, s=1):
+    rnd = _seed(x, y, z, r, 5)
     with b.at(x, y, z, s=s):
-        b.lathe(pl(col), 0, 0, 0, [(r * .62, 0), (r * .9, r * 1.2), (r, r * 1.2), (r, r * 1.45), (r * .82, r * 1.45)], 10)
-        if plant == 'ball': b.ball(lf(leaf), 0, 0, r * 2.35, r * 1.15); b.ball(lf(shade(leaf, 1.25)), -r * .4, -r * .4, r * 2.8, r * .6, sub=1)
-        elif plant == 'topiary': b.cyl(pk(WOODD), 0, 0, r * 1.3, r * .14, r * 2.2, seg=5); b.ball(lf(leaf), 0, 0, r * 3.9, r * 1.2); b.ball(lf(leaf), 0, 0, r * 2.3, r * .75, sub=1)
-        elif plant == 'cone': b.lathe(lf(leaf), 0, 0, r * 1.3, [(r * .95, 0), (r * .7, r * 1.6), (r * .3, r * 3.2), (0, r * 4)], 8)
+        b.lathe(pl(col), 0, 0, 0, [(r * .62, 0), (r * .9, r * 1.2), (r, r * 1.2), (r, r * 1.45), (r * .82, r * 1.45), (r * .8, r * 1.3), (0, r * 1.3)], 12); b.cyl(pl('#4a3a2c'), 0, 0, r * 1.3, r * .8, r * .04, seg=12)
+        if plant == 'ball':
+            with b.at(0, 0, r * 1.25): shrub(b, rnd, r * 1.05, _tones(leaf), (flower, shade(flower, 1.2)) if flower else None, dens=.8 if DETAIL > 1 else .4, stems=8 if DETAIL > 1 else 4, size=1.15 if DETAIL > 1 else 2., twigs=3 if DETAIL > 1 else 1, lite=DETAIL < 2)
+        elif plant == 'topiary':
+            b.cyl(M('bark', WOODD), 0, 0, r * 1.3, r * .14, r * 2.2, seg=6)
+            for cz, cr, n in ((r * 3.9, r * 1.2, 150), (r * 2.3, r * .75, 70)):
+                b.ball(lf(shade(leaf, .82)), 0, 0, cz, cr * .9, sub=2)
+                for k in range(round(n * (.35, .6, 1)[DETAIL])):               # clipped: the leaves lie close, all over it
+                    v = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized(); t = v.cross(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1)))).normalized(); u = v.cross(t); L = cr * (.3, .26, .2)[DETAIL]; p = Vector((0, 0, cz)) + v * cr * .93
+                    b.raw(lf(rnd.choice(_tones(leaf))), [(p - t * L)[:], (p + u * L * .45 + v * L * .2)[:], (p + t * L)[:], (p - u * L * .45 + v * L * .2)[:]], [(0, 1, 2), (0, 2, 3)])
+        elif plant == 'cone':
+            b.cyl(M('bark', WOODD), 0, 0, r * 1.25, r * .12, r * .5, seg=5); b.lathe(lf(shade(leaf, .8)), 0, 0, r * 1.5, [(r * .8, 0), (r * .6, r * 1.6), (r * .25, r * 3.1), (0, r * 3.8)], 8); n = round(190 * (.35, .6, 1)[DETAIL])
+            for k in range(n):                                                 # a little fir: sprays that hang outwards, tier upon tier
+                t = (k + .5) / n; a = k * 2.39996; rr = r * (.95 * (1 - t) + .06); zz = r * (1.5 + 3.9 * t); L = r * (.5, .42, .34)[DETAIL] * (1.2 - .5 * t); o = Vector((math.cos(a), math.sin(a), -.45)).normalized(); sd = Vector((-math.sin(a), math.cos(a), 0)); p = Vector((math.cos(a) * rr * .8, math.sin(a) * rr * .8, zz))
+                b.raw(lf(rnd.choice(_tones(leaf))), [p[:], (p + o * L * .5 + sd * L * .3)[:], (p + o * L)[:], (p + o * L * .5 - sd * L * .3)[:]], [(0, 1, 2), (0, 2, 3)])
         elif plant == 'spiky':
-            for i in range(7): a = i * TAU / 7; b.tube(lf(leaf), [(0, 0, r * 1.3), (math.cos(a) * r * .7, math.sin(a) * r * .7, r * 2.6), (math.cos(a) * r * 1.5, math.sin(a) * r * 1.5, r * 3)], r * .16, 4, joint=False)
-        if flower:
-            for i in range(5): a = i * TAU / 5 + .3; b.ball(pl(flower), math.cos(a) * r * .75, math.sin(a) * r * .75, r * (2.6 + (i % 2) * .5), r * .32, sub=1)
+            n = (8, 11, 15)[DETAIL]; tn = _tones(leaf)
+            for i in range(n):                                                 # long leaves that rise from the middle and arch over, each folded along its length
+                a = i * 2.39996 + rnd.uniform(-.2, .2); e = 1.45 - 1.1 * (i / n) ** .8; L = r * rnd.uniform(2.3, 3.1) * (.75 + .25 * i / n); H = Vector((math.cos(a), math.sin(a), 0)); S = Vector((-math.sin(a), math.cos(a), 0)); pts = [Vector((0, 0, r * 1.3))]; w = r * .26; V = []; m = 5
+                for k in range(m): el = e - (.25 + .8 * (i / n)) * ((k + .5) / m) ** 1.5 * 1.6; pts.append(pts[-1] + (H * math.cos(el) + Vector((0, 0, math.sin(el)))) * (L / m))
+                for k, q in enumerate(pts): ww = w * math.sin(PI * (.12 + .88 * (1 - k / m))) ** .7; V += [(q - S * ww + Vector((0, 0, ww * .35)))[:], q[:], (q + S * ww + Vector((0, 0, ww * .35)))[:]]
+                b.raw(lf(tn[i % 4]), V, [(k * 3 + c, k * 3 + c + 1, k * 3 + c + 4, k * 3 + c + 3) for k in range(m) for c in (0, 1)])
+        if flower and plant != 'ball':
+            for i in range(5): a = i * TAU / 5 + .3; bloom(b, rnd, math.cos(a) * r * .6, math.sin(a) * r * .6, r * 1.3, flower, r * (1.5 + (i % 2) * .5), r * .34)
 
+def _tree(b, rnd, kind, leaf, fruit, lod, dens=1.):
+    tn = _tones(leaf)
+    if kind == 'pine':
+        bk = M('bark', '#6a4e38'); limb(b, bk, [(0, 0, -.3), (0, 0, 3), (.05, 0, 6.5), (0, 0, 9.6)], [.5, .4, .24, .05], (5, 6, 8)[lod]); tiers = (5, 7, 9)[lod]
+        for k in range(tiers):
+            t = k / (tiers - 1); zz = 1.9 + 7.2 * t; L = 3.3 * (1 - t) ** .8 + .5; nb = (5, 6, 7)[lod] - (1 if t > .6 else 0)
+            for q in range(nb):
+                a = q * TAU / nb + k * 1.1 + rnd.uniform(-.2, .2); H = Vector((math.cos(a), math.sin(a), 0)); pts = [Vector((0, 0, zz)), Vector((0, 0, zz)) + H * L * .5 + Vector((0, 0, -L * .1)), Vector((0, 0, zz)) + H * L + Vector((0, 0, L * .02))]
+                limb(b, bk, pts, [.11, .08, .03], 3); leaves(b, rnd, [lf(c) for c in tn[:3]], pts, (9, 13, 20)[lod], (.95, .8, .62)[lod] * (1.1 - .4 * t), .28, wide=.2, droop=.5, f0=.15, ctr=Vector((0, 0, zz + L * .5)))
+        return
+    if kind == 'cypress':
+        limb(b, M('bark', '#6a4e38'), [(0, 0, -.3), (0, 0, 1.4)], [.36, .3], 6); b.lathe(lf(shade(leaf, .78)), 0, 0, 1, [(.7, 0), (1.05, 1.5), (.9, 4.5), (.38, 7.1), (0, 8)], 8); n = (110, 200, 330)[lod]
+        for k in range(n):                                                 # every spray points up and a little out, close against the next
+            t = (k + .5) / n; a = k * 2.39996; rr = .9 + .45 * math.sin(PI * min(1, t * 1.6)) if t < .55 else 1.35 * (1 - (t - .55) / .45) ** .8 + .08; zz = 1 + 7.2 * t; L = (1.15, .95, .75)[lod]; o = Vector((math.cos(a) * .42, math.sin(a) * .42, 1)).normalized(); sd = Vector((-math.sin(a), math.cos(a), 0)); p = Vector((math.cos(a) * rr * .9, math.sin(a) * rr * .9, zz - .4))
+            b.raw(lf(rnd.choice(tn)), [p[:], (p + o * L * .5 + sd * L * .24)[:], (p + o * L)[:], (p + o * L * .5 - sd * L * .24)[:]], [(0, 1, 2), (0, 2, 3)])
+        return
+    blossom = _pinkish(leaf); birch = kind == 'birch'
+    tw = tree3(b, rnd, 8.6, (shade(leaf, .94), leaf, shade(leaf, 1.25), shade(leaf, 1.5)) if blossom else tn, '#d8d2c2' if birch else '#5b4a3c', 'blossom' if blossom else 'leafy', spread=.8 if birch else 1.05, size=.85 if birch else 1., extra=('#9a7a4a',) if blossom and lod else None, lod=lod, dens=dens)
+    if birch:
+        for k in range(5): a = rnd.uniform(0, TAU); zz = .6 + k * .55; b.box(pl('#3a3632'), math.cos(a) * .2, math.sin(a) * .2, zz, .3, .3, .09, rot=a)
+    if fruit:
+        for k in range(11): p = rnd.choice(tw)[0][-1]; b.ball(pl(fruit), p.x, p.y, p.z - .2, .3, sub=1)
+
+def _lod(fine): return ((2 if fine else 1) if DETAIL > 1 else 0), (1.5 if DETAIL < 2 and fine else 1.)
 def tree(b, x, y, z, s=1, kind='round', leaf=LEAF, fruit=None, fine=True):
-    with b.at(x, y, z, s=s, rz=random.uniform(0, TAU)):
-        if kind == 'pine':
-            b.cyl(pk('#7a5a3c'), 0, 0, 0, .6, 2.4, r2=.45, seg=7)
-            for k in range(4): b.lathe(lf(leaf), 0, 0, 1.5 + k * 1.75, [(2.9 - k * .6, 0), (2.5 - k * .55, .5), (.5, 2.6), (0, 3)], 9)
-            return
-        if kind == 'cypress': b.cyl(pk('#7a5a3c'), 0, 0, 0, .4, 1.2, seg=6); b.lathe(lf(leaf), 0, 0, 1, [(.9, 0), (1.3, 1.5), (1.1, 4.5), (.5, 7.2), (0, 8.2)], 9); return
-        bark = pk('#e8e2d2' if kind == 'birch' else '#7a5a3c')
-        b.lathe(bark, 0, 0, 0, [(1.05, 0), (.72, .7), (.6, 2), (.5, 4.2)], 7)
-        for a in (0.4, 2.6, 4.5): b.tube(bark, [(0, 0, 2.6), (math.cos(a) * 1.4, math.sin(a) * 1.4, 4.6)], .26, 5, joint=False)
-        if kind == 'birch':
-            for k in range(3): b.box(pl(INK), 0, -.5, 1 + k * .9, .5, .3, .14, rot=k)
-        hi = lf(shade(leaf, 1.16)); b.ball(lf(leaf), 0, 0, 5.6, 2.9, .9)
-        for k in range(5): a = k * TAU / 5 + random.uniform(-.3, .3); r = random.uniform(1.5, 2.1); b.ball(lf(leaf if k % 2 else shade(leaf, .9)), math.cos(a) * r, math.sin(a) * r, random.uniform(4.2, 5.6), random.uniform(1.6, 2.1), .88)
-        b.ball(hi, -.9, -.9, 7, 1.5, .8); b.ball(hi, 1.2, -.6, 6.4, 1.1, .8)
-        if fruit:
-            for k in range(9): a = random.uniform(0, TAU); e = random.uniform(-.2, .9); b.ball(pl(fruit), math.cos(a) * math.cos(e) * 3.1, math.sin(a) * math.cos(e) * 3.1, 5.4 + math.sin(e) * 2.6, .34, sub=1)
+    """A tree about eight and a half tall (times s): 'round', 'birch', 'pine' or 'cypress'; pink or white leaves make it one in blossom."""
+    rz = random.uniform(0, TAU); rnd = random.Random(rz); lod, dens = _lod(fine)
+    if kind not in ('pine', 'cypress'):
+        for _ in range(20 + (18 if fruit else 0)): random.random()             # (what the tree this replaces used to draw, so that whatever is placed after it stays where it was)
+    with b.at(x, y, z, s=s, rz=rz): _tree(b, rnd, kind, leaf, fruit, lod, dens)
+
+COPIES = {}
+def copy(key, make, x, y, z, rz=0., s=1.):
+    """Stand a model somewhere by name. It is made the first time it is asked for; after that it is the same one again, which costs the
+    file a line. (The page gathers everything called 'copy_…' back into one piece, so it costs the picture nothing either.)"""
+    n = COPIES.setdefault(key, []); name = 'copy_%s_%d' % (key, len(n))
+    if n: ob = inst(n[0], name, (x, y, z), rz, s)
+    else: bb = Build(); make(bb); ob = bb.done(name, (x, y, z)); ob.rotation_euler = (0, 0, rz); ob.scale = (s, s, s)
+    n.append(ob); return ob
+def tree_copy(x, y, z, s=1, kind='round', leaf=LEAF, fruit=None, fine=True, v=0):
+    """As tree(), but one of a few models of that kind of tree stood here, rather than a tree of its own."""
+    rz = random.uniform(0, TAU); lod, dens = _lod(fine); key = '_'.join((kind, leaf.lstrip('#'), (fruit or '').lstrip('#'), str(v)))
+    if kind not in ('pine', 'cypress'):
+        for _ in range(20 + (18 if fruit else 0)): random.random()
+    return copy('tree_' + key, lambda bb: _tree(bb, random.Random(sum(map(ord, key))), kind, leaf, fruit, lod, dens), x, y, z, rz, s)
+def bush_copy(x, y, z, s=1, leaf='#4a8a48', flower=None, v=0, rz=0.):
+    key = '_'.join((leaf.lstrip('#'), (flower or '').lstrip('#'), str(v))); return copy('bush_' + key, lambda bb: _bush(bb, random.Random(sum(map(ord, key))), leaf, flower), x, y, z, rz, s)
+def palm_copy(x, y, z, h=10, lean=.25, rz=0, s=1, v=0):
+    """As palm(), but one of three palms stood here at the height asked for."""
+    H, LN = (9., 10.5, 12.)[v % 3], (.18, .24, .3)[v % 3]; return copy('palm_%d' % (v % 3), lambda bb: palm(bb, 0, 0, 0, H, LN, 0, 1), x, y, z, rz, s * h / H)
 
 def palm(b, x, y, z, h=10, lean=.25, rz=0, s=1, nuts=True):
+    """A coconut palm: a ringed trunk that leans and straightens, and a crown of fronds, each a stalk bending over with its two rows of leaflets."""
+    rnd = _seed(x, y, h, lean, rz)
     with b.at(x, y, z, rz=rz, s=s):
-        pts = [(lean * h * (t ** 1.8), 0, h * t) for t in (i / 6 for i in range(7))]
-        for i, (p, q) in enumerate(zip(pts, pts[1:])): b.tube(pk('#9a7a52' if i % 2 else '#8a6a44'), [p, q], .62 - i * .045, 7, joint=False); b.torus(pk('#7a5a3c'), q[0], 0, q[2], .6 - i * .045, .1, 7, 4)
-        tx, tz = pts[-1][0], pts[-1][2]
-        for i in range(8):
-            a = i * TAU / 8 + .2; ca, sa = math.cos(a), math.sin(a); fr = [(tx + ca * r, sa * r, tz + .5 + up) for r, up in ((0, 0), (1.6, .9), (3.2, .7), (4.6, -.4), (5.6, -1.9))]
-            for k, (p, q) in enumerate(zip(fr, fr[1:])):
-                d = Vector(q) - Vector(p); L = d.length; mid = (Vector(p) + Vector(q)) / 2
-                with b.at(mid.x, mid.y, mid.z, rz=a, ry=-math.atan2(d.z, math.hypot(d.x, d.y))): b.ball(lf(('#4a9a50', '#5fae54')[i % 2]), 0, 0, 0, L * .62, .12, sub=1, sy=(.95, 1.1, .9, .55)[k] / (L * .62))
+        N = (7, 7, 12)[DETAIL]; pts = [(lean * h * (1 - (1 - t) ** 2.2) / .9, .012 * h * math.sin(t * 5 + rz * 3), -.3 + (h + .3) * t) for t in (i / N for i in range(N + 1))]; r0 = .052 * h + .12
+        limb(b, pl('#8d7b63'), pts, [r0 * (1 + .75 * math.exp(-i / N * 16)) * (1 - .36 * i / N) * (1.1 if i % 2 else 1.) for i in range(N + 1)], (6, 6, 9)[DETAIL])
+        top = Vector(pts[-1]); b.ball(pl('#7d8a4a'), top.x, top.y, top.z + .1, r0 * 1.2, 1.3, sub=1); n = (9, 9, 15)[DETAIL]; m = (8, 8, 18)[DETAIL]; Z = Vector((0, 0, 1)); L0 = .5 * h + .8
+        for i in range(n):
+            u = i / (n - 1); a = i * 2.39996 + rnd.uniform(-.2, .2); e0 = 1.25 - 1.5 * u ** .85 + rnd.uniform(-.08, .08); L = L0 * (rnd.uniform(.82, 1.) if u > .12 else rnd.uniform(.5, .65)); droop = .75 + .75 * u + rnd.uniform(-.1, .1)
+            H = Vector((math.cos(a), math.sin(a), 0)); S = Vector((-math.sin(a), math.cos(a), 0)); ns = 8; fp = [top + H * L0 * .03 + Z * .1]; T = []; col = lf(('#4c8a36', '#5a9a3e', '#437a33')[i % 3] if u < .9 or rnd.random() < .5 else '#8f9443')
+            for k in range(ns): e = e0 - droop * ((k + .5) / ns) ** 1.4; t = H * math.cos(e) + Z * math.sin(e); T.append(t); fp.append(fp[-1] + t * (L / ns))
+            b.tube(pl('#8fa24c'), [q[:] for q in fp[:-1]], L * .007 + .01, 3, joint=False)
+            for j in range(m):
+                sf = .1 + .9 * (j + .5) / m; f = sf * ns; k = min(ns - 1, int(f)); p = fp[k].lerp(fp[k + 1], f - k); t = T[k]; up = t.cross(S); ln = .26 * L * math.sin(PI * (sf * .82 + .1)) ** .7 * rnd.uniform(.9, 1.05); w = L * (.6 / m) * (.6 + .5 * math.sin(PI * sf))
+                for sd in (-1, 1):
+                    out = (S * sd * .8 + t * .45 + up * .28).normalized(); mid = p + out * ln * .5; tip = mid + (S * sd * .62 + t * .4 - Z * (.5 + .3 * rnd.random())).normalized() * ln * .5
+                    b.raw(col, [(p - t * w)[:], (p + t * w)[:], (mid + t * w * .8)[:], (mid - t * w * .8)[:], tip[:]], [(0, 1, 2, 3), (3, 2, 4)])
         if nuts:
-            for a in (0, 2.1, 4.2): b.ball(pl('#6b4428'), tx + math.cos(a) * .6, math.sin(a) * .6, tz - .1, .52, sub=1)
+            for k in range(rnd.randint(3, 5)): a = rnd.uniform(0, TAU); b.ball(pl(rnd.choice(('#6f9a3e', '#8aa040', '#7a5a3a'))), top.x + math.cos(a) * r0 * 1.2, top.y + math.sin(a) * r0 * 1.2, top.z - r0 * (.9 + rnd.random()), r0 * .8, 1.15, sub=1)
 
+def _bush(b, rnd, leaf, flower):
+    shrub(b, rnd, 1.75, _tones(leaf), (flower, shade(flower, 1.25)) if flower else None, dens=.9 if DETAIL > 1 else .4, stems=9 if DETAIL > 1 else 4, size=1.1 if DETAIL > 1 else 2.1, twigs=3 if DETAIL > 1 else 1, lite=DETAIL < 2)
 def bush(b, x, y, z, s=1, leaf='#4a8a48', flower=None):
-    with b.at(x, y, z, s=s):
-        b.ball(lf(leaf), 0, 0, .7, 1.5, .75); b.ball(lf(shade(leaf, 1.2)), 1.1, .3, .55, 1.05, .75); b.ball(lf(shade(leaf, .9)), -.9, .5, .5, .9, .75)
-        if flower:
-            for k in range(6): a = k * 1.05; b.ball(pl(flower), math.cos(a) * 1.1, math.sin(a) * .9 - .2, 1 + (k % 3) * .25, .26, sub=1)
+    with b.at(x, y, z, s=s): _bush(b, _seed(x, y, z, s), leaf, flower)
 
 def flowers(b, x, y, z, n=6, r=1.6, cols=(PINKH, YEL, WHITE, '#b98ae0')):
+    rnd = _seed(x, y, z, n)
     for k in range(n):
-        fx, fy = x + random.uniform(-r, r), y + random.uniform(-r, r); h = random.uniform(.7, 1.2)
-        b.tube(lf('#4a8a48'), [(fx, fy, z), (fx, fy, z + h)], .07, 3, joint=False); b.ball(pl(random.choice(cols)), fx, fy, z + h, .3, .8, sub=1); b.ball(pl(YEL), fx, fy, z + h + .14, .12, sub=1)
+        fx, fy = x + random.uniform(-r, r), y + random.uniform(-r, r); h = random.uniform(.7, 1.2); c = random.choice(cols); bloom(b, rnd, fx, fy, z, c, h, .32, eye=YEL if c != YEL else ORANGE)
 
 def barrel(b, x, y, z=0, r=1.4, h=3.2, col=WOOD):
     b.lathe(pk(col), x, y, z, [(r * .8, 0), (r, h * .3), (r, h * .7), (r * .8, h)], 12)
@@ -429,3 +496,104 @@ def car(b, col=YEL, taxi=True, van=False):
     if taxi:
         b.box(gw('#fff0a0'), -.3, 0, 3.8, 1.5, .7, .55, bev=.12, seg=1)
         for k in range(6): b.box(pl(INK), -2 + k * .7, -1.97, 1.55, .35, .06, .35); b.box(pl(INK), -2 + k * .7, 1.97, 1.55, .35, .06, .35)
+
+# ------------------------------------------------------------------ trees with every bough, twig and leaf
+def limb(b, m, pts, radii, seg=6):
+    """A bough: rings of the given radii along a line, carried round its bends without twisting, and closed at its end."""
+    P = [Vector(p) for p in pts]; n = len(P); V = []; u = None
+    for i, p in enumerate(P):
+        t = (P[min(i + 1, n - 1)] - P[max(i - 1, 0)]).normalized()
+        if u is None: u = t.cross(Vector((0, 1, 0)) if abs(t.y) < .9 else Vector((1, 0, 0)))
+        u = (u - t * u.dot(t)).normalized(); v = t.cross(u)
+        V.extend((p + (u * math.cos(a) + v * math.sin(a)) * radii[i])[:] for a in (k * TAU / seg for k in range(seg)))
+    b.raw(m, V, [(i * seg + k, i * seg + (k + 1) % seg, (i + 1) * seg + (k + 1) % seg, (i + 1) * seg + k) for i in range(n - 1) for k in range(seg)] + [list(range((n - 1) * seg, n * seg))])
+def _wander(rnd, p, d, L, n, up=0., turn=.2):
+    """Points along something that grows from p towards d: it wanders a little, and turns up to the light."""
+    pts = [Vector(p)]; d = Vector(d).normalized()
+    for i in range(n):
+        d = (d + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * turn + Vector((0, 0, up))).normalized(); pts.append(pts[-1] + d * (L / n))
+    return pts
+def _along(pts, f):
+    f = max(0., min(.9999, f)) * (len(pts) - 1); i = int(f); return pts[i].lerp(pts[i + 1], f - i), (pts[i + 1] - pts[i]).normalized()
+def _side(rnd, d, lift=.2, fwd=.55):
+    """A direction off to one side of d, tipped forward along it and up."""
+    a = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))); s = a - d * a.dot(d)
+    if s.length < 1e-3: s = Vector((1, 0, 0))
+    return (s.normalized() + d * fwd + Vector((0, 0, lift))).normalized()
+def leaves(b, rnd, mats, pts, n, size=1., spread=.8, wide=.34, droop=.35, f0=0., ctr=None, clump=0, tri=False):
+    """Leaves about a twig: each one a blade folded along its middle, set off a little way from the wood. With `ctr` (the middle of the
+    crown) they grow as leaves do, pointing outwards with their faces to the sky and their tips hanging; without it they lie any way.
+    `clump` gathers them into bunches of that many, as blossom is."""
+    Z = Vector((0, 0, 1)); c = None
+    for i in range(n):
+        if clump and i % clump == 0: p, d = _along(pts, f0 + (1 - f0) * rnd.random()); c = p + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * spread * .7
+        if clump: p = c; o = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized(); q = p + o * rnd.uniform(0, spread * .34)
+        else: p, d = _along(pts, f0 + (1 - f0) * rnd.random())
+        if not clump and ctr is not None: o = ((p - ctr).normalized() * .8 + Vector((rnd.gauss(0, .5), rnd.gauss(0, .5), rnd.gauss(0, .35) - droop)) + d * .3).normalized()
+        elif not clump: o = (Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1) - droop)) + d * .4).normalized()
+        s = o.cross(Z) if (ctr is not None and not clump) else o.cross(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))))
+        if s.length < 1e-3: continue
+        s.normalize(); up = s.cross(o)
+        if ctr is not None and not clump: a = rnd.gauss(0, .45); s, up = s * math.cos(a) + up * math.sin(a), up * math.cos(a) - s * math.sin(a)
+        L = size * rnd.uniform(.7, 1.25); w = L * wide
+        if not clump: q = p + o * rnd.uniform(.05, spread) + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * spread * .3
+        mid = q + o * L * .4 + up * w * .3; tip = q + o * L - up * L * .12
+        if tri: b.raw(rnd.choice(mats), [(q + s * w * 1.25)[:], tip[:], (q - s * w * 1.25)[:]], [(0, 1, 2)])
+        else: b.raw(rnd.choice(mats), [q[:], (mid + s * w)[:], tip[:], (mid - s * w)[:]], [(0, 1, 2), (0, 2, 3)])
+def tree3(b, rnd, h=26., leaf=('#4c8a36', '#5a9a3e', '#437a33'), bark='#5b4a3c', kind='leafy', dens=1., size=1., snow=None, lb=None, spread=1., fine=True, extra=None, lod=None):
+    """A tree where the builder stands: a trunk with its roots showing, boughs that fork and turn up, twigs, and a leaf (or a bunch of
+    petals) for every place one would grow. kind: 'leafy', 'blossom' (petals in `leaf`, a few young leaves in `extra`) or 'bare'.
+    `snow` is a material to lay along the top of the boughs; `lb` another builder for the leaves, if they are to be an object of their own.
+    `lod` is how closely it will be looked at: 2 from beside it, 1 from across a park, 0 from the air (fewer, larger leaves about a dark heart)."""
+    lod = (2 if fine else 1) if lod is None else lod; lite = lod == 0
+    lb = lb or b; bk = M('bark', bark); LM = [lf(c) for c in leaf]; r0 = h * .034; twigs = []; ctr = Vector((0, 0, h * .6))
+    tp = _wander(rnd, (0, 0, -.6), (rnd.uniform(-.1, .1), rnd.uniform(-.06, .06), 1), h * rnd.uniform(.33, .4) + .6, 6, up=.3, turn=.06)
+    limb(b, bk, tp, [r0 * (1 + 1.2 * math.exp(-i * 1.5)) * (1 - .28 * i / 6) for i in range(7)], (5, 7, 10)[lod])
+    for k in range(0 if lite else 5):
+        a = k * TAU / 5 + rnd.uniform(-.3, .3); c, s = math.cos(a) * r0, math.sin(a) * r0; limb(b, bk, [(c * .8, s * .8, r0 * 1.9), (c * 2., s * 2., .3), (c * 3.5, s * 3.5, -.6)], [r0 * .55, r0 * .45, r0 * .2], 5)
+    nb = 3 if lite else rnd.randint(4, 5); a0 = rnd.uniform(0, TAU); n = 4 if lite else 7; ns = 3 if lite else 6; nt = (1, 2, 4)[lod]
+    for k in range(nb + 1):
+        lead = k == nb; a = a0 + k * TAU / nb + rnd.uniform(-.35, .35); el = rnd.uniform(1.15, 1.4) if lead else rnd.uniform(.42, .85)
+        d = (math.cos(a) * math.cos(el) * spread, math.sin(a) * math.cos(el) * spread, math.sin(el)); L = h * (rnd.uniform(.5, .58) if lead else rnd.uniform(.38, .47))
+        bp = _wander(rnd, tp[-1] if lead else tp[-2].lerp(tp[-1], rnd.uniform(.2, 1.)), d, L, n, up=.1, turn=.13); rb = r0 * (.66 if lead else rnd.uniform(.5, .62)); br = [rb * (1 - .8 * i / n) for i in range(n + 1)]; limb(b, bk, bp, br, (4, 6, 7)[lod])
+        if snow: limb(b, snow, [p + Vector((0, 0, r * .62)) for p, r in zip(bp[1:], br[1:])], [r * .9 for r in br[1:]], 5)
+        for j in range(ns):
+            f = .28 + .72 * j / (ns - 1); p, dd = _along(bp, f); r = rb * (1 - .8 * f); end = j == ns - 1; m = 2 if lite else 4
+            sp = _wander(rnd, p, dd if end else _side(rnd, dd, .25), h * (.1 if end else rnd.uniform(.17, .24) * (1.15 - .45 * f)), m, up=.12, turn=.18); rs = max(.1 if h > 15 else h * .006, min(r * .7, h * .008)); sr = [rs * (1 - .6 * i / m) for i in range(m + 1)]; limb(b, bk, sp, sr, (3, 4, 5)[lod])
+            if snow and j % 2 == 0: limb(b, snow, [q + Vector((0, 0, rr * .6)) for q, rr in zip(sp, sr)], [rr * 1.05 for rr in sr], 4)
+            twigs.append((sp, .35))
+            for q in range(nt):
+                p2, d2 = _along(sp, .25 + .75 * (q + rnd.random()) / nt); tw = _wander(rnd, p2, _side(rnd, d2, .15), h * rnd.uniform(.07, .11) * (1.5 if lite else 1), 2 if lite else 3, up=.08, turn=.25); tr = max(.07 if h > 15 else h * .004, rs * .42); limb(b, bk, tw, [tr, tr * .85, tr * .7, tr * .45][:len(tw)], 4 if kind == 'bare' else 3); twigs.append((tw, 0.))
+                if kind == 'bare' and not lite:
+                    for e in range(2): p3, d3 = _along(tw, rnd.uniform(.3, .9)); t3 = _wander(rnd, p3, _side(rnd, d3, .1), h * rnd.uniform(.035, .06), 2, turn=.2); limb(b, bk, t3, [tr * .6, tr * .5, tr * .3], 3)
+                    if snow and rnd.random() < .5: e_ = tw[-1]; b.ball(snow, e_.x, e_.y, e_.z + .1, h * rnd.uniform(.012, .02), .6, sub=1)
+    big = 2.1 if lite else 1.
+    if lite and kind != 'bare': lb.ball(lf(shade(leaf[0], .8)), 0, 0, h * .63, h * .27, .9, sub=1)
+    if kind == 'leafy':
+        for tw, f0 in twigs: leaves(lb, rnd, LM, tw, round((9, 10, 14)[lod] * dens), h * .047 * size * big, h * .034 * big, f0=f0, ctr=ctr, tri=lite)
+    elif kind == 'blossom':
+        EM = [lf(c) for c in (extra or ())]
+        for tw, f0 in twigs:
+            leaves(lb, rnd, LM, tw, round((14, 21, 28)[lod] * dens), h * .027 * size * big, h * .034 * big, wide=.5, f0=f0, clump=7, tri=lite)
+            if EM and rnd.random() < .6: leaves(lb, rnd, EM, tw, 2, h * .032 * size * big, h * .02, f0=f0, ctr=ctr)
+    return twigs
+def inst(ob, name, loc, rz=0., s=1., sz=1., anim=None):
+    """The same model again somewhere else, turned and scaled: it costs the file a line rather than a tree."""
+    o = bpy.data.objects.new(name, ob.data); o.location = loc; o.rotation_euler = (0, 0, rz); o.scale = (s, s, s * sz); scene.collection.objects.link(o)
+    if anim: ANIMS[name] = anim
+    return o
+def blades(b, rnd, mats, x, y, z, n=7, h=1.2, r=.5):
+    """A tuft of grass: a few blades, each leaning its own way."""
+    for _ in range(n):
+        a = rnd.uniform(0, TAU); d = rnd.uniform(0, r); px, py = x + math.cos(a) * d, y + math.sin(a) * d; ha = h * rnd.uniform(.55, 1.2); la = rnd.uniform(0, TAU); ln = ha * rnd.uniform(.1, .5); w = .085 * h + .035; wa = rnd.uniform(0, TAU)
+        b.raw(rnd.choice(mats), [(px - math.cos(wa) * w, py - math.sin(wa) * w, z - .1), (px + math.cos(wa) * w, py + math.sin(wa) * w, z - .1), (px + math.cos(la) * ln, py + math.sin(la) * ln, z + ha)], [(0, 1, 2)])
+def shrub(b, rnd, r=3., leaf=('#4f8a40', '#5f9a4a', '#437a3a'), flower=None, bark='#5b4a3c', dens=1., stems=9, size=1., twigs=3, lite=False):
+    """A bush where the builder stands: stems from one root, their twigs, and all their leaves (and flowers at the ends, if a colour is given)."""
+    bk = M('bark', bark); LM = [lf(c) for c in leaf]; FM = [lf(c) for c in flower] if flower else None; CT = Vector((0, 0, r * .25))
+    if lite: b.ball(lf(shade(leaf[0], .8)), 0, 0, r * .4, r * .62, .8, sub=1)
+    for k in range(stems):
+        a = k * TAU / stems + rnd.uniform(-.3, .3); el = rnd.uniform(.45, 1.35); st = _wander(rnd, (0, 0, -.2), (math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el)), r * rnd.uniform(.75, 1.1), 4, up=.1, turn=.2)
+        limb(b, bk, st, [r * .05, r * .042, r * .034, r * .024, r * .014], 4); leaves(b, rnd, LM, st, round(30 * dens), r * .2 * size, r * .3, f0=.2, ctr=CT, tri=lite)
+        for q in range(twigs):
+            p2, d2 = _along(st, rnd.uniform(.4, .95)); tw = _wander(rnd, p2, _side(rnd, d2, .2), r * .45, 2, turn=.25); limb(b, bk, tw, [r * .024, r * .018, r * .01], 3); leaves(b, rnd, LM, tw, round(22 * dens), r * .2 * size, r * .26, ctr=CT, tri=lite)
+            if FM: leaves(b, rnd, FM, tw, 10 if size <= 1 else 5, r * .1 * size, r * .2, wide=.5, f0=.55, clump=5, tri=lite)

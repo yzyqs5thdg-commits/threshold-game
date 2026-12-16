@@ -11,7 +11,7 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import kit, roomkit
 
-bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene; kit.scene = scene
+bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene; kit.scene = scene; kit.DETAIL = 2
 ids = sys.argv[1:] or sorted(f[:-3] for f in os.listdir(os.path.join(HERE, 'rooms')) if f.endswith('.py') and not f.startswith('_'))
 for rid in ids:
     for o in list(scene.objects): bpy.data.objects.remove(o, do_unlink=True)
