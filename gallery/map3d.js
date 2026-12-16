@@ -270,9 +270,9 @@ function sky() {
   const tint = mix(0xffffff, 0x97a2d6); for (const k in X.who) X.who[k].sp.material.color.copy(tint);
 }
 function frameHome() {                                                            /* far enough back to see the whole island, whatever the window's shape */
-  const asp = G.W / G.H, half = Math.tan(camera.fov * Math.PI / 360), d = clamp(Math.max(25.5 / (half * asp), 15 / half) * .93, 30, 120);
-  if (asp < .9) { home.d = clamp(13 / (half * asp) * .95, 30, 110); home.th = Math.PI / 2; home.ph = .5; home.t.set(-2, 0, 0); return; }
-  home.d = d; home.th = 0; home.ph = .84; home.t.set(0, 0, 1.2);
+  const asp = G.W / G.H, half = Math.tan(camera.fov * Math.PI / 360), d = clamp(Math.max(28.9 / (half * asp), 15 / half) * .93, 30, 120);
+  if (asp < .9) { home.d = clamp(14.6 / (half * asp) * .95, 30, 110); home.th = Math.PI / 2; home.ph = .5; home.t.set(2.3, 0, 0); return; }
+  home.d = d; home.th = 0; home.ph = .84; home.t.set(3.3, 0, 1.2);
 }
 
 /* ------------------------------------------------------------------ the two of them, the boat, and getting from place to place */
@@ -319,7 +319,7 @@ function tap(m) {
   if (m.a.tap === 'night') { $('mapsky').click(); return; }
   if (m.a.tap === 'honk') { tone(392, .12, 'square', .04); tone(392, .2, 'square', .04, .17); } else if (m.a.tap === 'jingle') [523, 659, 784, 659, 523, 784].forEach((f, i) => tone(f, .16, 'triangle', .05, i * .15)); else if (m.a.tap === 'spin') { m.boost = 9; tone(330, .3, 'sine', .05); } else { tone(520, .12, 'sine', .06); tone(780, .2, 'sine', .05, .1); }
 }
-function clampGoal() { goal.ph = clamp(goal.ph, .28, 1.36); goal.d = clamp(goal.d, 5.5, Math.max(70, home.d * 1.25)); goal.t.x = clamp(goal.t.x, -24, 24); goal.t.z = clamp(goal.t.z, -13, 13); }
+function clampGoal() { goal.ph = clamp(goal.ph, .28, 1.36); goal.d = clamp(goal.d, 5.5, Math.max(70, home.d * 1.25)); goal.t.x = clamp(goal.t.x, -24, 30); goal.t.z = clamp(goal.t.z, -13, 13); }
 let touched = false; const keep = () => { touched = true; if (!trip) { home.th = goal.th; home.ph = goal.ph; home.d = goal.d; home.t.copy(goal.t); } };
 cv3.addEventListener('pointerdown', e => { if (!active) return; if (!G.started) { G.begin(); return; } cv3.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { x: e.clientX, y: e.clientY, moved: 0, pan: e.button === 2 || e.shiftKey, pinch: 0 }; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; drag.pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
 cv3.addEventListener('pointermove', e => {

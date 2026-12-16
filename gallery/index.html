@@ -147,13 +147,13 @@ button.small { font-size: .85em; padding: .5em 1em; box-shadow: 0 4px 14px rgba(
 .xcard { max-width: 30em; gap: 8px; padding: 18px 20px 20px; }
 .xcard img, .xcard video { display: block; max-width: 100%; max-height: 50vh; border-radius: 8px; background: var(--night); }
 .xcard h2 { font-size: 1.55em; }
-.xcard .xno:empty, #mcap:empty { display: none; }
+.xcard .xno:empty, #mcap:empty, #pccap:empty { display: none; }
 .xcard .xno { font-size: .74em; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
-#mview { gap: 12px; }
+#mview, #pcview { gap: 12px; }
 #mcard { justify-content: flex-end; background: none; padding-block: 12px calc(22px + env(safe-area-inset-bottom, 0px)); }
-#mvid, #mimg { max-height: 66vh; max-width: min(100%, 24em); border-radius: 10px; border: 6px solid var(--paper); background: var(--night); box-shadow: 0 18px 50px rgba(28, 39, 72, .5); }
-#mvid.wide, #mimg.wide { max-width: min(100%, 44em); }
-#mcap { margin: 0; font-family: var(--display); font-style: italic; font-size: 1.3em; color: var(--title); text-align: center; }
+#mvid, #mimg, #pcvid, #pcimg { max-height: 66vh; max-width: min(100%, 24em); border-radius: 10px; border: 6px solid var(--paper); background: var(--night); box-shadow: 0 18px 50px rgba(28, 39, 72, .5); }
+#mvid.wide, #mimg.wide, #pcvid.wide, #pcimg.wide { max-width: min(100%, 44em); }
+#mcap, #pccap { margin: 0; font-family: var(--display); font-style: italic; font-size: 1.3em; color: var(--title); text-align: center; }
 #cbar, #dbar { justify-content: flex-end; padding-block: 12px calc(18px + env(safe-area-inset-bottom, 0px)); }
 .paper ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; text-align: left; line-height: 1.4; }
 .paper li b { display: inline-block; min-width: 5.6em; color: var(--ink-soft); font-weight: 700; }
@@ -1299,6 +1299,7 @@ const G = window.G = {
 <script src="sneak.js"></script>
 <script src="ring.js"></script>
 <script src="reef.js"></script>
+<script src="puntacana.js"></script>
 <script src="map.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>

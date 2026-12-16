@@ -74,7 +74,9 @@ jx, jy, ji = jail; junction = gt[ji]; pos['jail'] = (jx, jy)
 
 # ---------------------------------------------------------------- the landscape
 STEP, PAD = 1.6, 24.0
-gx = np.arange(-PAD, 440 + PAD + .01, STEP); gy = np.arange(-PAD, 220 + PAD + .01, STEP); NX, NY = len(gx), len(gy)
+PC = (474.0, 109.0, 33.0, 36.0)                         # Punta Cana: a third island, out past the other two (its middle, and how far it reaches each way)
+NX0 = len(np.arange(-PAD, 440 + PAD + .01, STEP))      # how wide the grid was before that island: the old land keeps its old hills
+gx = np.arange(-PAD, PC[0] + PC[2] + PAD + .01, STEP); gy = np.arange(-PAD, 220 + PAD + .01, STEP); NX, NY = len(gx), len(gy)
 grass = np.zeros((NY, NX), bool); roadm = np.zeros((NY, NX), bool)
 for j, y in enumerate(gy):
     if not 0 <= y <= 220: continue
@@ -83,6 +85,9 @@ for j, y in enumerate(gy):
             m = what(x, y)[0]
             if m and m not in ('sand', 'wood'): grass[j, i] = True; roadm[j, i] = m == 'road'
 XX, YY = np.meshgrid(gx, gy)
+_a = np.arctan2(YY - PC[1], XX - PC[0]); _w = 1 + .07 * np.sin(3 * _a + 1.2) + .045 * np.sin(5 * _a + .4)
+grass |= (np.abs(XX - PC[0]) / (PC[2] * _w)) ** 3 + (np.abs(YY - PC[1]) / (PC[3] * _w)) ** 3 < 1
+pos['puntacana'] = (PC[0] + .5, PC[1] + 1.0)
 lots = np.zeros((NY, NX), bool)
 for pid, (lw, ld) in places.LOT.items():                                                   # every place stands on level ground, with a little to spare
     lots |= (np.abs(XX - pos[pid][0]) < lw / 2 + 3.5) & (np.abs(YY - pos[pid][1]) < ld / 2 + 3.5) & (np.hypot(np.maximum(np.abs(XX - pos[pid][0]) - lw / 2 + 4, 0), np.maximum(np.abs(YY - pos[pid][1]) - ld / 2 + 4, 0)) < 7.5)
@@ -103,9 +108,9 @@ shore = np.where(grass, nearest(pts(edge(~grass))), -nearest(pts(edge(grass)))) 
 toroad = nearest(np.concatenate([pts(roadm)[::2], pts(lots)[::3], np.array(list(pos.values()))]))
 for _ in range(4): shore = (shore * 2 + np.roll(shore, 1, 0) + np.roll(shore, -1, 0) + np.roll(shore, 1, 1) + np.roll(shore, -1, 1)) / 6   # round off the stencil's corners
 sstep = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
-rng = np.random.RandomState(5)
+rng = np.random.RandomState(5); rng2 = np.random.RandomState(11)
 def smooth_noise(cells):
-    c = rng.rand(int(NY * STEP / cells) + 3, int(NX * STEP / cells) + 3); fy, fx = YY / cells - gy[0] / cells, XX / cells - gx[0] / cells; iy, ix = fy.astype(int), fx.astype(int); ty, tx = sstep(0, 1, fy - iy), sstep(0, 1, fx - ix)
+    c = rng.rand(int(NY * STEP / cells) + 3, int(NX0 * STEP / cells) + 3); c = np.hstack([c, rng2.rand(c.shape[0], int(NX * STEP / cells) - int(NX0 * STEP / cells))]); fy, fx = YY / cells - gy[0] / cells, XX / cells - gx[0] / cells; iy, ix = fy.astype(int), fx.astype(int); ty, tx = sstep(0, 1, fy - iy), sstep(0, 1, fx - ix)
     return (c[iy, ix] * (1 - tx) + c[iy, ix + 1] * tx) * (1 - ty) + (c[iy + 1, ix] * (1 - tx) + c[iy + 1, ix + 1] * tx) * ty
 hills = sstep(11, 28, toroad) * sstep(6, 20, shore) * (smooth_noise(46) * .7 + smooth_noise(19) * .3) ** 1.3 * 20
 ZZ = (SEA - 6.5) + (TOP - (SEA - 6.5)) * sstep(-15, 3, shore) + hills
@@ -155,9 +160,18 @@ for name, (cx, rx, off, bend) in {'bahamas': (8 + 424 * .865, 424 * .11, -9, .04
         x, y = end[0] + (pos[name][0] - end[0]) * i / 60, end[1] + (pos[name][1] - end[1]) * i / 60
         if height(x, y) > SEA + 1.4: shore_pt = (x + 1.5, y); break
     sea[name] = {'track': r2(track), 'shore': [round(shore_pt[0], 2), round(shore_pt[1], 2)]}
+# to Punta Cana the boat goes between the other two islands, keeping to the deepest water, and lands on the near shore
+_mid = []
+for x in np.arange(332.0, PC[0] - PC[2] - 13, 6.0):
+    ys = np.arange(90.0, 130.0, .8); _mid.append((float(x), float(ys[int(np.argmin([at(shore, x, y) for y in ys]))])))
+for _ in range(6): _mid = [_mid[0]] + [(b[0], (a[1] + 2 * b[1] + c[1]) / 4) for a, b, c in zip(_mid, _mid[1:], _mid[2:])] + [_mid[-1]]
+end = (PC[0] - PC[2] - 13, pos['puntacana'][1] - 3); track = [rest] + _mid + [end]
+for i in range(1, 60):
+    x, y = end[0] + (pos['puntacana'][0] - end[0]) * i / 60, end[1] + (pos['puntacana'][1] - end[1]) * i / 60
+    if height(x, y) > SEA + 1.4: sea['puntacana'] = {'track': r2(track), 'shore': [round(x + 1.5, 2), round(y, 2)]}; break
 import scenery
 from types import SimpleNamespace
-houses = scenery.build(SimpleNamespace(pos=pos, height=height, at=at, shore=shore, toroad=toroad, hills=hills, edges=edges, dock=dock, TOP=TOP, SEA=SEA, lighthouse=(lx, ly), junction=junction))
+houses = scenery.build(SimpleNamespace(isle3=PC, pos=pos, height=height, at=at, shore=shore, toroad=toroad, hills=hills, edges=edges, dock=dock, TOP=TOP, SEA=SEA, lighthouse=(lx, ly), junction=junction))
 for o in tiles: bpy.data.objects.remove(o, do_unlink=True)                                # the stencil has done its work
 data = {'top': TOP, 'sea': SEA, 'size': [440, 220], 'places': {k: [round(v[0], 2), round(v[1], 2)] for k, v in pos.items()}, 'nodes': {'jx': r2([junction])[0], 'pier': r2([pier])[0]},
         'edges': edges, 'rest': r2([rest])[0], 'crossings': sea, 'lighthouse': [lx, ly], 'radii': places.RADII, 'anims': kit.ANIMS, 'fx': kit.FX}

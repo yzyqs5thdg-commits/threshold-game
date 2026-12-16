@@ -216,4 +216,22 @@ def build(w):
     b = Build(); nv = pl('#3a5a7a')                                                           # a whale, far out, showing its tail
     b.tube(nv, [(0, 0, -4), (0, 0, 1.6), (0, .4, 3)], 1, 8); [b.ball(nv, sx * 2.1, .5, 3.8, 2.3, .28, sy=.5, sx=1) for sx in (-1, 1)]; b.ball(nv, 0, .5, 3.3, 1, .5, sub=1); b.fx('spout', 0, -6, 4)
     b.done('deco_whale', (150, -8, SEA - 3.5), {'bob': [3.6, .22, 0], 'swing': [AX['x'], .2, .22, 1.2, 0], 'tap': 'boing'})
+    # ------------------------------------------------------------ Punta Cana's own island: palms right round it, sea grapes, rocks, and a pelican overhead
+    R.seed(57); b = Build(); cx3, cy3, rx3, ry3 = w.isle3; mine = []
+    for _ in range(900):
+        if len(mine) >= 17: break
+        x, y = cx3 + R.uniform(-rx3, rx3), cy3 + R.uniform(-ry3, ry3)
+        if at(shore, x, y) < 4.5 or lot(x, y, 2) or (y < cy3 - 10 and abs(x - cx3) < 25) or any(math.hypot(x - q[0], y - q[1]) < 5.2 for q in mine): continue
+        mine.append((x, y)); z = height(x, y) - .2
+        if len(mine) % 5 == 0: bush(b, x, y, z, R.uniform(1.3, 1.9), R.choice(('#4a8a48', '#5fa052')))
+        else: palm(b, x, y, z, R.uniform(8.5, 12.5), R.uniform(.14, .32), rz=R.uniform(0, TAU), s=R.uniform(.8, .95))
+    for _ in range(60):
+        a = R.uniform(0, TAU); x, y = cx3 + math.cos(a) * rx3 * R.uniform(.9, 1.12), cy3 + math.sin(a) * ry3 * R.uniform(.9, 1.12)
+        if -1.5 < at(shore, x, y) < 2.5: b.ball(st(R.choice((STONE, STONED, '#a8a294'))), x, y, height(x, y) - .2, R.uniform(.7, 1.5), R.uniform(.5, .8), sub=1)
+    b.done('deco_isle3')
+    b = Build(); wh, gr = pl('#f4f1ea'), pl('#8a8478')                                       # a pelican, gliding round the island
+    b.ball(wh, 0, 0, 0, .8, .7, sx=1.9); b.tube(wh, [(1.2, 0, .2), (1.9, 0, .9), (2.3, 0, .8)], .26, 5); b.ball(wh, 2.4, 0, .85, .36, sub=1); b.frustum(pl('#f2b84a'), 3.3, 0, .62, 1.7, .26, .2, .5, .08); b.ball(pl(INK), 2.5, -.3, .95, .07, sub=1); b.ball(pl(INK), 2.5, .3, .95, .07, sub=1)
+    for sy in (-1, 1): b.raw(gr, [(1, sy * .5, .3), (-.9, sy * .5, .3), (-1.5, sy * 3.2, .9), (-.5, sy * 5.6, .6), (.6, sy * 3.2, 1)], [(0, 1, 2, 4), (4, 2, 3)]); b.raw(gr, [(1, sy * .5, .28), (-.9, sy * .5, .28), (-1.5, sy * 3.2, .88), (-.5, sy * 5.6, .58), (.6, sy * 3.2, .98)], [(4, 2, 1, 0), (3, 2, 4)])
+    b.raw(gr, [(-1.4, -.5, .1), (-1.4, .5, .1), (-2.6, 0, .2)], [(0, 1, 2), (2, 1, 0)])
+    b.done('deco_pelican', (cx3, cy3, 30), {'orbit': [cx3 + 2, cy3, rx3 + 14, ry3 + 12, .16, 27, .8], 'bob': [.8, .7, 0], 'tap': 'boing'})
     return houses

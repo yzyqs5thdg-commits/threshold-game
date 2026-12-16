@@ -1,4 +1,4 @@
-"""The seventeen places on the map, each modelled from the shapes in kit.py. A place is one object named place_<id>
+"""The eighteen places on the map, each modelled from the shapes in kit.py. A place is one object named place_<id>
 standing at its spot, plus any parts that move on their own (place_<id>_<part>) with a note of how they move."""
 from kit import *
 import kit
@@ -816,10 +816,69 @@ def mexico():
     for k in range(3): p.torus(pl((YEL, TEAL, ORANGE)[k]), 0, 0, -3 + (k - 1) * .6, (1.06, 1.22, 1.06)[k], .07, 12, 3)
     put(p, 'mexico', 'pinata', (-9, 1.6, 11), {'swing': [AX['y'], .2, 1.5, 0, .6], 'spin': [AX['z'], .15, 1.2]})
 
+# ------------------------------------------------------------------ Punta Cana
+def _coco(b, x, y, z, s=1.):
+    """A green coconut with its top cut off and a straw in it."""
+    b.ball(pl('#6aa84a'), x, y, z + .5 * s, .55 * s, .92); b.cyl(pl('#f4f0e2'), x, y, z + .93 * s, .27 * s, .07 * s, seg=8); b.tube(pl(PINKH), [(x, y, z + .9 * s), (x + .25 * s, y - .15 * s, z + 1.9 * s)], .045 * s, 3, joint=False)
+
+def puntacana():
+    random.seed(18); b = Build(); RADII['puntacana'] = 19; SD = M('sand', '#f5dfa6'); TH, THD, THL = M('thatch', '#c2a05c'), M('thatch', '#a8854a'), M('thatch', '#d6b874')
+    b.poly(SD, rrect(35, 29, 9, 6), 0, .35)
+    def palapa(x, y, r=5.2, h=6.2, rz=0., cush=WHITE):                                        # a thatched sunshade with two loungers under it
+        with b.at(x, y, .35, rz=rz):
+            b.tube(pk(WOODD), [(0, 0, 0), (0, 0, h + 2.9)], .3, 6, joint=False)
+            for k in range(8): a = k * TAU / 8; b.tube(pk(WOOD), [(0, 0, h + 2.1), (math.cos(a) * r * .9, math.sin(a) * r * .9, h + .1)], .09, 4, joint=False)
+            b.lathe(TH, 0, 0, h, [(r, 0), (r * .96, .35), (r * .5, 1.7), (.5, 2.8), (0, 2.9)], 16); b.lathe(THD, 0, 0, h - .5, [(r * 1.05, 0), (r * 1.02, .4), (r * .85, .8)], 16); b.lathe(THL, 0, 0, h + 1.6, [(r * .56, 0), (r * .5, .3), (.4, 1.5), (0, 1.6)], 12)
+            for k in range(18): a = k * TAU / 18 + .2; b.box(THD, math.cos(a) * r * 1.03, math.sin(a) * r * 1.03, h - 1.15, .55, .12, .7, rot=a + PI / 2)
+            for sx in (-1, 1):
+                with b.at(sx * 2.2, -.3, 0, rz=sx * .1):
+                    b.box(pk(WOODL), 0, -.4, .7, 1.8, 3.4, .2, bev=.06, seg=1); [b.box(pk(WOOD), ex * .75, ey * 1.5 - .4, 0, .2, .2, .7) for ex in (-1, 1) for ey in (-1, 1)]; b.box(pl(cush), 0, -.4, .9, 1.6, 3.2, .22, bev=.1, seg=1)
+                    with b.at(0, 1.3, .8, rx=.8): b.box(pk(WOODL), 0, 1, 0, 1.8, 2, .2, bev=.06, seg=1); b.box(pl(cush), 0, 1, .2, 1.6, 1.8, .22, bev=.1, seg=1)
+            b.cyl(pk(WOODL), 0, -2.2, 0, .6, 1.3, seg=8); _coco(b, -.15, -2.2, 1.3, .8); _coco(b, .3, -2.4, 1.3, .8)
+    palapa(-9.2, -4.6, rz=.12); palapa(2.2, -6.4, r=4.8, h=5.8, rz=-.1, cush='#f7f3e6')
+    lit = ((-12.4, 8.6, 13.5, .22, 2.9), (-3.6, 10.8, 15, .16, 1.9), (5.6, 10.2, 13.8, .2, .6), (13.6, 7.6, 12, .28, .2))       # the tall palms, lit from below once it is dark
+    for x, y, h, lean, rz in lit:
+        palm(b, x, y, .35, h, lean, rz=rz); b.cyl(mt(IRON), x, y - 1.3, .35, .34, .3, seg=8); b.ball(gw('#ffd9a0'), x, y - 1.3, .7, .22, sub=1); b.fx('glow', x, y - .6, 3.2, s=7, c=[1, .74, .4])
+    palm(b, 15.4, -6.4, .35, 10.5, .3, rz=5.6, s=.9); palm(b, -16, 1.6, .35, 9.5, .26, rz=3.4, s=.85)
+    tops = [(x + math.cos(rz) * lean * h * .55, y + math.sin(rz) * lean * h * .55, h * .72) for x, y, h, lean, rz in lit]     # lights strung from palm to palm
+    for (p0, p1) in zip(tops, tops[1:]):
+        pts = sag(p0, p1, 9, 1.5); b.tube(pl(INK), pts, .035, 3, joint=False)
+        for k, q in enumerate(pts[1:-1]): b.ball(bu(LIGHTS[k % 5]), q[0], q[1], q[2] - .25, .24, 1.2, sub=1)
+    for q in (tops[0], tops[-1]): b.fx('glow', q[0], q[1], q[2] - 1, s=5, c=[1, .8, .5])
+    with b.at(10.6, -1.2, .35, rz=-.25):                                                     # the coconut bar: a counter under a little thatched roof
+        for sx in (-1, 1):
+            for sy in (-1, 1): b.tube(pk(WOODD), [(sx * 2.7, sy * 1.7, 0), (sx * 2.7, sy * 1.7, 5.2)], .16, 5, joint=False)
+        b.box(pk(BAMBOO), 0, -1.2, 0, 5.6, .9, 2.5, bev=.08, seg=1); b.box(pk(WOOD), 0, -1.2, 2.5, 6, 1.3, .22, bev=.06, seg=1); [b.box(pk('#b08a5a'), 0, -1.68, z, 5.62, .06, .12) for z in (.6, 1.3, 2)]
+        with b.at(0, 0, 5): b.raw(TH, [(-3.6, -2.8, 0), (3.6, -2.8, 0), (3.6, 2.6, 0), (-3.6, 2.6, 0), (-2.6, -.1, 2.1), (2.6, -.1, 2.1)], [(0, 1, 5, 4), (1, 2, 5), (2, 3, 4, 5), (3, 0, 4)]); b.box(THD, 0, -.1, -.3, 7.4, 5.6, .3)
+        for k in range(4): _coco(b, -2 + k * 1.25, -1.2, 2.72, .85)
+        crate(b, -1.3, 1.1, 0, 1.9, .1, fill='#6aa84a', n=7); crate(b, 1.2, 1.2, 0, 1.9, -.08, fill='#6aa84a', n=7)
+        for k in range(3): b.ball(pl('#6aa84a'), 3.6 + (k % 2) * .9, -1.9 - k * .5, .5, .55, .92)
+    for x, y in ((-17, -11), (16.6, -12.4)):                                                 # torches for the evening
+        b.tube(pk(BAMBOO), [(x, y, .35), (x, y, 5.6)], .14, 5, joint=False); b.lathe(pk(WOODD), x, y, 5.4, [(.2, 0), (.45, .7)], 7); b.lathe(bu('#ff9a3a'), x, y, 6, [(.34, 0), (.26, .5), (0, 1.2)], 6); b.fx('flame', x, y, 6.5); b.fx('glow', x, y, 6.6, s=6, c=[1, .6, .25])
+    with b.at(-6.6, -12.6, .35, rz=.06):                                                     # the sign, on driftwood
+        adv = advance('PUNTA CANA', 1.5); w = sum(adv) + 1.6
+        for x in (-w / 2 + .8, w / 2 - .8): b.tube(pk(WOODD), [(x, 0, 0), (x * 1.02, 0, 4.3)], .22, 5, joint=False)
+        b.box(pk('#b8a078'), 0, -.2, 2, w, .4, 2.3, bev=.15, seg=1); b.text(pl(WHITE), 'PUNTA CANA', 0, -.5, 2.6, 1.5, .22); pigeon(b, -w / 2 + .9, 0, 4.3, rz=-.5, col=WHITE, s=1.1)
+    for x, y, rz in ((6.4, -12.6, .4), (-14.6, -8.8, 1.3), (12.4, -10.6, 2.2)): b.poly(pl(ORANGE), [(x + math.cos(k * TAU / 10 + rz) * (.7 if k % 2 == 0 else .28), y + math.sin(k * TAU / 10 + rz) * (.7 if k % 2 == 0 else .28)) for k in range(10)], .35, .16)
+    for x, y, r in ((9.4, -13, .45), (-1.4, -11.4, .4), (16, -9.2, .38)): b.lathe(pl('#f7c4d6'), x, y, .35, [(r, 0), (r * .8, r * .5), (0, r * 1.7)], 7)
+    put(b, 'puntacana')
+    s = Build(); wv = pk('#c9a26a'); wd = pk('#a8824e')                                       # a woven chair hanging from its stand, to swing in
+    s.lathe(wv, 0, 0, -4.6, [(.5, 0), (1.5, .35), (2.05, 1.3), (2.1, 2.3), (1.7, 3.5), (.9, 4.3), (.2, 4.6)], 12, a0=-PI / 2 + .75, sweep=TAU - 1.5)
+    s.torus(wd, 0, 0, -4.25, 1.52, .07, 12, 3); s.torus(wd, 0, 0, -1.1, 1.72, .07, 12, 3)
+    s.lathe(pl(WHITE), 0, 0, -4.2, [(0, 0), (1.3, .15), (1.5, .6), (0, .8)], 10); s.ball(pl(PINKH), 0, .5, -3, .75, .8, sy=.5); s.tube(mt(IRON), [(0, 0, 0), (0, 0, -.2)], .06, 4, joint=False)
+    put(s, 'puntacana', 'swing', (-14.2, -1.2, 7.6), {'swing': [AX['x'], .1, 1.3, 0, .35]})
+    f = Build(); f.tube(mt(IRON), [(-14.2, 1.9, 0), (-14.2, 2, 5.4), (-14.2, 1.3, 7.3), (-14.2, -1.2, 7.75)], .16, 6); f.cyl(mt(IRON), -14.2, 1.9, 0, 1.5, .16, seg=12)
+    put(f, 'puntacana', 'stand', (0, 0, .35))
+    c = Build(); r = pl('#e8523a'); c.ball(r, 0, 0, .4, .7, .55, sx=1.3)                     # a crab going about its business
+    for sx in (-1, 1):
+        c.tube(r, [(sx * .7, -.2, .4), (sx * 1.2, -.7, .7)], .1, 4, joint=False); c.ball(r, sx * 1.3, -.85, .75, .3, sub=1); c.tube(pl(INK), [(sx * .25, -.5, .6), (sx * .25, -.55, 1)], .04, 3, joint=False); c.ball(pl(INK), sx * .25, -.55, 1.05, .09, sub=1)
+        for j in range(3): c.tube(r, [(sx * .7, j * .25, .35), (sx * 1.3, j * .4, .5), (sx * 1.5, j * .45, 0)], .06, 3)
+    put(c, 'puntacana', 'crab', (2.5, -12.8, .35), {'slide': [AX['x'], 2.4, 1.2], 'bob': [.05, 9, 0]})
+
 def _cone(d, r, h, seg=7):
     """A cone pointing along d, as raw vertices and faces."""
     q = Vector((0, 0, 1)).rotation_difference(d).to_matrix(); v = [tuple(q @ Vector((math.cos(i * TAU / seg) * r, math.sin(i * TAU / seg) * r, 0))) for i in range(seg)] + [tuple(q @ Vector((0, 0, h)))]
     return v, [(i, (i + 1) % seg, seg) for i in range(seg)] + [list(reversed(range(seg)))]
 
 LOT = {'frontdoor': (31, 28), 'rooftop': (28, 25), 'kitchen': (34, 29), 'chai': (33, 27), 'booth': (28, 26), 'tarot': (39, 35), 'road': (34, 32), 'garden': (41, 41), 'un': (40, 32), 'medal': (38, 33), 'city': (41, 28),
-       'table': (35, 31), 'dumplings': (37, 33), 'bar': (32, 29), 'jail': (32, 28), 'bahamas': (37, 30), 'mexico': (39, 32)}    # how much level ground each place needs
+       'table': (35, 31), 'dumplings': (37, 33), 'bar': (32, 29), 'jail': (32, 28), 'bahamas': (37, 30), 'mexico': (39, 32), 'puntacana': (35, 29)}    # how much level ground each place needs

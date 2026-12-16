@@ -1,4 +1,4 @@
-/* The map. The hub of the whole gift: a painted island city with a little place for every memory, and two
+/* The map. The hub of the whole gift: a painted island city with a little place for every memory, and three
    islands across the water. Tap a place and the two of them travel there. */
 (() => {
 'use strict';
@@ -12,7 +12,7 @@ const PLACES = [
   { id: 'frontdoor', name: 'The front door', w: [.15, .21], t: [.21, .095] }, { id: 'kitchen', name: 'Maggi kitchen', w: [.29, .16], t: [.5, .085] }, { id: 'chai', name: 'Chai coffee', w: [.43, .15], t: [.79, .095] }, { id: 'booth', name: 'The photo booth', w: [.575, .21], t: [.2, .6] }, { id: 'bar', name: 'The bar', w: [.5, .655], t: [.8, .6] }, { id: 'jail', name: 'The jail', w: [.36, .655], t: [.5, .61] }, { id: 'tarot', name: 'The Columbia steps', w: [.485, .345], t: [.5, .475] },
   { id: 'road', name: 'The river road', w: [.08, .47], t: [.17, .225] }, { id: 'rooftop', name: 'The rooftop', w: [.22, .5], t: [.2, .355] }, { id: 'garden', name: 'Central Park', w: [.37, .5], t: [.5, .215] }, { id: 'un', name: 'The UN', w: [.59, .52], t: [.83, .225] },
   { id: 'medal', name: 'The 5K', w: [.13, .79], t: [.2, .485] }, { id: 'city', name: 'The subway', w: [.29, .8], t: [.5, .345] }, { id: 'table', name: 'Table for two', w: [.44, .78], t: [.8, .355] }, { id: 'dumplings', name: 'Spicy Village', w: [.57, .8], t: [.8, .485] },
-  { id: 'bahamas', name: 'The Bahamas', w: [.85, .27], t: [.26, .86], isle: 1 }, { id: 'mexico', name: 'Mexico', w: [.84, .74], t: [.74, .86], isle: 2 }
+  { id: 'bahamas', name: 'The Bahamas', w: [.85, .185], t: [.17, .86], isle: 1 }, { id: 'mexico', name: 'Mexico', w: [.84, .85], t: [.83, .86], isle: 2 }, { id: 'puntacana', name: 'Punta Cana', w: [.865, .52], t: [.5, .865], isle: 3 }
 ];
 const BY = Object.fromEntries(PLACES.map(p => [p.id, p]));
 const EDGES = {
@@ -37,10 +37,10 @@ function layout() {
   S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; const wide = VW >= 760, mx = 22, my = wide ? 62 : 104, mw = VW - 44, mh = VH - my - 18, key = wide ? 'w' : 't';
   const at = (fx, fy) => [mx + mw * fx, my + mh * fy], pos = {}; for (const p of PLACES) pos[p.id] = at(p[key][0], p[key][1]);
   const mk = (c, rx, ry, seed) => ({ x: c[0], y: c[1], rx, ry, seed });
-  const lands = wide ? [mk(at(.335, .5), mw * .335, mh * .485, 7), mk(at(.85, .25), mw * .115, mh * .2, 21), mk(at(.84, .73), mw * .125, mh * .2, 33)]
-    : [mk(at(.5, .335), mw * .5 - 2, mh * .345, 7), mk(at(.26, .855), mw * .235, mh * .105, 21), mk(at(.74, .855), mw * .235, mh * .105, 33)];
+  const lands = wide ? [mk(at(.335, .5), mw * .335, mh * .485, 7), mk(at(.85, .165), mw * .115, mh * .14, 21), mk(at(.84, .835), mw * .125, mh * .14, 33), mk(at(.865, .5), mw * .1, mh * .125, 45)]
+    : [mk(at(.5, .335), mw * .5 - 2, mh * .345, 7), mk(at(.17, .855), mw * .158, mh * .105, 21), mk(at(.83, .855), mw * .158, mh * .105, 33), mk(at(.5, .86), mw * .158, mh * .1, 45)];
   const dock = wide ? at(.665, .5) : at(.5, .68);
-  L = { wide, key, pos, lands, dock, light: wide ? at(.7, .075) : at(.075, .735), whale: wide ? at(.7, .94) : null, z: wide ? 1 : .74, rose: wide ? at(.97, .5) : at(.9, .715), edges: EDGES[key].split(' ').map(e => e.split('-')) };
+  L = { wide, key, pos, lands, dock, light: wide ? at(.7, .075) : at(.075, .735), whale: wide ? at(.7, .94) : null, z: wide ? 1 : .74, rose: wide ? at(.985, .335) : at(.9, .715), edges: EDGES[key].split(' ').map(e => e.split('-')) };
   SPR = { back: G.spr(VW, VH, drawBack, clamp(S * G.DPR, 1, 2.5)) };
   const c = pos[cur]; av.x = c[0] + 40 * L.z; av.y = c[1] + 12 * L.z; $('mapui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
 }
@@ -125,6 +125,9 @@ const ICON = {
   road(g) { shade(g, 30); g.strokeStyle = '#a49e9c'; g.lineWidth = 11; g.lineCap = 'round'; g.beginPath(); g.moveTo(-28, 2); g.quadraticCurveTo(-4, -14, 26, -6); g.stroke(); g.strokeStyle = '#fbf6ea'; g.lineWidth = 1.4; g.setLineDash([4, 4]); g.stroke(); g.setLineDash([]); tree(g, -16, -14, 11, '#e2a53a'); tree(g, 6, -18, 9, '#c66c32'); g.fillStyle = '#26302c'; g.fillRect(22, -40, 2.4, 34); g.fillStyle = '#f4ecd2'; g.fillRect(19.6, -47, 7, 8); g.fillStyle = '#26302c'; g.beginPath(); g.moveTo(17.6, -47); g.lineTo(23.2, -53); g.lineTo(28.6, -47); g.fill(); },
   bahamas(g, t) { shade(g, 32); g.fillStyle = '#fbfaf4'; g.fillRect(-12, -28, 32, 28); g.fillStyle = '#e6e2d6'; g.fillRect(-14, -31, 36, 4); g.fillStyle = '#9fc4cc'; g.fillRect(-8, -22, 9, 9); g.fillRect(6, -22, 9, 9); g.fillRect(6, -10, 9, 10); palm(g, -26, 0, 34); g.fillStyle = '#4fd0d8'; rr(g, -8, 6, 26, 6, 3); g.fill();
     for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#fbfaf4' : '#f2c21c'; g.beginPath(); g.moveTo(30, -22); g.arc(30, -22, 12, Math.PI + i * Math.PI / 4, Math.PI + (i + 1) * Math.PI / 4); g.fill(); } g.fillStyle = '#8f949c'; g.fillRect(29.4, -22, 1.4, 22); },
+  puntacana(g, t) { shade(g, 32); palm(g, 22, 0, 38); palm(g, -30, 0, 30); g.fillStyle = '#7a5c44'; g.fillRect(-7.2, -30, 2.4, 30); g.fillStyle = '#a8854a'; g.beginPath(); g.moveTo(-27, -22); g.lineTo(15, -22); g.lineTo(13, -18); g.lineTo(-25, -18); g.fill(); g.fillStyle = '#c9a65e'; g.beginPath(); g.moveTo(-26, -22); g.quadraticCurveTo(-12, -30, -6, -42); g.quadraticCurveTo(0, -30, 14, -22); g.fill(); g.strokeStyle = 'rgba(120,90,40,.5)'; g.lineWidth = 1; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(-6, -41); g.lineTo(-6 + i * 5.6, -22.5); g.stroke(); }
+    g.fillStyle = '#fbfaf4'; rr(g, -22, -7, 13, 3.4, 1.6); g.fill(); rr(g, -4, -7, 13, 3.4, 1.6); g.fill(); g.fillStyle = '#b98a5a'; g.fillRect(-21, -3.6, 1.6, 3.6); g.fillRect(-11.6, -3.6, 1.6, 3.6); g.fillRect(-3, -3.6, 1.6, 3.6); g.fillRect(6.4, -3.6, 1.6, 3.6);
+    g.fillStyle = '#6aa84a'; g.beginPath(); g.arc(14, -4, 4.2, 0, TAU); g.fill(); g.fillStyle = '#f4f0e2'; ell(g, 14, -7.4, 2.2, .9); g.fill(); g.strokeStyle = '#ee6f9c'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(14, -7); g.lineTo(16.4, -13); g.stroke(); },
   mexico(g, t) { shade(g, 34); palm(g, 26, 0, 36); g.fillStyle = '#e6dcc6'; g.fillRect(-28, -6, 50, 6); g.fillRect(-24, -34, 42, 4); g.fillStyle = '#f3ead4'; for (let i = 0; i < 4; i++) g.fillRect(-22 + i * 12, -30, 5, 24); g.fillStyle = '#e6dcc6'; g.beginPath(); g.moveTo(-28, -34); g.lineTo(-3, -50); g.lineTo(22, -34); g.fill(); g.fillStyle = '#b8402e'; g.fillRect(-8, -30, 10, 18); g.fillStyle = '#f2cf62'; g.beginPath(); g.arc(-3, -22, 3, 0, TAU); g.fill();
     g.fillStyle = '#3f8a3c'; for (const [x, y] of [[-34, -2], [-38, -10], [34, -4]]) { g.beginPath(); g.arc(x, y, 7, 0, TAU); g.fill(); } }
 };
@@ -147,9 +150,9 @@ function frame(dt) {
   g.drawImage(SPR.back, 0, 0, VW, VH);
   /* clouds drifting over the map */
   const cl = G.SP && G.SP.clouds; if (cl) for (const [i, fx, fy, sc, sp] of [[1, .1, .2, .5, 5], [3, .6, .58, .6, 4], [5, .85, .9, .45, 6]]) { const s = cl[i][0], w = s.uw * sc, span = VW + 500, x = wrap(fx * span + t * sp * still(), span) - 250, y = VH * fy; g.globalAlpha = .1; g.fillStyle = '#1c3a5a'; ell(g, x + w / 2 + 16, y + s.uh * sc + 22, w * .36, 10); g.fill(); g.globalAlpha = .6; g.drawImage(s, x, y, w, s.uh * sc); } g.globalAlpha = 1;
-  /* sea routes: a sailboat to one island, a little plane to the other */
-  const d = L.dock, ends = [L.pos.bahamas, L.pos.mexico].map((p, i) => { const b = L.lands[i + 1]; return L.wide ? [b.x - b.rx - 6, p[1] + 10] : [p[0], b.y - b.ry - 6]; });
-  const r1 = route(g, d, ends[0], L.wide ? -.18 : .16, t), r2 = route(g, d, ends[1], L.wide ? .18 : -.16, t);
+  /* sea routes: a sailboat to one island, a little plane to another, and a short hop to the third */
+  const d = L.dock, ends = [L.pos.bahamas, L.pos.mexico, L.pos.puntacana].map((p, i) => { const b = L.lands[i + 1]; return L.wide ? [b.x - b.rx - 6, p[1] + 10] : [p[0], b.y - b.ry - 6]; });
+  const r1 = route(g, d, ends[0], L.wide ? -.18 : .16, t), r2 = route(g, d, ends[1], L.wide ? .18 : -.16, t); route(g, d, ends[2], .04, t);
   { const u = G.RM ? .5 : .5 + .5 * Math.sin(t * .25), [x, y] = r1(u); g.fillStyle = '#fbfaf4'; g.beginPath(); g.moveTo(x, y - 17); g.lineTo(x + 9, y - 3); g.lineTo(x, y - 3); g.fill(); g.fillStyle = '#7a5c44'; g.beginPath(); g.moveTo(x - 9, y - 2); g.lineTo(x + 11, y - 2); g.lineTo(x + 7, y + 3); g.lineTo(x - 6, y + 3); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - 10, y + 4, 22, 1.4); }
   { const u = G.RM ? .4 : (t * .07) % 1, [x, y] = r2(u), [x2, y2] = r2(Math.min(1, u + .02)), a = Math.atan2(y2 - y, x2 - x); g.fillStyle = 'rgba(30,60,90,.2)'; ell(g, x + 6, y + 14, 10, 3); g.fill(); g.save(); g.translate(x, y - 8); g.rotate(a); g.fillStyle = '#fbfaf4'; rr(g, -11, -2.6, 22, 5.2, 2.6); g.fill(); g.beginPath(); g.moveTo(-2, 0); g.lineTo(-7, -10); g.lineTo(-3, -10); g.lineTo(5, 0); g.lineTo(-3, 10); g.lineTo(-7, 10); g.fill(); g.fillStyle = '#c8463a'; g.fillRect(-11, -5, 4, 10); g.restore(); }
   /* the lighthouse beam, gulls, and a whale that comes up for air now and then */
