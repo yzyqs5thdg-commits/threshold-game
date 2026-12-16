@@ -152,6 +152,24 @@ function dress(m) {
   m.customProgramCacheKey = () => 'look' + look + (em || '') + (cloth ? kind : '');
 }
 
+/* The sea: it takes its colour from the water and its light from the sky. Looked straight down into it is clear (the sand shows
+   through near the shore); looked across, it mirrors the sky; and the sun lies on it in broken pieces, because the surface is
+   never still. `solid` is the same water out beyond the sand, where there is nothing under it to see. */
+function seaPaint(solid) {
+  const m = new T3.ShaderMaterial({ transparent: !solid, extensions: { derivatives: true }, uniforms: { uGrain: GRAIN, uTime: TIME, uNight: NIGHT, body: { value: C(0x2f9ec4) }, sunDir: { value: new T3.Vector3(.4, .8, .3) }, solid: { value: solid ? 1 : 0 } },
+    vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 vW; uniform sampler2D uGrain; uniform float uTime, uNight, solid; uniform vec3 body, sunDir;
+      void main() { vec3 v = normalize(cameraPosition - vW); vec2 p = vW.xz; float calm = smoothstep(.2, .02, length(fwidth(p)));
+        vec2 a = texture2D(uGrain, p * .23 + uTime * vec2(.012, .008)).rg - .5, b = texture2D(uGrain, p * .61 - uTime * vec2(.02, .014)).rg - .5, c = texture2D(uGrain, p * 1.7 + uTime * vec2(.03, -.024)).rg - .5;
+        vec3 n = normalize(vec3((a.x + b.x * .7 + c.x * .45) * 1.2 * calm, 1., (a.y + b.y * .7 + c.y * .45) * 1.2 * calm)); float cs = max(0., dot(n, v)), F = .03 + .97 * pow(1. - cs, 5.); vec3 r = reflect(-v, n); r.y = abs(r.y);
+        vec3 sky = mix(mix(vec3(.82, .9, .95), vec3(.3, .55, .9), smoothstep(0., .7, r.y)), mix(vec3(.1, .12, .22), vec3(.02, .03, .08), smoothstep(0., .7, r.y)), uNight);
+        float s = max(0., dot(r, normalize(sunDir))); vec3 glit = mix(vec3(1., .95, .82), vec3(.5, .6, .9), uNight) * (pow(s, 260.) * 5. + pow(s, 24.) * .22) * mix(1., .3, uNight);
+        vec3 col = body * (.84 + .3 * texture2D(uGrain, p * .09 + 3.).b) * (.92 + .5 * (a.x + b.x)); col = mix(col, sky, F) + glit; gl_FragColor = vec4(col, mix(mix(.68, .98, F), 1., solid));
+        #include <tonemapping_fragment>
+        #include <encodings_fragment>
+      }` });
+  m.color = m.uniforms.body.value; m.specular = new T3.Color(); m.shininess = 0; return m;
+}
 /* What polished things reflect: a sky that pales to the horizon, a low sun, a window's worth of brightness to one side, and the
    dark of the ground below. Nothing in particular, but metal and glass need something to shine with. */
 function surround() {
@@ -212,9 +230,9 @@ function build(gltf) {
   for (const m of X.movers) if (m.a.drive) { const pts = []; for (let i = 1; i < m.a.drive.length; i++) for (const q of walkLine(landRoute(m.a.drive[i - 1], m.a.drive[i]), m.a.drive[i - 1], m.a.drive[i])) { const l = pts[pts.length - 1]; if (!l || Math.hypot(l[0] - q[0], l[1] - q[1]) > .5) pts.push(q); } m.path = { pts, len: plen(pts) }; m.s = Math.random() * m.path.len; }
   X.boat = X.named.boat;
   /* the sea: clear enough to show the sand shelving away beneath it, rolling near the island and still out to the horizon */
-  const og = new T3.PlaneGeometry(190, 130, 152, 104); og.rotateX(-Math.PI / 2); X.ocean = new T3.Mesh(og, new T3.MeshPhongMaterial({ color: C(0x2f9ec4), specular: C(0xcfeef6), shininess: 110, flatShading: true, transparent: true, opacity: .74 })); X.ocean.position.y = (W.sea + .6) * K; X.ocean.renderOrder = -1; X.ocean.userData.base = og.attributes.position.array.slice(); scene.add(X.ocean);
+  const og = new T3.PlaneGeometry(190, 130, 152, 104); og.rotateX(-Math.PI / 2); X.ocean = new T3.Mesh(og, seaPaint(false)); X.ocean.position.y = (W.sea + .6) * K; X.ocean.renderOrder = -1; X.ocean.userData.base = og.attributes.position.array.slice(); scene.add(X.ocean);
   const ring = new T3.Shape(); ring.moveTo(-1200, -1200); ring.lineTo(1200, -1200); ring.lineTo(1200, 1200); ring.lineTo(-1200, 1200); const hole = new T3.Path(); hole.moveTo(-94.6, -64.6); hole.lineTo(-94.6, 64.6); hole.lineTo(94.6, 64.6); hole.lineTo(94.6, -64.6); ring.holes.push(hole);
-  X.far = new T3.Mesh(new T3.ShapeGeometry(ring).rotateX(-Math.PI / 2), new T3.MeshPhongMaterial({ color: C(0x2f9ec4), specular: C(0x6fb0c8), shininess: 30 })); X.far.position.y = (W.sea + .6) * K; scene.add(X.far);
+  X.far = new T3.Mesh(new T3.ShapeGeometry(ring).rotateX(-Math.PI / 2), seaPaint(true)); X.far.position.y = (W.sea + .6) * K; scene.add(X.far);
   { const dm = new T3.MeshStandardMaterial({ color: C(0x1f6a94), roughness: .95 }); dm.name = 'land'; dress(dm); X.deep = new T3.Mesh(new T3.PlaneGeometry(190, 130).rotateX(-Math.PI / 2), dm); X.deep.position.y = (W.sea - 6.5) * K - .004; X.deep.receiveShadow = true; scene.add(X.deep); }
   /* soft shade on the ground under every place, so nothing looks set down on top of the map */
   const shade = gradient([[0, 'rgba(10,20,10,.75)'], [.55, 'rgba(10,20,10,.4)'], [1, 'rgba(10,20,10,0)']]);
@@ -412,6 +430,7 @@ function frame3(dt) {
   camera.position.set(cam.t.x + Math.sin(cam.th) * Math.sin(cam.ph) * cam.d, cam.t.y + Math.cos(cam.ph) * cam.d, cam.t.z + Math.cos(cam.th) * Math.sin(cam.ph) * cam.d); camera.lookAt(cam.t); camera.updateMatrixWorld();
   X.sun.target.position.set(0, 0, 0);
   /* water, foam, clouds, birds and boats */
+  X.ocean.material.uniforms.sunDir.value.copy(X.sun.position).sub(X.sun.target.position).normalize(); X.far.material.uniforms.sunDir.value.copy(X.ocean.material.uniforms.sunDir.value);
   { const p = X.ocean.geometry.attributes.position, b = X.ocean.userData.base, tt = t * still; for (let i = 0; i < p.count; i++) { const x = b[i * 3], z = b[i * 3 + 2], edge = clamp(Math.min(95 - Math.abs(x), 65 - Math.abs(z)) / 14, 0, 1); p.setY(i, (Math.sin(x * 1.05 + tt * 1.3) * .024 + Math.cos(z * 1.3 + tt) * .02 + Math.sin((x * .7 - z) * .9 + tt * .8) * .016) * edge); } p.needsUpdate = true; }
   for (const c of X.clouds) { const u = c.userData; u.a += u.v * dt * still; c.position.set(Math.cos(u.a) * 37 * u.k, u.h, Math.sin(u.a) * 25 * u.k); c.rotation.y = -u.a; u.m.opacity = .93 * sm(clamp((c.position.distanceTo(camera.position) - 20) / 14, 0, 1)); c.visible = u.m.opacity > .01; u.m.color.copy(X.cloudMat.color); }
   for (const b of X.gulls) { const u = b.userData; u.a += u.v * dt * still; b.position.set(u.cx + Math.cos(u.a) * u.rad, u.h + Math.sin(u.a * 3) * .5, u.cz + Math.sin(u.a) * u.rad * .6); b.rotation.y = -u.a - Math.PI / 2 + Math.PI / 2; const fl = Math.sin(t * 9 + u.rad) * .7 * still; u.l.rotation.z = fl; u.r.rotation.z = -fl; }
