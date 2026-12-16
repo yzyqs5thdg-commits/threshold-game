@@ -79,67 +79,94 @@ function creased(geo, deg) {
 /* Paint for the surfaces, worked out from where each point is in the world: grain everywhere, shade gathering towards the ground,
    and courses of brick, roof tiles, planks, paving and thatch where the material calls for them. A material's name says what it is
    ('brick_a85a44'): the part before the underscore picks the paint, and for a few (glass, bulbs, neon, flags) how it behaves. */
-const TIME = { value: 0 }, NIGHT = { value: 0 }, LOOKO = { bloom: .24, th: .86, vig: .18 };
-const LOOK = { plain: 'Plain', brick: 'Brick', tile: 'Tile', plank: 'Plank', stone: 'Stone', leaf: 'Leaf', land: 'Land', shingle: 'Shingle', stucco: 'Stucco', pave: 'Pave', check: 'Check', thatch: 'Thatch', glass: 'Glass', glassd: 'Glass', curtain: 'Curtain', water: 'Water', sand: 'Stucco' };
+const TIME = { value: 0 }, NIGHT = { value: 0 }, GRAIN = { value: null }, LOOKO = { bloom: .24, th: .86, vig: .18, ao: .75, aor: .3 }; let ENV = null;
+const LOOK = { metal: 'Metal', plain: 'Plain', brick: 'Brick', tile: 'Tile', plank: 'Plank', stone: 'Stone', leaf: 'Leaf', land: 'Land', shingle: 'Shingle', stucco: 'Stucco', pave: 'Pave', check: 'Check', thatch: 'Thatch', glass: 'Glass', glassd: 'Glass', curtain: 'Curtain', water: 'Water', sand: 'Stucco' };
 const EMIS = { curtain: 'Curtain', bulb: 'Bulb', neon: 'Neon' };
 const kindOf = m => (m.name === 'land' ? 'land' : m.name.split('_')[0] || 'plain');
 const GLSL = `
-uniform float uTime; uniform float uNight;
+uniform float uTime; uniform float uNight; uniform sampler2D uGrain; uniform float uDet;
+float lkH = 0., lkR = 1.; vec3 lkB = vec3(0.);                 /* what a paint adds besides colour: how far the surface stands out, how dull or polished it is, and which way its grain tips it */
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
 vec3 faceN(vec3 p){ return abs(normalize(cross(dFdx(p), dFdy(p)))); }
+vec3 triW(vec3 p){ vec3 w = faceN(p); w *= w; w *= w; return w / (w.x + w.y + w.z); }
+vec4 gtri(vec3 p, vec3 w, float s){ return texture2D(uGrain, p.zy * s) * w.x + texture2D(uGrain, p.xz * s) * w.y + texture2D(uGrain, p.xy * s) * w.z; }
+vec3 gbump(vec3 p, vec3 w, float s){ vec2 a = texture2D(uGrain, p.zy * s).xy - .5, b = texture2D(uGrain, p.xz * s).xy - .5, c = texture2D(uGrain, p.xy * s).xy - .5; return vec3(0., a.y, a.x) * w.x + vec3(b.x, 0., b.y) * w.y + vec3(c.x, c.y, 0.) * w.z; }
 float along(vec3 p, vec3 n){ return n.x > n.z ? p.z : p.x; }
+float inset(float f, float e){ return smoothstep(0., e, f) * smoothstep(1., 1. - e, f); }
 float ground(vec3 p){ return mix(.72, 1., smoothstep(GROUND, GROUND + 1.1, p.y)); }
-vec3 lookPlain(vec3 p, vec3 c){ return c * (.95 + .09 * vn(p.xz * 8. + p.y * 6.)) * ground(p); }
-vec3 lookStucco(vec3 p, vec3 c){ return c * (.92 + .1 * vn(p.xz * 3. + p.y * 2.3) + .05 * vn(p.xz * 26. + p.y * 21.)) * ground(p); }
-vec3 lookBrick(vec3 p, vec3 c){ vec3 n = faceN(p); if (n.y > .7) return lookPlain(p, c); float u = along(p, n), row = floor(p.y / .14), bx = fract(u / .36 + mod(row, 2.) * .5), by = fract(p.y / .14);
-  float mortar = clamp(step(bx, .06) + step(by, .15), 0., 1.), tone = .86 + .26 * h21(vec2(floor(u / .36 + mod(row, 2.) * .5), row)); return c * mix(tone, .68, mortar) * ground(p); }
-vec3 lookTile(vec3 p, vec3 c){ vec3 n = faceN(p); if (n.y < .2 || n.y > .97) return lookPlain(p, c); float u = along(p, n), row = floor(p.y / .1), ty = fract(p.y / .1), tx = fract(u / .17 + mod(row, 2.) * .5);
-  return c * mix(.68, 1.06, smoothstep(0., .3, ty)) * (1. - .22 * step(tx, .09)) * (.93 + .14 * h21(vec2(floor(u / .17 + mod(row, 2.) * .5), row))); }
-vec3 lookShingle(vec3 p, vec3 c){ vec3 n = faceN(p); if (n.y > .97) return lookPlain(p, c); float u = along(p, n), row = floor(p.y / .12), ty = fract(p.y / .12), tx = fract(u / .2 + mod(row, 2.) * .5) - .5;
-  float d = ty - (.5 - sqrt(max(0., .25 - tx * tx))) * .7; return c * mix(.62, 1.05, smoothstep(0., .22, d)) * (.92 + .16 * h21(vec2(floor(u / .2 + mod(row, 2.) * .5), row))); }
-vec3 lookPlank(vec3 p, vec3 c){ vec3 n = faceN(p); float u = n.y > .7 ? p.x : p.y; return c * mix(.74, 1., smoothstep(0., .14, fract(u / .16))) * (.92 + .13 * vn(p.xz * 3. + p.y * 20.)) * ground(p); }
-vec3 lookStone(vec3 p, vec3 c){ vec3 n = faceN(p); if (n.y > .7) return lookPlain(p, c); float u = along(p, n), row = floor(p.y / .24), bx = fract(u / .5 + mod(row, 2.) * .5), by = fract(p.y / .24);
-  return c * mix(.92 + .12 * h21(vec2(floor(u / .5 + mod(row, 2.) * .5), row)), .78, clamp(step(bx, .04) + step(by, .08), 0., 1.)) * ground(p); }
-vec3 lookPave(vec3 p, vec3 c){ vec3 n = faceN(p); if (n.y < .7) return lookPlain(p, c * .9); vec2 q = p.xz / .21, f = fract(q); return c * mix(.93 + .11 * h21(floor(q)), .76, clamp(step(f.x, .06) + step(f.y, .06), 0., 1.)) * (.97 + .05 * vn(p.xz * 30.)); }
-vec3 lookCheck(vec3 p, vec3 c){ vec3 n = faceN(p); vec2 q = n.y > .7 ? p.xz : vec2(along(p, n), p.y); return mix(vec3(.94), c, mod(floor(q.x / .1) + floor(q.y / .1), 2.)) * (.96 + .06 * vn(p.xz * 20.)); }
-vec3 lookThatch(vec3 p, vec3 c){ return c * (.8 + .32 * vn(vec2((p.x + p.z) * 26., p.y * 3.))) * mix(.72, 1.06, smoothstep(0., .6, fract(p.y / .17))); }
-vec3 lookLeaf(vec3 p, vec3 c){ return c * (.86 + .26 * vn(p.xz * 5. + p.y * 4.)) * mix(.72, 1.06, smoothstep(GROUND + .2, GROUND + 1.1, p.y)); }
+vec3 lookPlain(vec3 p, vec3 c){ vec3 w = triW(p); float g = texture2D(uGrain, p.zy * .9, 2.).b * w.x + texture2D(uGrain, p.xz * .9, 2.).b * w.y + texture2D(uGrain, p.xy * .9, 2.).b * w.z; lkB = gbump(p, w, 2.3) * .13; lkR = .86 + .3 * g; return c * mix(1., .93 + .13 * g, uDet) * (.97 + .05 * vn(p.xz * 8. + p.y * 6.)) * ground(p); }
+vec3 lookStucco(vec3 p, vec3 c){ vec3 w = triW(p); vec4 g = gtri(p, w, 1.1), f = gtri(p, w, 5.); lkB = gbump(p, w, 1.1) * .5 + gbump(p, w, 5.) * .4; lkR = 1.1; return c * (.86 + .2 * g.b) * (.92 + .16 * f.b) * ground(p); }
+vec3 lookBrick(vec3 p, vec3 c){ vec3 n = faceN(p); if (n.y > .7) return lookPlain(p, c); vec3 w = triW(p); float u = along(p, n), row = floor(p.y / .14), q = u / .36 + mod(row, 2.) * .5, face = inset(fract(q), .07) * inset(fract(p.y / .14), .15), id = h21(vec2(floor(q), row));
+  vec4 g = gtri(p, w, 5.); lkH = face * (.011 + .005 * g.b); lkB = gbump(p, w, 5.) * .45; lkR = mix(1.15, .92 + .25 * g.b, face); return mix(c * .6 + .06, c * (.8 + .36 * id) * (.8 + .34 * g.b), face) * ground(p); }
+vec3 lookTile(vec3 p, vec3 c){ vec3 n = faceN(p); if (n.y < .2 || n.y > .97) return lookPlain(p, c); vec3 w = triW(p); float u = along(p, n), row = floor(p.y / .1), ty = fract(p.y / .1), q = u / .17 + mod(row, 2.) * .5, tx = fract(q); vec4 g = gtri(p, w, 6.);
+  lkH = smoothstep(0., .14, ty) * (1.2 - ty) * .016 * inset(tx, .1); lkB = gbump(p, w, 6.) * .3; lkR = .7 + .3 * g.b; return c * mix(.6, 1.06, smoothstep(0., .3, ty)) * (1. - .25 * (1. - inset(tx, .09))) * (.88 + .2 * h21(vec2(floor(q), row))) * (.88 + .22 * g.b); }
+vec3 lookShingle(vec3 p, vec3 c){ vec3 n = faceN(p); if (n.y > .97) return lookPlain(p, c); vec3 w = triW(p); float u = along(p, n), row = floor(p.y / .12), ty = fract(p.y / .12), tx = fract(u / .2 + mod(row, 2.) * .5) - .5; vec4 g = gtri(p, w, 6.);
+  float d = ty - (.5 - sqrt(max(0., .25 - tx * tx))) * .7; lkH = smoothstep(0., .2, d) * .012; lkB = gbump(p, w, 6.) * .35; return c * mix(.58, 1.05, smoothstep(0., .22, d)) * (.9 + .18 * h21(vec2(floor(u / .2 + mod(row, 2.) * .5), row))) * (.88 + .22 * g.b); }
+vec3 lookPlank(vec3 p, vec3 c){ vec3 n = faceN(p); bool flat_ = n.y > .7; float u = flat_ ? p.x : p.y, l = flat_ ? p.z : along(p, n), id = floor(u / .16), f = fract(u / .16); vec3 a = flat_ ? vec3(1., 0., 0.) : vec3(0., 1., 0.), b = flat_ ? vec3(0., 0., 1.) : (n.x > n.z ? vec3(0., 0., 1.) : vec3(1., 0., 0.));
+  vec4 g = texture2D(uGrain, vec2(u * 5.5 + h21(vec2(id, 3.)) * 7., l * .55 + h21(vec2(id, 9.)) * 5.)); float gap = inset(f, .07); lkH = gap * .006; lkB = (a * (g.r - .5) * 1.5 + b * (g.g - .5) * .2) * .55; lkR = .72 + .4 * g.b;
+  return c * mix(.6, 1., gap) * (.83 + .3 * g.b) * mix(.9, 1.04, smoothstep(.3, .62, g.a)) * (.92 + .16 * h21(vec2(id, 1.))) * ground(p); }
+vec3 lookStone(vec3 p, vec3 c){ vec3 n = faceN(p); vec3 w = triW(p); vec4 g = gtri(p, w, 2.), f = gtri(p, w, 7.); lkB = gbump(p, w, 2.) * .8 + gbump(p, w, 7.) * .5; lkR = 1.05; vec3 o = c * (.78 + .34 * g.b) * (.9 + .2 * f.b); if (n.y > .7) return o * ground(p);
+  float u = along(p, n), row = floor(p.y / .24), q = u / .5 + mod(row, 2.) * .5, face = inset(fract(q), .045) * inset(fract(p.y / .24), .09); lkH = face * (.014 + .008 * g.b); return mix(o * .62, o * (.9 + .2 * h21(vec2(floor(q), row))), face) * ground(p); }
+vec3 lookPave(vec3 p, vec3 c){ vec3 n = faceN(p); if (n.y < .7) return lookPlain(p, c * .9); vec2 q = p.xz / .21, f = fract(q); float face = inset(f.x, .07) * inset(f.y, .07); vec4 g = texture2D(uGrain, p.xz * 2.6); lkH = face * .008; lkB = vec3(g.r - .5, 0., g.g - .5) * .6; lkR = .85 + .3 * g.b;
+  return c * mix(.62, .9 + .16 * h21(floor(q)), face) * (.84 + .3 * g.b); }
+vec3 lookCheck(vec3 p, vec3 c){ vec3 n = faceN(p); vec2 q = (n.y > .7 ? p.xz : vec2(along(p, n), p.y)) / .1, f = fract(q); float face = inset(f.x, .05) * inset(f.y, .05); lkH = face * .003; lkR = .42; return mix(vec3(.94), c, mod(floor(q.x) + floor(q.y), 2.)) * mix(.7, 1., face) * (.96 + .06 * vn(p.xz * 20.)); }
+vec3 lookThatch(vec3 p, vec3 c){ vec3 w = triW(p); vec4 g = gtri(p, w, 6.); lkB = gbump(p, w, 6.) * 1.2; lkH = fract(p.y / .17) * .02; return c * (.74 + .3 * vn(vec2((p.x + p.z) * 26., p.y * 3.)) + .16 * g.b) * mix(.66, 1.06, smoothstep(0., .6, fract(p.y / .17))); }
+vec3 lookLeaf(vec3 p, vec3 c){ vec3 w = triW(p); vec4 g = gtri(p, w, 2.2), f = gtri(p, w, 8.); lkB = gbump(p, w, 2.2) * 1.3 + gbump(p, w, 8.) * .7; lkR = .8 + .3 * f.b; return mix(c, c * vec3(1.18, 1.06, .62), smoothstep(.45, .8, g.a) * .4) * (.68 + .5 * g.b) * (.86 + .26 * f.b) * mix(.72, 1.06, smoothstep(GROUND + .2, GROUND + 1.1, p.y)); }
 vec3 lookGlass(vec3 p, vec3 c){ float d = (p.x + p.z) * 1.1 + p.y * 1.5, s = .5 + .5 * sin(d * 6.283); return c * mix(.86, 1.06, smoothstep(GROUND, GROUND + 3.4, p.y)) * (.94 + .1 * vn(p.xz * 5. + p.y * 5.)) + vec3(.1) * s * s * s * (1. - uNight); }
 vec2 pane(vec3 p){ vec3 n = faceN(p); return vec2(along(p, n) / .115, p.y / .15); }
 vec3 lookCurtain(vec3 p, vec3 c){ vec2 q = pane(p), f = fract(q); return mix(c * (.84 + .26 * h21(floor(q))), c * .5, clamp(step(f.x, .1) + step(f.y, .22), 0., 1.)); }
 float emisCurtain(vec3 p){ vec2 q = pane(p), f = fract(q); return step(.1, f.x) * step(.22, f.y) * step(.5, h21(floor(q) + 7.)); }
 float emisBulb(vec3 p){ return .62 + .38 * sin(uTime * 2.6 + h21(floor(p.xz * 11.)) * 6.283); }
 float emisNeon(vec3 p){ return 1. - .35 * step(.94, fract(uTime * .31)) * step(.5, fract(uTime * 11.)); }
-vec3 lookWater(vec3 p, vec3 c){ float w = vn(p.xz * 9. + vec2(uTime * .5, uTime * .3)) + vn(p.xz * 17. - vec2(uTime * .4, 0.)); return c * (.84 + .18 * w) + vec3(.45) * smoothstep(1.5, 1.7, w); }
+vec3 lookMetal(vec3 p, vec3 c){ vec3 w = triW(p); vec4 g = gtri(p, w, 3.); lkB = gbump(p, w, 11.) * .08; lkR = .7 + .7 * g.b; return c * (.9 + .16 * g.b); }
+vec3 lookWater(vec3 p, vec3 c){ vec2 a = texture2D(uGrain, p.xz * .8 + uTime * vec2(.02, .013)).rg - .5, b = texture2D(uGrain, p.xz * 2.1 - uTime * vec2(.03, .021)).rg - .5; lkB = vec3(a.x + b.x * .6, 0., a.y + b.y * .6) * 1.5; lkR = .5;
+  float w = vn(p.xz * 9. + vec2(uTime * .5, uTime * .3)) + vn(p.xz * 17. - vec2(uTime * .4, 0.)); return c * (.84 + .18 * w) + vec3(.45) * smoothstep(1.5, 1.7, w); }
 vec3 lookLand(vec3 p, vec3 c){
-  vec3 o = c * (.9 + .14 * vn(p.xz * 13.)) * (.95 + .1 * vn(p.xz * 2.1)); float up = step(GROUND - .004, p.y), warm = c.r - c.g;
+  vec4 g = texture2D(uGrain, p.xz * 1.9), g2 = texture2D(uGrain, p.xz * .31 + .4);
+  vec3 o = c * (.9 + .14 * vn(p.xz * 13.)) * (.8 + .4 * g.b) * (.84 + .32 * g2.b); float up = step(GROUND - .004, p.y), warm = c.r - c.g; o = mix(o, o * vec3(1.16, 1.04, .7), smoothstep(.5, .8, g2.a) * .35 * smoothstep(.02, .1, -warm));
+  lkB = vec3(g.r - .5, 0., g.g - .5) * .9;
   /* the paths are cobbled, with a darker kerb where they meet the grass */
   float road = smoothstep(.03, .1, warm) * up; vec2 q = p.xz / .1; q.x += mod(floor(q.y), 2.) * .5; vec2 f = fract(q) - .5;
-  float cob = smoothstep(.5, .34, max(abs(f.x), abs(f.y)) + .1 * length(f)); o = mix(o, c * mix(.72, .9 + .2 * h21(floor(q)), cob), road);
+  float cob = smoothstep(.5, .34, max(abs(f.x), abs(f.y)) + .1 * length(f)); o = mix(o, c * mix(.62, .9 + .2 * h21(floor(q)), cob) * (.84 + .3 * g.b), road); lkH = cob * road * .012;
   o = mix(o, c * .66, smoothstep(-.02, .03, warm) * (1. - smoothstep(.03, .09, warm)) * up * .7);
   /* flowers in the grass */
-  vec2 g = p.xz / .17, id = floor(g); float pick = h21(id), spot = smoothstep(.17, .07, length(fract(g) - (.25 + .5 * vec2(h21(id + 3.1), h21(id + 7.7)))));
+  vec2 gq = p.xz / .17, id = floor(gq); float pick = h21(id), spot = smoothstep(.17, .07, length(fract(gq) - (.25 + .5 * vec2(h21(id + 3.1), h21(id + 7.7)))));
   o = mix(o, pick > .975 ? vec3(1., .45, .62) : pick > .95 ? vec3(1., .86, .25) : vec3(1.), spot * step(.92, pick) * smoothstep(.02, .1, -warm) * up);
   /* and the tide coming and going on the sand */
   float tide = SEALINE + .007 * sin(uTime * .8 + p.x * .5 + p.z * .35); o = mix(o, vec3(1.), .55 * exp(-pow((p.y - tide) / .0045, 2.)));
   /* under the water the sand goes dark with the sea at night */
-  return o * mix(vec3(1.), vec3(.32, .11, .22), uNight * smoothstep(SEALINE, SEALINE - .3, p.y)); }`;
+  return o * mix(vec3(1.), vec3(.32, .11, .22), uNight * smoothstep(SEALINE, SEALINE - .3, p.y)); }
+/* the surface tipped by its grain and by whatever stands out of it (bricks from their mortar, planks from their gaps) */
+vec3 relief(vec3 vpos, vec3 n, vec3 wp){ float keep = uDet * smoothstep(.09, .02, length(fwidth(wp))); n = normalize(n + (viewMatrix * vec4(lkB, 0.)).xyz * keep);
+  vec2 dH = vec2(dFdx(lkH), dFdy(lkH)) * keep; vec3 sx = dFdx(vpos), sy = dFdy(vpos), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * (gl_FrontFacing ? 1. : -1.); return normalize(abs(det) * n - sign(det) * (dH.x * r1 + dH.y * r2)); }`;
 function dress(m) {
-  const kind = m.userData.kind || (m.userData.kind = kindOf(m)), look = LOOK[kind] || 'Plain', em = EMIS[kind];
+  const kind = m.userData.kind || (m.userData.kind = kindOf(m)), look = LOOK[kind] || 'Plain', em = EMIS[kind], det = m.userData.det || (m.userData.det = { value: 1 });
   const cloth = kind === 'flag' ? 'transformed.z += sin(transformed.x * .9 - uTime * 5. + modelMatrix[3].x * 3.) * .1 * transformed.x;' : kind === 'hang' ? 'transformed.z += sin(transformed.x * .5 + uTime * 2.4 + modelMatrix[3].x) * .14 * max(0., -transformed.y);' : kind === 'sway' ? 'transformed.z += sin(transformed.x * .55 + uTime * 2.6 + modelMatrix[3].z) * .22;' : '';
   m.extensions = { derivatives: true };
-  m.onBeforeCompile = sh => { sh.uniforms.uTime = TIME; sh.uniforms.uNight = NIGHT;
+  m.onBeforeCompile = sh => { sh.uniforms.uTime = TIME; sh.uniforms.uNight = NIGHT; sh.uniforms.uGrain = GRAIN; sh.uniforms.uDet = det;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + cloth).replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\n#define GROUND ' + (W.top * K).toFixed(3) + '\n#define SEALINE ' + ((W.sea + .62) * K).toFixed(4) + '\n' + GLSL).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = look' + look + '(vWp, diffuseColor.rgb);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * mix(1., lkR, uDet), .06, 1.);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = relief(-vViewPosition, normal, vWp);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (em ? 'totalEmissiveRadiance *= emis' + em + '(vWp);' : '')); };
   m.customProgramCacheKey = () => 'look' + look + (em || '') + (cloth ? kind : '');
 }
 
+/* What polished things reflect: a sky that pales to the horizon, a low sun, a window's worth of brightness to one side, and the
+   dark of the ground below. Nothing in particular, but metal and glass need something to shine with. */
+function surround() {
+  try { const s = new T3.Scene(); s.add(new T3.Mesh(new T3.SphereGeometry(50, 32, 16), new T3.ShaderMaterial({ side: T3.BackSide, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec3 d; void main() { vec3 n = normalize(d); float h = n.y; vec3 c = h > 0. ? mix(vec3(.95, .93, .9), vec3(.42, .6, .9), smoothstep(0., .8, h)) : mix(vec3(.5, .46, .4), vec3(.15, .14, .13), smoothstep(0., -.7, h));
+        c += vec3(1., .95, .85) * (pow(max(0., dot(n, normalize(vec3(.5, .7, .4)))), 40.) * 6. + smoothstep(.06, 0., abs(h - .02)) * .5) + vec3(2.5) * smoothstep(.93, .97, dot(n, normalize(vec3(-.6, .5, -.5)))); gl_FragColor = vec4(c, 1.);
+        #include <encodings_fragment>
+      }` })));
+    const pm = new T3.PMREMGenerator(renderer), t = pm.fromScene(s, .02).texture; pm.dispose(); return t; } catch (err) { return null; }
+}
 /* Take a model in: smooth its normals, say what casts a shadow, and set every material up for its kind. */
 function adopt(root, mats) {
   root.traverse(o => { if (!o.isMesh) return; const land = o.material.name === 'land'; if (land) o.geometry.computeVertexNormals(); else o.geometry = creased(o.geometry, 42); const k = kindOf(o.material); o.castShadow = !land && !/^(clear|beam|glass|glassd|glow|bulb|neon|water|flag|hang|sway|lit)$/.test(k); o.receiveShadow = k !== 'beam' && k !== 'lit'; if (k === 'clear' || k === 'beam') o.renderOrder = 2; mats.add(o.material); });
-  for (const m of mats) { if (m.userData.kind) continue; const k = m.userData.kind = kindOf(m), c0 = m.userData.c0 = m.color.clone(); m.flatShading = false; m.metalness = k === 'metal' ? .3 : 0; m.side = T3.DoubleSide; m.roughness = k === 'metal' ? .38 : /^(glass|glassd|curtain|water|clear)$/.test(k) ? .18 : k === 'land' ? .95 : .82;
+  for (const m of mats) { if (m.userData.kind) continue; const k = m.userData.kind = kindOf(m), c0 = m.userData.c0 = m.color.clone(); m.flatShading = false; m.metalness = k === 'metal' ? (ENV ? .88 : .3) : 0; m.side = T3.DoubleSide; const env = !ENV ? 0 : k === 'metal' ? 1 : k === 'clear' ? .9 : k === 'water' ? .55 : /^(glass|glassd)$/.test(k) ? .45 : 0; if (env) { m.envMap = ENV; m.envMapIntensity = m.userData.env = env; }
+    m.roughness = k === 'metal' ? (ENV ? .3 : .38) : /^(glass|glassd|curtain|water|clear)$/.test(k) ? .18 : k === 'land' ? .95 : .82;
     if (k === 'clear') { m.transparent = true; m.opacity = .42; m.depthWrite = false; } if (k === 'beam') { m.transparent = true; m.opacity = .16; m.depthWrite = false; m.blending = T3.AdditiveBlending; m.emissive.copy(m.color); m.fog = false; }
     if (k === 'lit') { m.emissive.copy(c0); m.emissiveIntensity = .92; m.color.copy(c0).multiplyScalar(.12); }                      /* a screen, or the sky through a window: it shows its own colour whatever the light */
     dress(m); m.needsUpdate = true; }
@@ -148,7 +175,7 @@ function adopt(root, mats) {
 /* How the lit kinds look for a given hour: n is 0 by day and 1 at night (indoors, how far the lamps are up). */
 function mood(mats, n) {
   NIGHT.value = n;
-  for (const m of mats) { const k = m.userData.kind, c0 = m.userData.c0;
+  for (const m of mats) { const k = m.userData.kind, c0 = m.userData.c0; if (m.userData.env) m.envMapIntensity = m.userData.env * lerp(1, .4, n);
     if (k === 'glass') { m.color.copy(c0).lerp(C(0xffd98a), n); m.emissive.copy(C(0x7fb0cc).lerp(C(0xffc86a), n)); m.emissiveIntensity = lerp(.22, 1.5, n); }
     else if (k === 'glassd') { m.emissive.copy(C(0x6f9ac0)); m.emissiveIntensity = lerp(.2, .1, n); }
     else if (k === 'curtain') { m.emissive.copy(C(0xffd98a)); m.emissiveIntensity = n * 1.5; }
@@ -441,10 +468,11 @@ G.scenes.map = {
 try {
   renderer = new T3.WebGLRenderer({ canvas: cv3, antialias: true, powerPreference: 'high-performance' });
   renderer.outputEncoding = T3.sRGBEncoding; renderer.toneMapping = T3.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T3.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+  GRAIN.value = new T3.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1, T3.RGBAFormat); GRAIN.value.needsUpdate = true; ENV = surround();
   cv3.addEventListener('webglcontextlost', e => { e.preventDefault(); ready = false; failed = true; lost = true; if (active) { leave3(); usingFlat = true; flat.enter({}); } });
   new T3.GLTFLoader().load('world/world.json', gltf => { try { build(gltf); } catch (err) { failed = true; console.warn('The 3D map could not be built; the painted map is used.', err); return; }
     if (outer && usingFlat) { usingFlat = false; flat.leave(); enter3(null); } if (G.room3) G.room3.warm(); }, undefined, () => { failed = true; if (G.room3) G.room3.warm(); });
 } catch (err) { failed = true; lost = true; }
 /* what the rooms share with the map (rooms3d.js): the one renderer and canvas, the paint, and the particles */
-G.k3 = { T3, K, C, W, GROUND: W.top * K, creased, adopt, mood, makeFx, TIME, NIGHT, cv3, get renderer() { return renderer; }, get ok() { return !!renderer && !lost; }, get ratio() { return ratio; } };
+G.k3 = { T3, K, C, W, GROUND: W.top * K, creased, adopt, mood, makeFx, TIME, NIGHT, GRAIN, cv3, get renderer() { return renderer; }, get ok() { return !!renderer && !lost; }, get ratio() { return ratio; } };
 })();
