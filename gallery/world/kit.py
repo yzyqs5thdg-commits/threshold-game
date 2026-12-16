@@ -343,7 +343,7 @@ def palm(b, x, y, z, h=10, lean=.25, rz=0, s=1, nuts=True):
             for k in range(rnd.randint(3, 5)): a = rnd.uniform(0, TAU); b.ball(pl(rnd.choice(('#6f9a3e', '#8aa040', '#7a5a3a'))), top.x + math.cos(a) * r0 * 1.2, top.y + math.sin(a) * r0 * 1.2, top.z - r0 * (.9 + rnd.random()), r0 * .8, 1.15, sub=1)
 
 def _bush(b, rnd, leaf, flower):
-    shrub(b, rnd, 1.75, _tones(leaf), (flower, shade(flower, 1.25)) if flower else None, dens=.9 if DETAIL > 1 else .4, stems=9 if DETAIL > 1 else 4, size=1.1 if DETAIL > 1 else 2.1, twigs=3 if DETAIL > 1 else 1, lite=DETAIL < 2)
+    shrub(b, rnd, 1.75, _tones(leaf), (flower, shade(flower, 1.25)) if flower else None, dens=.9 if DETAIL > 1 else .6, stems=9 if DETAIL > 1 else 5, size=1.1 if DETAIL > 1 else 2., twigs=3 if DETAIL > 1 else 1, lite=DETAIL < 2)
 def bush(b, x, y, z, s=1, leaf='#4a8a48', flower=None):
     with b.at(x, y, z, s=s): _bush(b, _seed(x, y, z, s), leaf, flower)
 
@@ -540,22 +540,33 @@ def leaves(b, rnd, mats, pts, n, size=1., spread=.8, wide=.34, droop=.35, f0=0.,
         mid = q + o * L * .4 + up * w * .3; tip = q + o * L - up * L * .12
         if tri: b.raw(rnd.choice(mats), [(q + s * w * 1.25)[:], tip[:], (q - s * w * 1.25)[:]], [(0, 1, 2)])
         else: b.raw(rnd.choice(mats), [q[:], (mid + s * w)[:], tip[:], (mid - s * w)[:]], [(0, 1, 2), (0, 2, 3)])
+def lobe(b, rnd, mats, c, R, n, L):
+    """A mass of foliage seen from far off: leaves laid over one another all round it like the scales of a cone, tips outwards and down."""
+    Z = Vector((0, 0, 1)); c = Vector(c)
+    for _ in range(n):
+        v = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1) + .25)).normalized()
+        if v.z < -.7: continue
+        t = v * v.z - Z; t = t.normalized() if t.length > .05 else Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0)).normalized()
+        o = (t * .75 + v * .5 + Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))) * .35).normalized(); sd = o.cross(v)
+        if sd.length < 1e-3: continue
+        sd.normalize(); l = L * rnd.uniform(.8, 1.25); w = l * .38; p = c + v * R * rnd.uniform(.78, 1.05); q = p - o * l * .4
+        b.raw(rnd.choice(mats), [q[:], (p + sd * w + v * w * .3)[:], (p + o * l * .6)[:], (p - sd * w + v * w * .3)[:]], [(0, 1, 2), (0, 2, 3)])
 def tree3(b, rnd, h=26., leaf=('#4c8a36', '#5a9a3e', '#437a33'), bark='#5b4a3c', kind='leafy', dens=1., size=1., snow=None, lb=None, spread=1., fine=True, extra=None, lod=None):
     """A tree where the builder stands: a trunk with its roots showing, boughs that fork and turn up, twigs, and a leaf (or a bunch of
     petals) for every place one would grow. kind: 'leafy', 'blossom' (petals in `leaf`, a few young leaves in `extra`) or 'bare'.
     `snow` is a material to lay along the top of the boughs; `lb` another builder for the leaves, if they are to be an object of their own.
     `lod` is how closely it will be looked at: 2 from beside it, 1 from across a park, 0 from the air (fewer, larger leaves about a dark heart)."""
     lod = (2 if fine else 1) if lod is None else lod; lite = lod == 0
-    lb = lb or b; bk = M('bark', bark); LM = [lf(c) for c in leaf]; r0 = h * .034; twigs = []; ctr = Vector((0, 0, h * .6))
+    lb = lb or b; bk = M('bark', bark); LM = [lf(c) for c in leaf]; r0 = h * .034; twigs = []; ctr = Vector((0, 0, h * .6)); ends = []
     tp = _wander(rnd, (0, 0, -.6), (rnd.uniform(-.1, .1), rnd.uniform(-.06, .06), 1), h * rnd.uniform(.33, .4) + .6, 6, up=.3, turn=.06)
     limb(b, bk, tp, [r0 * (1 + 1.2 * math.exp(-i * 1.5)) * (1 - .28 * i / 6) for i in range(7)], (5, 7, 10)[lod])
     for k in range(0 if lite else 5):
         a = k * TAU / 5 + rnd.uniform(-.3, .3); c, s = math.cos(a) * r0, math.sin(a) * r0; limb(b, bk, [(c * .8, s * .8, r0 * 1.9), (c * 2., s * 2., .3), (c * 3.5, s * 3.5, -.6)], [r0 * .55, r0 * .45, r0 * .2], 5)
-    nb = 3 if lite else rnd.randint(4, 5); a0 = rnd.uniform(0, TAU); n = 4 if lite else 7; ns = 3 if lite else 6; nt = (1, 2, 4)[lod]
+    nb = 3 if lite else rnd.randint(4, 5); a0 = rnd.uniform(0, TAU); n = 4 if lite else 7; ns = 3 if lite else 6; nt = (0, 2, 4)[lod]
     for k in range(nb + 1):
         lead = k == nb; a = a0 + k * TAU / nb + rnd.uniform(-.35, .35); el = rnd.uniform(1.15, 1.4) if lead else rnd.uniform(.42, .85)
         d = (math.cos(a) * math.cos(el) * spread, math.sin(a) * math.cos(el) * spread, math.sin(el)); L = h * (rnd.uniform(.5, .58) if lead else rnd.uniform(.38, .47))
-        bp = _wander(rnd, tp[-1] if lead else tp[-2].lerp(tp[-1], rnd.uniform(.2, 1.)), d, L, n, up=.1, turn=.13); rb = r0 * (.66 if lead else rnd.uniform(.5, .62)); br = [rb * (1 - .8 * i / n) for i in range(n + 1)]; limb(b, bk, bp, br, (4, 6, 7)[lod])
+        bp = _wander(rnd, tp[-1] if lead else tp[-2].lerp(tp[-1], rnd.uniform(.2, 1.)), d, L, n, up=.1, turn=.13); rb = r0 * (.66 if lead else rnd.uniform(.5, .62)); br = [rb * (1 - .8 * i / n) for i in range(n + 1)]; limb(b, bk, bp, br, (4, 6, 7)[lod]); ends.append(bp[-1]); ends.append(bp[-2].lerp(ctr, .35))
         if snow: limb(b, snow, [p + Vector((0, 0, r * .62)) for p, r in zip(bp[1:], br[1:])], [r * .9 for r in br[1:]], 5)
         for j in range(ns):
             f = .28 + .72 * j / (ns - 1); p, dd = _along(bp, f); r = rb * (1 - .8 * f); end = j == ns - 1; m = 2 if lite else 4
@@ -567,14 +578,17 @@ def tree3(b, rnd, h=26., leaf=('#4c8a36', '#5a9a3e', '#437a33'), bark='#5b4a3c',
                 if kind == 'bare' and not lite:
                     for e in range(2): p3, d3 = _along(tw, rnd.uniform(.3, .9)); t3 = _wander(rnd, p3, _side(rnd, d3, .1), h * rnd.uniform(.035, .06), 2, turn=.2); limb(b, bk, t3, [tr * .6, tr * .5, tr * .3], 3)
                     if snow and rnd.random() < .5: e_ = tw[-1]; b.ball(snow, e_.x, e_.y, e_.z + .1, h * rnd.uniform(.012, .02), .6, sub=1)
-    big = 2.1 if lite else 1.
-    if lite and kind != 'bare': lb.ball(lf(shade(leaf[0], .8)), 0, 0, h * .63, h * .27, .9, sub=1)
+    big = 1.
+    if lite and kind != 'bare':
+        lb.ball(lf(shade(leaf[0], .7)), 0, 0, h * .62, h * .17, .9, sub=1)
+        for c in ends: lobe(lb, rnd, LM, c + Vector((0, 0, h * .02)), h * rnd.uniform(.15, .2), round(30 * dens), h * (.15 if kind == 'leafy' else .12))
+        return twigs
     if kind == 'leafy':
-        for tw, f0 in twigs: leaves(lb, rnd, LM, tw, round((9, 10, 14)[lod] * dens), h * .047 * size * big, h * .034 * big, f0=f0, ctr=ctr, tri=lite)
+        for tw, f0 in twigs: leaves(lb, rnd, LM, tw, round((17, 10, 14)[lod] * dens), h * .047 * size * big, h * .034 * big, f0=f0, ctr=ctr, tri=lite)
     elif kind == 'blossom':
         EM = [lf(c) for c in (extra or ())]
         for tw, f0 in twigs:
-            leaves(lb, rnd, LM, tw, round((14, 21, 28)[lod] * dens), h * .027 * size * big, h * .034 * big, wide=.5, f0=f0, clump=7, tri=lite)
+            leaves(lb, rnd, LM, tw, round((24, 21, 28)[lod] * dens), h * .027 * size * big, h * .034 * big, wide=.5, f0=f0, clump=7, tri=lite)
             if EM and rnd.random() < .6: leaves(lb, rnd, EM, tw, 2, h * .032 * size * big, h * .02, f0=f0, ctr=ctr)
     return twigs
 def inst(ob, name, loc, rz=0., s=1., sz=1., anim=None):
@@ -590,7 +604,10 @@ def blades(b, rnd, mats, x, y, z, n=7, h=1.2, r=.5):
 def shrub(b, rnd, r=3., leaf=('#4f8a40', '#5f9a4a', '#437a3a'), flower=None, bark='#5b4a3c', dens=1., stems=9, size=1., twigs=3, lite=False):
     """A bush where the builder stands: stems from one root, their twigs, and all their leaves (and flowers at the ends, if a colour is given)."""
     bk = M('bark', bark); LM = [lf(c) for c in leaf]; FM = [lf(c) for c in flower] if flower else None; CT = Vector((0, 0, r * .25))
-    if lite: b.ball(lf(shade(leaf[0], .8)), 0, 0, r * .4, r * .62, .8, sub=1)
+    if lite:
+        b.ball(lf(shade(leaf[0], .72)), 0, 0, r * .36, r * .5, .8, sub=1); lobe(b, rnd, LM, (0, 0, r * .36), r * .7, 46, r * .5)
+        if FM: lobe(b, rnd, FM, (0, 0, r * .42), r * .78, 12, r * .26)
+        return
     for k in range(stems):
         a = k * TAU / stems + rnd.uniform(-.3, .3); el = rnd.uniform(.45, 1.35); st = _wander(rnd, (0, 0, -.2), (math.cos(a) * math.cos(el), math.sin(a) * math.cos(el), math.sin(el)), r * rnd.uniform(.75, 1.1), 4, up=.1, turn=.2)
         limb(b, bk, st, [r * .05, r * .042, r * .034, r * .024, r * .014], 4); leaves(b, rnd, LM, st, round(30 * dens), r * .2 * size, r * .3, f0=.2, ctr=CT, tri=lite)
