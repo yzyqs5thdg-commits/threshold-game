@@ -46,9 +46,8 @@ def build():
     # ---- a plant that has gone autumn, the kit bag, spare cones, a window on to the park and the door out to it
     with b.at(27, 11, 0):
         b.lathe(pl('#c0683e'), 0, 0, 0, [(1.7, 0), (2.4, 4), (2.6, 4), (2.6, 4.6), (2.2, 4.6)], 12)
-        for a, r, hgt, c in ((.4, 2.4, 11, '#d9a53a'), (2.5, 3, 9.6, '#c66c32'), (4.4, 2.2, 12.2, '#e8c860'), (5.6, 3.2, 8.4, '#c66c32')):
-            ex, ey = math.cos(a) * r, math.sin(a) * r; b.tube(pk('#6a4a32'), [(0, 0, 4.4), (ex * .4, ey * .4, hgt * .6), (ex, ey, hgt)], .16, 5, joint=False)
-            b.ball(lf(c), ex, ey, hgt + .8, 1.7, .82); b.ball(lf(shade(c, 1.2)), ex - .7, ey - .6, hgt + 1.5, 1, .8, sub=1)
+        b.cyl(pl('#4a3a2c'), 0, 0, 4.2, 2.2, .3, seg=12)
+        with b.at(0, 0, 4.3): tree3(b, random.Random(11), h=11.5, leaf=('#d9a53a', '#c66c32', '#e8c860', '#a8582c'), bark='#6a4a32', dens=.75, size=.85, lod=2)
     with b.at(-26.5, -9, 0, rz=.5):
         b.ball(pl('#5c2a4a'), 0, 0, 2.1, 2.2, .95, sx=1.8); b.box(pl('#44203a'), 0, 0, 3.6, 5.4, .5, .5, bev=.2, seg=1); b.tube(pl('#22222a'), [(-2.2, -.6, 3.6), (-1.2, -.8, 5.4), (1.2, -.8, 5.4), (2.2, -.6, 3.6)], .16, 5)
     for k in range(3): b.lathe(pl(OR), -27.4, 12.6, k * .85, [(1.7, 0), (1.7, .22), (1.2, .22), (.34, 4.6), (0, 4.7)], 10); b.lathe(pl(WHITE), -27.4, 12.6, k * .85 + 1.9, [(.94, 0), (.7, 1)], 10)
@@ -63,7 +62,9 @@ def build():
         t = Build(); tree(t, 0, 0, 0, s=3.1 + (i % 2) * .3, leaf=leaf, fine=False); t.done(f'tree{i}', (CX, 15, 0))
     c = Build(); c.box(pl('#c9501a'), 0, 0, 0, 2.7, 2.7, .28, bev=.08, seg=1); c.lathe(pl(OR), 0, 0, .28, [(1.05, 0), (.3, 3.7), (0, 3.8)], 12); c.lathe(pl(WHITE), 0, 0, 1.75, [(.76, 0), (.57, .95)], 12); c.done('cone', (CX, -2, 0))
     q = Build()
-    for k in range(22): a = k * 2.4; r = .3 + (k % 5) * .62; q.ball(lf(('#d9a53a', '#c66c32', '#e8c860', '#a8582c')[k % 4]), math.cos(a) * r * 1.5, math.sin(a) * r * .8, .25 + (1 - r / 3.2) * 1.5 + (k % 2) * .2, .85 + (k % 3) * .22, .42, sub=1)
+    PL = [lf(c) for c in ('#d9a53a', '#c66c32', '#e8c860', '#a8582c')]; pr = random.Random(5); q.ball(PL[3], 0, 0, -.5, 2.4, .7, sub=1, sx=1.5)
+    with q.at(0, 0, 0, sx=1.5, sz=.62): lobe(q, pr, PL, (0, 0, -.6), 2.7, 150, 1.25)
+    for k in range(26): a = pr.uniform(0, TAU); r = pr.uniform(3.6, 6.4); x_, y_ = math.cos(a) * r * 1.3, math.sin(a) * r * .8; t = pr.uniform(0, TAU); q.raw(pr.choice(PL), [(x_ + math.cos(t) * .6, y_ + math.sin(t) * .6, .04), (x_ - math.sin(t) * .3, y_ + math.cos(t) * .3, .1), (x_ - math.cos(t) * .6, y_ - math.sin(t) * .6, .04), (x_ + math.sin(t) * .3, y_ - math.cos(t) * .3, .08)], [(0, 1, 2, 3)])
     q.done('pile', (CX + 8, -2, 0))
     for km in range(1, 5):
         s_ = Build(); s_.box(pk(WOODD), 0, 0, 0, .6, .6, 8.6); s_.box(pl(OR), 0, -.32, 8.2, 6, .4, 4.2, bev=.16, seg=1); s_.box(pl('#fdfbf4'), 0, -.46, 8.5, 5.3, .3, 3.6, bev=.1, seg=1); s_.text(pl(OR), f'{km}K', 0, -.66, 9.4, 2.3, .12, font='Fredoka-Bold'); s_.done(f'km{km}', (CX - 20 + km * 8, 7, 0))
