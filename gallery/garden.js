@@ -187,9 +187,9 @@ vec3 gYearCol(float s, vec3 a, vec3 b, vec3 c, vec3 d){ return s < 1. ? mix(a, b
         fragmentShader: `varying vec3 vW; uniform sampler2D uGrain; uniform float uTime; uniform vec3 skyT, skyB, body, sunDir;
           void main() { vec3 v = normalize(cameraPosition - vW); vec2 p = vW.xz;
             vec2 a = texture2D(uGrain, p * .33 + uTime * vec2(.012, .008)).rg - .5, b = texture2D(uGrain, p * .9 - uTime * vec2(.02, .014)).rg - .5, c = texture2D(uGrain, p * 2.4 + uTime * vec2(.03, -.024)).rg - .5;
-            vec3 n = normalize(vec3((a.x + b.x * .7 + c.x * .4) * .5, 1., (a.y + b.y * .7 + c.y * .4) * .5)); float cs = max(0., dot(n, v)), F = .04 + .96 * pow(1. - cs, 5.); vec3 r = reflect(-v, n); r.y = abs(r.y);
-            vec3 sky = mix(skyB, skyT, smoothstep(0., .6, r.y)); sky = mix(sky, body * .6, smoothstep(.3, .1, r.y) * .75);                   /* the far bank and its trees, darkly, where the view comes in low */
-            float s = max(0., dot(r, sunDir)); vec3 glit = vec3(1., .95, .82) * (pow(s, 300.) * 4. + pow(s, 30.) * .14);
+            vec3 n = normalize(vec3((a.x + b.x * .7 + c.x * .4) * .5, 1., (a.y + b.y * .7 + c.y * .4) * .5)); float cs = max(0., dot(n, v)), F = .04 + .96 * pow(max(.0001, 1. - cs), 5.); vec3 r = reflect(-v, n); r.y = abs(r.y);
+            vec3 sky = mix(skyB, skyT, smoothstep(0., .6, r.y)); sky = mix(sky, body * .6, (1. - smoothstep(.1, .3, r.y)) * .75);                   /* the far bank and its trees, darkly, where the view comes in low */
+            float s = max(.0001, dot(r, sunDir)); vec3 glit = vec3(1., .95, .82) * (pow(s, 300.) * 4. + pow(s, 30.) * .14);
             vec3 col = mix(body * (.75 + .5 * texture2D(uGrain, p * .13).b), sky, clamp(F * 1.5 + .14, 0., 1.)) + glit; gl_FragColor = vec4(col, 1.);
             #include <tonemapping_fragment>
             #include <encodings_fragment>

@@ -25,7 +25,7 @@ const TUNES = {
   tarot: { style: 'waltz', key: 9, minor: true, bpm: 126, lead: 'vibes', comp: 'rhodes' },
   rooftop: { style: 'ballad', key: 8, bpm: 66, lead: 'sax', comp: 'rhodes' },
   garden: { style: 'waltz', key: 5, bpm: 156, lead: 'flute', comp: 'guitar' },
-  claw: { style: 'stride', key: 10, bpm: 140, lead: 'celesta', comp: 'piano' },
+  lake: { style: 'waltz', key: 2, bpm: 112, lead: 'clarinet', comp: 'guitar' },
   un: { style: 'swing', key: 8, bpm: 124, lead: 'piano', comp: 'rhodes' },
   medal: { style: 'swing', key: 0, bpm: 172, lead: 'trumpet', comp: 'piano' },
   ring: { style: 'funk', key: 9, minor: true, bpm: 112, lead: 'trumpet', comp: 'organ' },
