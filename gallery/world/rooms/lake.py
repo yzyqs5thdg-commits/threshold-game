@@ -136,6 +136,21 @@ def heron(b):
     for sy in (-.22, .22): b.tube(pl('#c9b070'), [(0, sy, 0), (.1, sy, 1.6), (-.1, sy, 2.6)], .06, 4)
     b.ball(g, -.2, 0, 3.1, .8, .62, sx=1.5); b.tube(w, [(.6, 0, 3.4), (1.0, 0, 4.3), (.7, 0, 5.0), (1.0, 0, 5.6)], .16, 6); b.ball(w, 1.1, 0, 5.75, .3, sx=1.3); b.frustum(pl('#e8a23a'), 1.9, 0, 5.62, .9, .16, .14, .1, .04, ox=.4)
     b.tube(pl('#2a2a33'), [(.9, 0, 5.95), (.2, 0, 6.05)], .05, 4); [b.ball(pl(INK), 1.3, sy, 5.82, .05, sub=1) for sy in (-.2, .2)]; b.frustum(g, -1.5, 0, 2.9, .7, .5, .4, .1, .1, ox=-.4)
+def cormorant(b):
+    """A cormorant, nose towards +x, standing with its wings held out to dry."""
+    k, k2 = pl('#23262b'), pl('#2f3338'); b.ball(k, 0, 0, 1.15, .46, 1.55, sx=.92); b.tube(k, [(.12, 0, 1.7), (.34, 0, 2.3), (.2, 0, 2.7), (.42, 0, 2.98)], .12, 6); b.ball(k, .5, 0, 3.02, .18, sx=1.3)
+    b.frustum(pl('#d9a23a'), .98, 0, 2.97, .52, .09, .09, .12, .04, ox=.2); [b.ball(pl('#4fb0a0'), .6, sy * .13, 3.08, .04, sub=1) for sy in (-1, 1)]; b.frustum(k, -.4, 0, .25, .34, .56, .5, .1, .3, ox=-.34)
+    for sy in (-1, 1): b.ball(k2, -.06, sy * .9, 1.5, .72, .95, sub=2, sx=.2, sy=1.22); b.ball(k, -.06, sy * 1.5, 1.2, .5, .9, sub=1, sx=.16, sy=1.); b.tube(pl('#3a3a3a'), [(0, sy * .16, .5), (.05, sy * .18, 0)], .05, 4, joint=False)
+def goose(b):
+    """A Canada goose on the grass: brown back, pale breast, black neck and head with the white chinstrap."""
+    b.ball(pl('#8a7a66'), 0, 0, 1.05, .62, .72, sx=1.5); b.ball(pl('#d8cdb8'), .5, 0, .95, .42, .8); b.tube(pl('#22242a'), [(.7, 0, 1.3), (.95, 0, 2.0), (.9, 0, 2.5)], .13, 6); b.ball(pl('#22242a'), 1.0, 0, 2.62, .2, sx=1.3); b.ball(pl('#f4f2ec'), .95, 0, 2.54, .15, sub=1, sx=.7, sy=1.5)
+    b.frustum(pl('#2a2a2e'), 1.36, 0, 2.58, .36, .12, .1, .1, .05, ox=.12); b.frustum(pl('#f4f2ec'), -.95, 0, 1.0, .4, .4, .34, .1, .1, ox=-.3); [b.tube(pl('#3a3a3e'), [(.1, sy * .2, .55), (.14, sy * .2, 0)], .05, 4, joint=False) for sy in (-1, 1)]
+def others(o, shirts):
+    """Two people in a hired boat, plainly made: one at the oars, one in the stern under a straw hat."""
+    for (x, face), col, hat in zip(((1.2, -1), (-4.4, 1)), shirts, (None, '#e8d49a')):
+        o.frustum(pl(col), x, 0, 1.44, .95, 1.0, 1.5, .72, .8); o.ball(pl('#e6b890' if hat else '#c98e68'), x, 0, 3.32, .44); o.ball(pl('#5a4636' if hat else '#2e2a2a'), x - face * .1, 0, 3.42, .46, .92)
+        if hat: o.cyl(pl(hat), x, 0, 3.62, .82, .07, seg=12); o.cyl(pl(hat), x, 0, 3.66, .44, .3, seg=10); o.torus(pl('#b8402e'), x, 0, 3.72, .45, .04, 10, 4)
+    for sy in (-1, 1): o.tube(pk('#c9a67a'), [(-.4, sy * 1.2, 2.3), (-1., sy * 2.72, 2.62), (-1.9, sy * 6.2, .5)], .09, 5, joint=False); o.box(pk('#c9a67a'), -2.0, sy * 6.9, .2, .5, 1.4, .1, rot=.1 * sy)
 def frog(b):
     g = pl('#6fae4a'); b.ball(g, 0, 0, .3, .5, .7, sx=1.2); [b.ball(g, .3, sy * .26, .62, .17, sub=1) for sy in (-1, 1)]; [b.ball(pl(INK), .4, sy * .28, .66, .08, sub=1) for sy in (-1, 1)]; [b.ball(g, -.3, sy * .5, .12, .3, .5, sub=1, sx=1.4) for sy in (-1, 1)]
 
@@ -262,6 +277,128 @@ def build():
     flats(b, 54, 86, Z0, 18, 10, 36, '#c9b89c', rnd, lit=.35, crown='tank'); flats(b, 74, 86, Z0, 16, 10, 28, '#a8705a', rnd, lit=.4, crown='tank')
     flats(b, 92, 86, Z0, 20, 10, 42, '#d2bc94', rnd, lit=.35)                                              # the Beresford
     for sx in (-1, 1): tx = 92 + sx * 6.6; b.box(sc('#d2bc94'), tx, 86, Z0 + 42.7, 6.4, 6.4, 5); b.lathe(ti(COPPER), tx, 86, Z0 + 47.7, [(3.6, 0), (2.6, 2), (.6, 3.4), (.3, 5), (0, 6)], 8); b.ball(M('lit', '#ffe6a0'), tx, 86, Z0 + 51, .4, sub=1)
+    # ---- the banks grown thick: cattails and flags at the water's edge, pickerelweed standing in the shallows, long grass and wild
+    #      flowers behind, ferns under the trees of the Ramble; laid in stands, with open bank between them, as they grow
+    def octa(bb, m, x, y, z, r, h=None): h = h or r; bb.raw(m, [(x + r, y, z), (x, y + r, z), (x - r, y, z), (x, y - r, z), (x, y, z + h), (x, y, z - h)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)])
+    def cat(seed, n, h, r):
+        def make(bb): reeds(bb, random.Random(seed), 0, 0, 0, n, h, r)
+        return make
+    def flag(col, seed):
+        def make(bb):
+            r = random.Random(seed)
+            for q in range(8):
+                a = r.uniform(0, TAU); d = r.uniform(0, .5); hh = r.uniform(1.5, 2.4); px, py = math.cos(a) * d, math.sin(a) * d
+                bb.raw(lf(('#5f9a4a', '#6faa52', '#528a44')[q % 3]), [(px - .1, py, -.3), (px + .1, py, -.3), (px + math.cos(a) * .4, py + math.sin(a) * .4, hh)], [(0, 1, 2)])
+            for q in range(3):
+                a = r.uniform(0, TAU); d = r.uniform(.1, .5); px, py, hh = math.cos(a) * d, math.sin(a) * d, r.uniform(1.9, 2.6); bb.tube(lf('#5f9a4a'), [(px * .5, py * .5, 0), (px, py, hh)], .035, 3, joint=False)
+                for k in range(3): pa = k * TAU / 3 + a; octa(bb, pl(col), px + math.cos(pa) * .16, py + math.sin(pa) * .16, hh - .05, .15, .09)
+                octa(bb, pl(shade(col, 1.15)), px, py, hh + .1, .09, .16)
+        return make
+    def pick(bb):                                                                                            # pickerelweed: a heart of a leaf on each stalk, a spike of blue
+        r = random.Random(4)
+        for q in range(6):
+            a = r.uniform(0, TAU); d = r.uniform(.1, .7); px, py, hh = math.cos(a) * d, math.sin(a) * d, r.uniform(.9, 1.5); bb.tube(lf('#4f8a44'), [(px * .6, py * .6, -.3), (px, py, hh)], .04, 3, joint=False)
+            if q % 3 == 2: bb.cyl(pl('#6a5ac0'), px, py, hh, .09, .55, seg=5)
+            else: ca_, sa_ = math.cos(a), math.sin(a); bb.raw(lf(('#4f9450', '#5fa458')[q % 2]), [(px - sa_ * .26, py + ca_ * .26, hh), (px + sa_ * .26, py - ca_ * .26, hh), (px + ca_ * .75, py + sa_ * .75, hh + .32)], [(0, 1, 2)])
+    def tuft(seed, n, h, r, cols=('#6fa24e', '#7fb058', '#5c9246')):
+        def make(bb): kit.blades(bb, random.Random(seed), [lf(c) for c in cols], 0, 0, 0, n, h, r)
+        return make
+    def seedy(bb):                                                                                           # long grass gone to seed
+        r = random.Random(8); kit.blades(bb, r, [lf(c) for c in ('#8aa85a', '#9ab464', '#7a9a50')], 0, 0, 0, 9, 2.0, .6)
+        for q in range(4): a = r.uniform(0, TAU); bb.tube(lf('#b8b070'), [(0, 0, 0), (math.cos(a) * .5, math.sin(a) * .5, 2.5)], .03, 3, joint=False); octa(bb, pl('#d8c88a'), math.cos(a) * .55, math.sin(a) * .55, 2.6, .07, .24)
+    def bloom(col, eye, seed, n=7, h=.8):
+        def make(bb):
+            r = random.Random(seed)
+            for q in range(n):
+                a = r.uniform(0, TAU); d = r.uniform(0, .8); px, py, hh = math.cos(a) * d, math.sin(a) * d, h * r.uniform(.7, 1.2)
+                bb.raw(lf('#5c9246'), [(px - .04, py, -.1), (px + .04, py, -.1), (px, py, hh)], [(0, 1, 2)]); octa(bb, pl(col), px, py, hh, .15, .06)
+                if eye: octa(bb, pl(eye), px, py, hh + .05, .06, .05)
+            kit.blades(bb, r, [lf('#6fa24e'), lf('#5c9246')], 0, 0, 0, 4, .7, .7)
+        return make
+    def fern(bb):
+        r = random.Random(6)
+        for q in range(9):
+            a = q * TAU / 9 + r.uniform(-.2, .2); ca_, sa_ = math.cos(a), math.sin(a); L = r.uniform(1.3, 1.9); w = .34
+            bb.raw(lf(('#4a8a44', '#5a9a4c', '#3f7a3c')[q % 3]), [(0, 0, .1), (ca_ * L * .5 - sa_ * w, sa_ * L * .5 + ca_ * w, .9), (ca_ * L, sa_ * L, .5), (ca_ * L * .5 + sa_ * w, sa_ * L * .5 - ca_ * w, .9)], [(0, 1, 2, 3)])
+    def pebbles(bb):
+        r = random.Random(2)
+        for q in range(6): bb.ball(st(ROCKS[q % 5]), r.uniform(-.9, .9), r.uniform(-.6, .6), -.05, r.uniform(.16, .4), .55, sub=1, sx=r.uniform(1, 1.5))
+    KINDS = {'cat0': cat(5, 9, 3.8, .9), 'cat1': cat(9, 6, 2.8, .7), 'cat2': cat(12, 12, 4.4, 1.2), 'flagy': flag('#f2d23a', 3), 'flagb': flag('#7a5ad0', 7), 'pick': pick, 'tuft0': tuft(1, 8, 1.2, .6), 'tuft1': tuft(2, 10, 1.7, .8), 'tuft2': tuft(3, 6, .9, .5, ('#86b45c', '#78a852', '#94be66')),
+             'seedy': seedy, 'daisy': bloom('#ffffff', '#f2c21c', 1), 'butter': bloom('#f6d83a', None, 2, 8, .7), 'clover': bloom('#e89ac0', None, 3, 9, .5), 'bell': bloom('#8a7ae0', None, 4, 6, 1.0), 'fern': fern, 'peb': pebbles}
+    def put(kind, x, y, s=1., z=None): C('bank_' + kind, KINDS[kind], x, y, gz(x, y) - .05 if z is None else z, rnd.uniform(0, TAU), s)
+    def stand_n(x, y, f, z): return noise.noise(Vector((x * f, y * f, z)))
+    def built(x, y): return (x < -44 and -52 < y < 6) or (abs(y - BY) < 6 and abs(abs(x - CX) - HALF - 2) < 6) or (x > 58 and y < -30) or math.hypot(x - 3, y - 62) < 7 or (y > 71)
+    nb = 0; x = X0 + 2.
+    while x < X1 - 2:
+        y = Y0 + 2.
+        while y < Y1 - 5:
+            px, py = x + rnd.uniform(-.7, .7), y + rnd.uniform(-.7, .7); d = wet(px, py); y += 1.55
+            if d < -2.2 or d > 3.4 or built(px, py) or not clear(px, py, 2.4): continue
+            bed = stand_n(px, py, .055, 4.2); hsh = rnd.random(); nb += 1
+            if d < -.6:                                                                                    # standing in the shallows
+                if bed > .12 and hsh < .8: put(('cat0', 'cat2', 'cat1', 'pick')[int(hsh * 5) % 4], px, py, rnd.uniform(.85, 1.2), -.25)
+                elif bed < -.3 and hsh < .35: put('pick', px, py, rnd.uniform(.9, 1.3), -.2)
+            elif d < .7:                                                                                   # at the edge itself
+                if bed > .05 and hsh < .7: put(('cat0', 'cat1', 'flagy', 'cat2', 'flagb')[int(hsh * 7) % 5], px, py, rnd.uniform(.85, 1.15), max(-.1, gz(px, py) - .2))
+                elif hsh < .5: put(('peb', 'tuft1', 'flagy', 'peb', 'seedy')[int(hsh * 10) % 5], px, py, rnd.uniform(.8, 1.2))
+            else:                                                                                          # the top of the bank
+                if hsh < .72: put(('tuft1', 'seedy', 'tuft0', 'tuft1', 'bell', 'seedy', 'butter', 'fern' if px > 26 else 'daisy')[int(hsh * 11) % 8], px, py, rnd.uniform(.85, 1.3))
+        x += 1.55
+    for i in range(5200):                                                                                  # the lawns and the wood floor behind
+        x, y = rnd.uniform(X0 + 1, X1 - 1), rnd.uniform(Y0 + 1, Y1 - 6); d = wet(x, y)
+        if d < 3 or built(x, y) or not clear(x, y, 2.2): continue
+        drift = stand_n(x, y, .07, 9.1); near = d < 26
+        if x > 26 and y < 58: put(('fern', 'tuft1', 'fern', 'tuft0', 'bell')[i % 5], x, y, rnd.uniform(.9, 1.4)) if (near or i % 3 == 0) else None
+        elif drift > .25: put(('daisy', 'butter', 'clover', 'daisy', 'tuft2')[i % 5], x, y, rnd.uniform(.8, 1.2))
+        elif near or i % 4 == 0: put(('tuft0', 'tuft2', 'tuft0', 'tuft1')[i % 4], x, y, rnd.uniform(.7, 1.2))
+    # ---- more lilies, in beds along the quiet shores, and willows hanging over them
+    for i in range(240):
+        x, y = rnd.uniform(X0 + 4, X1 - 4), rnd.uniform(Y0 + 4, Y1 - 6); d = wet(x, y)
+        if -7 < d < -1.6 and stand_n(x, y, .045, 6.6) > .22 and not built(x, y): lily(b, rnd, x, y, rnd.uniform(.6, 1.1), ('#fbe4ea', '#fff6c0', '#ffffff')[i % 3] if i % 3 == 0 else None)
+    for x, y in ((-20, 49), (50, 34), (-62, 33), (8, -61), (-30, -61.5), (30, -61), (52, 60), (-70, 60)):
+        if wet(x, y) > 1.5 and clear(x, y): tree('willow', x, y, gz(x, y) - .2, rnd.uniform(1., 1.2), 15., 1, rnd=rnd); spots.append((x, y))
+    # ---- the land beyond: the park goes on, wood behind wood, and over it the towers of Fifth Avenue and of Midtown, far off
+    for x0, x1, y0, y1 in ((-330, 330, -300, Y0 + .1), (-330, X0 + .1, Y0, 92), (XE - .1, 330, Y0, 92)): b.raw(M('grass', '#679a4e'), [(x0, y0, 1.6), (x1, y0, 1.6), (x1, y1, 1.6), (x0, y1, 1.6)], [(0, 1, 2, 3)])
+    for i in range(60):                                                                                    # the near shore gets its trees, now that nobody looks over it
+        x, y = rnd.uniform(-118, 118), rnd.uniform(-88, -70)
+        if all(math.hypot(x - a, y - c) > 7.5 for a, c in spots): spots.append((x, y)); tree(('elm', 'oak', 'maple', 'fresh', 'oak', 'cherry')[i % 6], x, y, 1.4, rnd.uniform(1., 1.3), 18. if i % 6 < 5 else 15., 0, rnd=rnd)
+    def wood(kind, seed):                                                                                  # a tree to be seen a long way off: a trunk and a few masses of leaf
+        def make(bb):
+            r = random.Random(seed); g = GREENS[kind]; bb.frustum(M('bark', '#54443a'), 0, 0, 0, 1.8, 1.8, 10, 1.1, 1.1)
+            for q in range(5): a = q * TAU / 5 + r.uniform(-.4, .4); d = r.uniform(2.4, 4.6) if q else 0; bb.ball(lf(g[q % len(g)]), math.cos(a) * d, math.sin(a) * d, r.uniform(10, 13) + (5 if q == 0 else 0), r.uniform(4.6, 6.4), r.uniform(.8, 1.), sub=2 if q == 0 else 1)
+        return make
+    WOODS = [('oak', 1), ('elm', 2), ('maple', 3), ('dark', 4), ('oak', 5), ('fresh', 6)]
+    def far(x, y, s): k, sd = WOODS[rnd.randrange(6)]; C('far_%s_%d' % (k, sd), wood(k, sd), x, y, 1.2, rnd.uniform(0, TAU), s)
+    for i in range(230):
+        x, y = rnd.uniform(-290, 290), rnd.uniform(-240, -92)
+        far(x, y, rnd.uniform(1.1, 1.7))
+    for i in range(150):
+        sx_far = rnd.choice((-1, 1)); far(sx_far * rnd.uniform(112, 300), rnd.uniform(-92, 84), rnd.uniform(1.1, 1.7))
+    HAZE = ('#b9c6d6', '#c6cfdc', '#aebccc', '#d2d6dc', '#c2c8d4')
+    for i, (x, w, h) in enumerate(((-250, 30, 88), (-212, 22, 120), (-180, 26, 70), (-150, 14, 190), (-122, 28, 96), (-88, 24, 140), (-62, 12, 230), (-36, 30, 104), (0, 26, 150), (30, 20, 82), (58, 13, 210), (86, 30, 110), (122, 24, 76), (150, 28, 128), (186, 22, 92), (220, 30, 64), (256, 26, 100))):
+        c = HAZE[i % 5]; y = -330 - (i % 3) * 16; b.box(sc(c), x, y, 0, w, 20, h * .78); b.box(sc(c), x, y, h * .78, w * .7, 16, h * .16); b.box(sc(shade(c, .94)), x, y, h * .94, w * .34, 9, h * .06 + (10 if w < 16 else 3))
+    for sx_far in (-1, 1):
+        for i in range(9): c = HAZE[(i + 2) % 5]; h = (70, 54, 96, 60, 84, 48, 110, 66, 58)[i]; b.box(sc(c), sx_far * 345, -250 + i * 40, 0, 20, 30, h); b.box(sc(shade(c, .94)), sx_far * 345, -250 + i * 40, h, 12, 18, h * .1)
+    # ---- how far from the water's edge everywhere, for the page: the boat is kept afloat by it, and the water takes its shallows from it
+    GS = 2.; gx0, gy0 = X0, Y0; gnx, gny = int((X1 - X0) / GS) + 1, int((Y1 - Y0) / GS) + 1
+    solid = [(lx, ly, L * .62) for lx, ly, L, _ in LOGS.values()] + [(-46.6, -8.6, 3.2), (-29, 15.5, 3.1), (22, -50, 2.), (44, 6, 2.8), (-58, 42, 1.8), (4, -50, 2.2)]
+    def dist(x, y):
+        d = -wet(x, y)                                                                                     # more than nought is water
+        if abs(y - BY) < 3.4 and abs(x - CX) > 17: d = min(d, 17 - abs(x - CX))                              # only the middle of the arch is high enough to row under
+        if y > 70: d = min(d, 70 - y)
+        if x > 41 and -58.5 < y < -26: d = min(d, 41 - x)                                                    # the dock and the boats tied to it
+        if abs(x - 69) < 3.4 and abs(y - 45) < 8: d = min(d, -1)                                             # the oak bridge
+        for sx_s, sy_s, sr_s in solid: d = min(d, math.hypot(x - sx_s, y - sy_s) - sr_s)
+        return d
+    DATA['shore'] = {'x0': gx0, 'y0': gy0, 's': GS, 'nx': gnx, 'ny': gny, 'd': [max(0, min(255, int(round(128 + dist(gx0 + i * GS, gy0 + j * GS) * 8)))) for j in range(gny) for i in range(gnx)], 'solid': solid}
+    # ---- a cormorant drying its wings on a snag out in the water; geese on the grass; petals coming down off the cherries
+    with b.at(4, -50, 0, rz=.5):
+        bk_ = M('bark', '#6a5a4c'); b.tube(bk_, [(-3.4, 0, -.7), (-1, .2, .5), (1.5, 0, 1.15), (3.4, -.3, 1.0)], .3, 6); b.tube(bk_, [(0, .1, .8), (.6, .8, 2.3), (.3, 1.5, 3.3)], .15, 5); b.tube(bk_, [(2.2, 0, 1.1), (3., -.9, 2.2), (3.9, -1.1, 2.6)], .13, 5); b.tube(bk_, [(-2, .1, .1), (-2.6, -.9, 1.3)], .12, 5)
+    cb = Build(); cormorant(cb); ob = cb.done('cormorant', (5.05, -49.4, 1.32)); ob.rotation_euler = (0, 0, 2.2); ob.scale = (1.5, 1.5, 1.5)
+    for x, y, rz_ in ((-58, 14, .4), (-61, 16.5, 1.3), (-55.5, 17, 2.6), (-14, -61.6, 4.), (-10.5, -62.4, 5.2)): C('goose', goose, x, y, gz(x, y), rz_, 1.25)
+    for x, y in ((-70, 26), (-52, 34), (-84, 16)): b.fx('petal', x, y, 12, r=10, n=.6)
+    for x, y in ((62, 20), (78, -8)): b.fx('leaf', x, y, 14, r=10, n=.35)
+    for x, y in ((-30, 44), (20, -54), (60, 44), (-56, -52), (30, 12), (-40, 30)): b.fx('fly', x, y, 2.4)
     b.done('room')
     # ---- the turtles, each its own: where it is found, and what kind
     T = []
@@ -280,10 +417,13 @@ def build():
     hb = Build(); heron(hb); ob = hb.done('heron', (44, 6, .62)); ob.rotation_euler = (0, 0, PI + .9); ob.scale = (1.25, 1.25, 1.25)
     fb = Build(); lily(fb, rnd, 0, 0, 1.3, z=0); frog(fb); ob = fb.done('frog', (-50, 6, .08)); ob.rotation_euler = (0, 0, .8); ob.scale = (1.3, 1.3, 1.3)
     sb = Build(); sb.ball(st('#7a8a6a'), 0, 0, 0, 1.5, .6, sub=2, sx=1.2); sb.ball(st('#7a8a6a'), 1.9, 0, .1, .5, .7, sub=1); sb.done('shellrock', (22, -50, .0))
+    # ---- two other boats out on the water, each with a pair in it
+    for i, (x, y, col, shirts) in enumerate(((-22, 50, '#3a6f9a', ('#e8c04a', '#d2664a')), (14, -16, '#b8402e', ('#6a9ad0', '#f2f0e6')))):
+        ob_ = rowboat(col); others(ob_, shirts); o2 = ob_.done('row%d' % i, (x, y, -.3))
     # ---- their boat, and its oars
     rowboat('#2f6a4a').done('boat', (44, -38, -.3)); oar().done('oar_l', (44, -35, 2.2)); oar().done('oar_r', (44, -41, 2.2))
     DATA['boat'] = {'j': [-4.6, 0, 1.44], 'f': [1.2, 0, 1.44], 'lock': [-1.0, 2.72, 2.6], 'bow': [5.6, 0, 2.4]}
     DATA['route'] = [[38, -34], [20, -38], [-8, -37], [-32, -28], [-39, -8], [-26, 6], [-14, 17], [-13, 30], [-28, 41], [-46, 46.5], [-46, 54], [-26, 55], [-12, 47], [4, 43.5], [22, 47], [40, 49], [48, 45.5], [40, 40], [20, 38], [3, 31], [1, 18], [10, 4], [32, -2], [49, -15], [47, -27]]
     DATA['gather'] = 500
-    camera((0, 2, 3), ph=.98, th=0, w=196, h=120, lim={'d': [.14, 1.3], 'th': .6, 'ph': [.6, 1.25]})
-    light(bg='#7fbcee', bg2='#e4f2f4', sky='#f4faff', ground='#b9c8a0', fill=.72, sun='#fff2d6', key=1.08, from_=(-.5, -.5, .7), lamps=0)
+    camera((0, 2, 3), ph=.98, th=0, w=196, h=120, lim={'d': [.07, 1.3], 'th': .7, 'ph': [.6, 1.5]})
+    light(bg='#8fc2ee', bg2='#f2ead8', sky='#eef6ff', ground='#b4c498', fill=.66, sun='#ffe6ba', key=1.22, from_=(-.62, -.4, .52), lamps=0)
