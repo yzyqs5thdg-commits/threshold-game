@@ -49,7 +49,7 @@ function update(dt) {
   if (G.H > G.W * 1.05 && S.endT < 0) R.goal.t.copy(R.world(my.v.set(lerp(S.x, P.c[0], .35), 3, -lerp(S.y, P.c[1], .35))));
   if (S.endT > 0) { S.endT -= dt; if (!G.RM && Math.random() < dt * 9) R.fx.burst('confetti', R.world(my.v.set(S.x + (Math.random() - .5) * 30, 12, -S.y + (Math.random() - .5) * 20)), 5, .5, { s: 1.3 }); if (S.endT <= 0) { S.endT = 0; U.end.p.textContent = clock(S.time) + ' round the pond.'; U.end.root.hidden = false; U.end.again.focus(); } }
 }
-function layout() { if (R3) { R3.inset = { l: 0, t: 44, r: 0, b: 20 }; R3.size(); R3.home(); if (G.H > G.W * 1.05) { R3.zoomed = true; R3.goal.d *= .62; R3.goal.ph = .74; } } }
+function layout() { if (R3) { R3.inset = { l: 0, t: 44 + (G.H > G.W * 1.05 ? G.H * .24 : 0), r: 0, b: 20 }; R3.size(); R3.home(); if (G.H > G.W * 1.05) { R3.zoomed = true; R3.goal.d *= .62; R3.goal.ph = .74; } } }
 function frame(dt) {
   if (!R3) { const g = G.cx; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#bfe6f6'; g.fillRect(0, 0, G.cv.width, G.cv.height); if (G.room3 && G.room3.ready('sail')) open3(); return; }
   update(Math.min(dt, .05)); R3.frame(dt);

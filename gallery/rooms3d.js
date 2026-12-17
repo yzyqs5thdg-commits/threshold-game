@@ -56,6 +56,7 @@ function Room(id, S) {
   const camera = R.camera = new T3.PerspectiveCamera(cm.fov || 30, 1, .3, 300), lim = Object.assign({ th: .42, ph: [.98, 1.5], d: [.5, 1.25] }, cm.lim);
   const base = { th: cm.th || 0, ph: cm.ph == null ? 1.3 : cm.ph, d: cm.d || 12, t: vec(cm.t || [0, sz[2] * .42, 0]).multiplyScalar(K).setY((cm.t ? cm.t[1] : sz[2] * .42) * K + GROUND) };
   const cam = R.cam = { th: base.th, ph: base.ph, d: base.d, t: base.t.clone() }, goal = R.goal = { th: base.th, ph: base.ph, d: base.d, t: base.t.clone(), k: 1 }, par = { x: 0, y: 0 }; let fitD = base.d;
+  R.base = base;                                                                                           /* a room may turn its own resting view (the park stands upright on a phone) */
   R.at = name => (d.at && d.at[name] ? new T3.Vector3().fromArray(d.at[name]) : null);                      /* a marked spot, in the room's own millimetres */
   R.world = p => root.localToWorld(vec(p).clone());                                                          /* …and where that is in the scene */
 

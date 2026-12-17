@@ -40,19 +40,19 @@ function set3() {
     if (q.game) { const p = new T3.Sprite(new T3.SpriteMaterial({ map: tex, depthTest: false, toneMapped: false })); p.renderOrder = 5; p.position.set(q.see[0], 9, -q.see[1]); p.scale.setScalar(3.6); R.root.add(p); my.pins.push({ p, q, ph: my.pins.length }); } }
   my.j = R.person('j', { at: [0, 0, 0], h: 4.2, state: { outfit: 'skirt' } }); my.f = R.person('f', { at: [0, 0, 0], h: 4.1, state: { outfit: 'skirt' } });
 }
-function view(snap) { const R = R3, tall = G.H > G.W * 1.05; R.home(); R.my.fit = R.goal.d; R.zoomed = true; R.goal.d = R.my.fit * (tall ? .2 : .25); R.goal.ph = tall ? .7 : .95; if (snap) { R.goal.t.copy(R.world(R.my.v.set(S.x, 2, S.z))); R.snap(); } }
+function view(snap) { const R = R3, tall = G.H > G.W * 1.05; R.base.th = tall ? Math.PI / 2 : 0; R.home(); R.my.fit = R.goal.d; R.zoomed = true; R.goal.d = R.my.fit * (tall ? .22 : .25); R.goal.ph = tall ? .72 : .95; if (snap) { R.goal.t.copy(R.world(R.my.v.set(S.x, 2, S.z * (tall ? .45 : 1)))); R.snap(); } }   /* on a tall screen the park stands upright: looking down its length to the Midtown towers */
 function update(dt) {
   const R = R3, my = R.my, t = G.time, j = my.j, f = my.f; let moving = 0;
   if (S.pts) { let step = S.v * dt; while (S.pts && step > 0) { const p = S.pts[S.i], dx = p[0] - S.x, dz = p[1] - S.z, L = Math.hypot(dx, dz);
       if (L <= step) { S.x = p[0]; S.z = p[1]; step -= L; if (++S.i >= S.pts.length) { S.pts = null; S.at = S.dest; S.dest = null; if (S.at) { tone(784, .1, 'sine', .05); tone(988, .14, 'sine', .04, .09); } setStep(); } }
       else { S.x += dx / L * step; S.z += dz / L * step; S.dir = [dx / L, dz / L]; S.ph += step * 7 / j.o.h; step = 0; } } moving = 1; }
-  const yaw = clamp(Math.atan2(S.dir[0], S.dir[1]), -2.25, 2.25);
+  const turn = R.cam.th; let rel = Math.atan2(S.dir[0], S.dir[1]) - turn; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); const yaw = clamp(rel, -2.25, 2.25) + turn;
   j.mesh.position.set(S.x, 0, S.z); const fx = S.x - S.dir[0] * 1.5 + S.dir[1] * .7, fz = S.z - S.dir[1] * 1.5 - S.dir[0] * .7, fp = f.mesh.position; if (my.placed) { fp.x = lerp(fp.x, fx, 1 - Math.exp(-dt * 6)); fp.z = lerp(fp.z, fz, 1 - Math.exp(-dt * 6)); } else { fp.set(fx, 0, fz); my.placed = true; }
-  for (const d of [j, f]) { const st = d.state; st.walk = lerp(st.walk || 0, moving, 1 - Math.exp(-dt * 10)); st.run = moving && S.v > 24; st.phase = S.ph + (d === f ? 1.4 : 0); st.yaw = moving ? yaw : lerp(st.yaw || 0, d === j ? .25 : -.25, 1 - Math.exp(-dt * 4)); }
+  for (const d of [j, f]) { const st = d.state; st.walk = lerp(st.walk || 0, moving, 1 - Math.exp(-dt * 10)); st.run = moving && S.v > 24; st.phase = S.ph + (d === f ? 1.4 : 0); st.yaw = moving ? yaw : lerp(st.yaw || 0, turn + (d === j ? .25 : -.25), 1 - Math.exp(-dt * 4)); }
   for (const k of my.pins) { const here = S.at === k.q.id && !S.pts, on = !!game(k.q); k.p.visible = on; k.p.position.y = 9 + Math.sin(t * 2 + k.ph) * (G.RM ? 0 : .4); k.p.scale.setScalar(here ? 4.6 + Math.sin(t * 5) * .3 : 3.6); }
-  if (!S.free) R.goal.t.copy(R.world(my.v.set(S.x, 2, S.z)));
+  if (!S.free) R.goal.t.copy(R.world(my.v.set(S.x, 2, S.z * (G.H > G.W * 1.05 ? .45 : 1))));
 }
-function layout() { if (R3) { R3.inset = { l: 0, t: 44, r: 0, b: 62 }; R3.size(); const d = R3.goal.d, th = R3.goal.th, ph = R3.goal.ph; R3.home(); R3.my.fit = R3.goal.d; R3.zoomed = true; R3.goal.d = d; R3.goal.th = th; R3.goal.ph = ph; } }
+function layout() { if (R3) { R3.inset = { l: 0, t: 44, r: 0, b: 62 }; R3.size(); view(); } }
 function frame(dt) {
   if (!R3) { const g = G.cx; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#bfe6f6'; g.fillRect(0, 0, G.cv.width, G.cv.height); if (G.room3 && G.room3.ready('park')) open3(); return; }
   update(Math.min(dt, .05)); R3.frame(dt);
