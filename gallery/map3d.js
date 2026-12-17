@@ -25,7 +25,7 @@ const labels = document.createElement('div'); labels.id = 'm3labels'; labels.hid
 G.cv.after(cv3, labels);
 
 /* games that live at a place: each has its own label there; tapping it walks the two of them over and straight into the game */
-const GAMES = [{ id: 'claw', name: 'The claw machine', at: 'garden' }, { id: 'cake', name: 'The cake counter', at: 'chai' }, { id: 'flat', name: 'The apartment', at: 'frontdoor' }, { id: 'sneak', name: 'The getaway', at: 'jail' }, { id: 'ring', name: 'The ring', at: 'medal' }, { id: 'reef', name: 'The reef', at: 'mexico' }];
+const GAMES = [{ id: 'claw', name: 'The claw machine', at: 'garden' }, { id: 'cake', name: 'The cake counter', at: 'chai' }, { id: 'flat', name: 'The apartment', at: 'frontdoor' }, { id: 'sneak', name: 'The getaway', at: 'jail' }, { id: 'ring', name: 'The ring', at: 'medal' }, { id: 'reef', name: 'The reef', at: 'mexico' }, { id: 'walk', name: 'The sunset walk', at: 'road' }];
 
 /* ------------------------------------------------------------------ roads: the shortest way between two places, walked around the buildings and not through them */
 const adj = {}, plen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
@@ -187,12 +187,12 @@ function surround() {
 /* Take a model in: smooth its normals, say what casts a shadow, and set every material up for its kind. */
 /* Things that stand in many places (the trees, mostly) are in the model once, with a line for each place they stand. Here they are
    gathered into one piece for each kind of paint, so that drawing them is no more work than if they had all been modelled. */
-function gather(root) {
+function gather(root, cell) {                                               /* cell: also split by how far along x, so what is out of view is not drawn */
   const src = root.children.filter(o => o.name.startsWith('copy_')); if (!src.length) return; root.updateMatrixWorld(true);
   const inv = new T3.Matrix4().copy(root.matrixWorld).invert(), flat = new Map(), by = new Map();
   for (const o of src) o.traverse(c => { if (!c.isMesh) return; let g = flat.get(c.geometry); if (!g) flat.set(c.geometry, g = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry).attributes.position.array);
-    let e = by.get(c.material); if (!e) by.set(c.material, e = { n: 0, parts: [] }); e.parts.push([g, new T3.Matrix4().multiplyMatrices(inv, c.matrixWorld).elements]); e.n += g.length; });
-  for (const [mat, e] of by) { const out = new Float32Array(e.n); let k = 0;
+    const m = new T3.Matrix4().multiplyMatrices(inv, c.matrixWorld).elements, key = cell ? c.material.uuid + '|' + Math.floor(m[12] / cell) : c.material; let e = by.get(key); if (!e) by.set(key, e = { n: 0, parts: [], mat: c.material }); e.parts.push([g, m]); e.n += g.length; });
+  for (const e of by.values()) { const mat = e.mat, out = new Float32Array(e.n); let k = 0;
     for (const [g, m] of e.parts) for (let i = 0; i < g.length; i += 3) { const x = g[i], y = g[i + 1], z = g[i + 2]; out[k++] = m[0] * x + m[4] * y + m[8] * z + m[12]; out[k++] = m[1] * x + m[5] * y + m[9] * z + m[13]; out[k++] = m[2] * x + m[6] * y + m[10] * z + m[14]; }
     const geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.BufferAttribute(out, 3)); const mesh = new T3.Mesh(geo, mat); mesh.name = 'deco_copies'; root.add(mesh); }
   for (const o of src) root.remove(o);

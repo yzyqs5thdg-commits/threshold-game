@@ -37,7 +37,7 @@ function want(id) {
   new T3.GLTFLoader().load('world/room-' + id + '.json', gltf => { S.gltf = gltf; S.data = (gltf.parser && gltf.parser.json.extras) || {}; S.state = 'ready'; pump(); }, undefined, () => { S.state = 'missing'; pump(); }); return S;
 }
 function pump() { busy = false; while (queue.length) { const id = queue.shift(); if (!store[id]) { want(id); return; } } }
-function warm() { queue = window.ROOMS.filter(id => !store[id]); if (!busy) pump(); if (G.doll) G.doll.load(); }
+function warm() { queue = window.ROOMS.filter(id => !store[id] && !/^walk/.test(id)); if (!busy) pump(); if (G.doll) G.doll.load(); }
 const grad = (a, b) => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; return t; };
 const vec = a => (a && a.isVector3 ? a : new T3.Vector3().fromArray(a));
 
@@ -45,6 +45,7 @@ const vec = a => (a && a.isVector3 ? a : new T3.Vector3().fromArray(a));
 function Room(id, S) {
   const R = this, d = S.data, L = d.light || {}, cm = d.cam || {}; R.id = id; R.data = d; R.T3 = T3; R.K = K; R.inset = { l: 0, t: 0, r: 0, b: 0 }; R.tap = null; R.miss = null; R.my = {};
   const scene = R.scene = new T3.Scene(), root = R.root = new T3.Group(); root.scale.setScalar(K); root.position.y = GROUND; scene.add(root); root.add(S.gltf.scene);
+  if (d.gather && k3.gather) k3.gather(S.gltf.scene, d.gather);                                              /* a street's windows, trees and lamps: many copies, drawn as a few meshes */
   R.mats = adopt(S.gltf.scene, new Set()); R.named = {}; for (const o of S.gltf.scene.children) R.named[o.name] = o;
   scene.background = grad(L.bg || '#f3e9d8', L.bg2 || L.bg || '#e2d3bc'); R.lamps = L.lamps == null ? .6 : L.lamps;
   R.hemi = new T3.HemisphereLight(C(L.sky || '#fff6e6'), C(L.ground || '#b8a488'), L.fill == null ? .62 : L.fill); scene.add(R.hemi);
