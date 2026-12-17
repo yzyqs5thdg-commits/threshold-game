@@ -6,9 +6,9 @@
 'use strict';
 const G = window.G; if (!G) return;
 const { lerp, clamp, tone } = G;
-const GO = { rink: 'Skate', ride: 'Ride', garden: 'Walk', lake: 'Row', sail: 'Sail' };
+const GO = { rink: 'Skate', ride: 'Ride', garden: 'Photos', lake: 'Row', sail: 'Sail' };
 let U = null, R3 = null, active = false;
-const S = { at: 'pond', x: null, z: null, dest: null, pts: null, i: 0, v: 0, ph: 0, dir: [1, 0] };                 /* where they are is kept while the page is open */
+const S = { at: 'walk', x: null, z: null, dest: null, pts: null, i: 0, v: 0, ph: 0, dir: [1, 0] };                 /* where they are is kept while the page is open */
 const spot = id => R3.data.spots.find(q => q.id === id), game = q => (q && q.game && G.scenes[q.game] ? q.game : null);
 
 function setStep() {
