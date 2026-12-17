@@ -157,7 +157,7 @@ function open3() {
   const r = ROUTES[route]; R3 = G.room3.open(r.room, r.lib ? 'The Columbia campus at the end of the afternoon: Butler Library with its columns, the lawns, Low Library and its dome, Uris Hall, and out through the gate to Arts and Crafts on Amsterdam Avenue. Jana and Meher are at a table by the library.' : `${r.name} at sunset, looking across the street as Jana and Meher walk downtown from 116th Street to 34th, past the shops, the corners and the street signs.`);
   if (R3) { set3(); layout(); hud(); tone(523, .4, 'sine', .04); tone(659, .5, 'sine', .035, .14); } else if (G.room3.ready(r.room) === false && !G.k3.ok) G.go('map');
 }
-function choose(key) { if (R3) { R3.close(); R3 = null; } U.end.root.hidden = true; route = key; phase = key ? 'load' : 'choose'; CH.hidden = !!key; stepKey = ''; hud(); if (key) { G.room3.want(ROUTES[key].room); tone(587, .1, 'sine', .05); } else CH.querySelector('button').focus(); }
+function choose(key) { if (G.music) G.music.set(key ? 'walk_' + ROUTES[key].room.slice(4) : null); if (R3) { R3.close(); R3 = null; } U.end.root.hidden = true; route = key; phase = key ? 'load' : 'choose'; CH.hidden = !!key; stepKey = ''; hud(); if (key) { G.room3.want(ROUTES[key].room); tone(587, .1, 'sine', .05); } else CH.querySelector('button').focus(); }
 function build() {
   U = G.room3.ui('walk', { pills: ['where'], bar: [['go', 'Walk'], ['pace', 'Faster']], end: [['again', 'Walk again'], ['map', 'Back to the map', true]] });
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; };

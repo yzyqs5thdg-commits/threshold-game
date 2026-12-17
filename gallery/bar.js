@@ -239,7 +239,7 @@ function cycle(key) {                                                           
 /* where a bottle stands: the first six in front on the counter, any more (the DIY shelf) on a step behind them */
 function slot3(i) { if (i < 6) return R3.at('slot' + [0, 3, 1, 4, 2, 5][i]); const k = i - 6, a = R3.at('slot0'); a.set((k % 2 ? 1 : -1) * (15 + (k >> 1) * 2.4), a.y + 3.3 * R3.my.step, a.z - 3); return a; }
 function set3() {
-  const R = R3, my = R.my; R.tap = name => { if (name === 'serve') serve(); else if (name === 'leave') G.go('map'); else if (name === 'jukebox') { my.juke = 4.5; [392, 494, 587, 494, 659, 587, 494, 392, 440, 523, 659, 784].forEach((f, i) => tone(f, .22, 'triangle', .05, i * .2)); } else cycle(name); };
+  const R = R3, my = R.my; R.tap = name => { if (name === 'serve') serve(); else if (name === 'leave') G.go('map'); else if (name === 'jukebox') { my.juke = 4.5; if (G.music && G.music.playing) { G.music.next(); tone(1568, .05, 'square', .02); tone(1175, .08, 'square', .02, .06); } else [392, 494, 587, 494, 659, 587, 494, 392, 440, 523, 659, 784].forEach((f, i) => tone(f, .22, 'triangle', .05, i * .2)); } else cycle(name); };
   my.clink = false; my.zoom = false; if (my.made) return; my.made = true; my.juke = 0;
   my.duo = R.actor({ at: R.at('duo'), w: 27, h: 20.25, cw: 800, ch: 600, turn: .3, sayY: .8, draw: (g, w, h, t) => { pair(g, 0, 0, w, h, h, t); } });
   my.make = glass3(R); my.sv = { j: glass3(R), f: glass3(R) }; my.bottles = {}; for (const id in ING) my.bottles[id] = bottle3(R, id); my.acc = 0; my.fizz = 0;

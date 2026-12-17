@@ -1243,7 +1243,7 @@ const scenes = {
     resize() { road.init = false; }
   }
 };
-function show(name, opts) { if (scene) scene.leave(); else { hudEl.hidden = true; titleEl.hidden = true; } scene = scenes[name]; sceneName = name; scene.enter(opts || {}); try { location.hash = name; } catch (e) { /* the hash is a convenience */ } }
+function show(name, opts) { if (scene) scene.leave(); else { hudEl.hidden = true; titleEl.hidden = true; } scene = scenes[name]; sceneName = name; scene.enter(opts || {}); if (G.music) G.music.scene(name); try { location.hash = name; } catch (e) { /* the hash is a convenience */ } }
 function go(name, opts) {
   if (switching || !scenes[name] || scene === scenes[name]) return;
   switching = true; fade.classList.add('on');
@@ -1262,7 +1262,8 @@ function start(data) {
 const G = window.G = {
   cv, cx, lerp, clamp, sm, hex, mix, rgb, wrap, TAU, R, RM, dab, foliage, PAL, glow, spr, paper, scenes, go, tone, begin, hair: hairFlow, jana: drawJana,
   get started() { return started; },
-  get sound() { return soundOn; }, set sound(v) { soundOn = !!v; }, get SP() { return SP; },
+  get sound() { return soundOn; }, set sound(v) { soundOn = !!v; if (G.music) G.music.sync(); },
+  audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no sound is fine */ } return AC; }, get SP() { return SP; },
   get W() { return W; }, get H() { return H; }, get DPR() { return DPR; }, get time() { return time; },
   /* called once every room's script has loaded */
   boot() {
@@ -1300,6 +1301,7 @@ const G = window.G = {
 <script src="reef.js"></script>
 <script src="puntacana.js"></script>
 <script src="walk.js"></script>
+<script src="music.js"></script>
 <script src="map.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
