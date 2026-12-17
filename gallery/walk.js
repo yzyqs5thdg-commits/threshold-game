@@ -39,7 +39,7 @@ function hud() {
   if (phase === 'choose') { setStep('Which way tonight?'); U.pills.where.hidden = true; U.bar.hidden = true; return; }
   if (!R3) { setStep('Finding the way…'); U.pills.where.hidden = true; U.bar.hidden = true; return; }
   U.bar.hidden = phase !== 'walk' && phase !== 'study'; U.btn.pace.hidden = phase !== 'walk'; U.btn.go.textContent = phase === 'study' ? (T < 5 ? 'Studying…' : 'Off to Arts and Crafts') : P.go ? 'Stop' : 'Walk'; U.btn.go.disabled = phase === 'study' && T < 5; U.btn.pace.textContent = P.fast ? 'Slower' : 'Faster';
-  const st = near(d.stops, P.x, 1e9), see = sight(d.sights, P.x); U.pills.where.hidden = !st; if (st) U.pills.where.textContent = st[1] + (see ? ' · ' + see[1] : '');
+  const px = (phase === 'arrive' || phase === 'sit') && R3.my.stopX != null ? R3.my.stopX : P.x, st = near(d.stops, px, 1e9), see = sight(d.sights, px); U.pills.where.hidden = !st; if (st) U.pills.where.textContent = st[1] + (see ? ' · ' + see[1] : '');
   if (phase === 'study') { const left = Math.max(0, 5 - T), m = Math.floor(left), s = Math.floor((left - m) * 60); setStep(T < 5 ? `${r.name}. Five minutes of studying: ${m}:${String(s).padStart(2, '0')}` : 'Five minutes. That is plenty.'); }
   else if (phase === 'walk') setStep(P.go ? r.line : 'Tap anywhere and they set off. Tap again to stop and look.');
   else if (phase === 'arrive' || phase === 'sit') setStep(ENDS[kind][0]);
@@ -140,7 +140,7 @@ function update(dt) {
   { const want = tall ? 'tall' : 'wide'; if (my.cam !== want) { my.cam = want; if (tall) R.focus([P.x, 21, 0], .46, 0); else R.home(); my.snap = true; } const half = tall ? 18 : 36, lead = phase === 'walk' ? P.dir * (tall ? 2 : 7) : 0, cx = phase === 'walk' || phase === 'study' ? P.x + lead : lerp(P.x, my.stopX, sm(T, 0, 2.4) + (phase === 'sit' ? 1 : 0));
     R.goal.t.x = clamp(cx, -20 + half, my.len + 20 - half) * R.K;
     /* something tall: the view draws back to take it in, keeping the pavement where it was */
-    { const see = phase === 'walk' ? sight(R.data.sights, P.x) : null, z = see && see[2] > 1 ? (tall ? 1 + (see[2] - 1) * .5 : see[2]) : 1, g = G.k3.GROUND; if (my.d0 == null || my.snap) { my.d0 = R.goal.d; my.ty0 = R.goal.t.y; my.zoom = z; } my.zoom = lerp(my.zoom, z, 1 - Math.exp(-dt * (phase === 'walk' ? 1.1 : 3))); R.goal.d = my.d0 * my.zoom; R.goal.t.y = g + (my.ty0 - g) * my.zoom; }
+    { const see = phase === 'walk' || phase === 'study' ? sight(R.data.sights, P.x) : null, z = see && see[2] > 1 ? (tall ? 1 + (see[2] - 1) * .5 : see[2]) : 1, g = G.k3.GROUND; if (my.d0 == null || my.snap) { my.d0 = R.goal.d; my.ty0 = R.goal.t.y; my.zoom = z; } my.zoom = lerp(my.zoom, z, 1 - Math.exp(-dt * (phase === 'walk' ? 1.1 : 3))); R.goal.d = my.d0 * my.zoom; R.goal.t.y = g + (my.ty0 - g) * my.zoom; }
     if (my.snap) { my.snap = false; R.snap(); } }
   hour(clamp(Math.abs(P.x - my.startX) / Math.max(1, my.total), 0, 1) * (R.data.dusk == null ? 1 : R.data.dusk) + (R.data.dusk0 || 0));
   { const sx = Math.round(R.cam.t.x / 2) * 2; if (sx !== my.sunX) { my.sunX = sx; my.v.set(my.from.x, my.from.y * my.up, my.from.z).normalize().multiplyScalar(60); R.sun.target.position.set(sx, G.k3.GROUND, 0); R.sun.position.copy(R.sun.target.position).add(my.v); R.sun.target.updateMatrixWorld(); } }

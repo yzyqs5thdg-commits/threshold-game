@@ -190,7 +190,7 @@ class Strip:
     def row(self, n, w=24, floors=4, cols=('#7a4a3a', '#8a5a48', '#6a4438', '#9a6a52', '#5a4a44')):
         """Brownstones: a stoop each, the area railings, a cornice."""
         for i in range(n): c = cols[(i + int(self.x)) % len(cols)]; building(self.b, self.x, w, floors, c, kind='stone', trim=shade(c, 1.2), frame='#2a2a33', bay=8, base=c, seed=int(self.x), fire=False); stoop(self.b, self.x, w, c); self.x += w
-    def finish(self, cars=True, trees=True, leaf=None, cam=None, **walk):
+    def finish(self, cars=True, trees=True, leaf=None, cam=None, furn=True, **walk):
         b = self.b; L = self.x; clear = lambda px: not any(a < px < c for a, c in self.keep); r3 = random.Random(3)
         if trees:
             for px in range(20, int(L) - 10, 46):
@@ -200,6 +200,6 @@ class Strip:
         for i, px in enumerate(range(70, int(L) - 150, 61)):
             if clear(px) and clear(px + 16) and clear(px - 16):
                 if cars and i % 3 != 2: car_at(px + r3.uniform(-6, 6), YEL if i % 4 == 0 else r3.choice(('#d8d4cc', '#3a3a44', '#8a2a26', '#2a4a7a', '#5a7a5a')), taxi=i % 4 == 0, van=i % 5 == 3 and i % 4 != 0)
-                furniture(px + 24, ('hydrant', 'mail', 'bin', 'bikes', 'bin', 'cart')[i % 6])
+                if furn: furniture(px + 24, ('hydrant', 'mail', 'bin', 'bikes', 'bin', 'cart')[i % 6])
         DATA['size'] = [round(L, 1), 60, 60]; DATA['stops'] = self.stops; DATA['sights'] = self.sights; DATA['len'] = round(L, 1); DATA['gather'] = 150; DATA['walk'] = dict(dict(y=-2.0, h=13.5, dir=1, x0=14), **walk)
         camera(cam or (40, -2, 21), ph=1.43, w=100, h=56, lim={'d': [.5, 1.6], 'th': .22, 'ph': [1.2, 1.5]})

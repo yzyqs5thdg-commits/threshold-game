@@ -20,7 +20,7 @@ def build():
         for sx in (-1, 1): b.cyl(pl('#fbfaf4'), x + sx * .6, y - 2.4, 5.6, .34, .9, r2=.42, seg=10)
     street.far_city(S.b, -60, 60, seed=71)
     # ---- Butler Library
-    S.stops.append([40, 'South Lawn']); S.see('Butler Library', 180, 1.5); campus(180); b = S.b; x = S.x; cx = x + 90; y0 = BL + 26
+    S.stops.append([40, 'South Lawn']); S.see('Butler Library', 180, 1.85); campus(180); b = S.b; x = S.x; cx = x + 90; y0 = BL + 26
     b.box(BRICK, cx, y0 + 16, 0, 176, 32, 12); b.box(LIME, cx, y0 + 16, 12, 176, 32, 74); b.box(LIME2, cx, y0 + 15, 86, 180, 35, 4, bev=.4, seg=1); b.box(LIME2, cx, y0 - .4, 12, 177, 1.2, 2)
     b.box(DARK, cx, y0 + 4, 16, 120, 1, 44)                                                                             # the shadow behind the colonnade
     for k in range(14): px = cx - 58.5 + k * 9; b.cyl(LIME2, px, y0 - .2, 16, 2.0, 42, r2=1.7, seg=14); b.box(LIME2, px, y0 - .2, 14, 5, 5, 2); b.box(LIME2, px, y0 - .2, 58, 5.4, 4.4, 1.8); [b.cyl(LIME2, px + sx * 2.3, y0 - 2.2, 58.9, .9, 4.4, seg=8) for sx in (-1, 1)]
@@ -34,7 +34,7 @@ def build():
     campus(70); b = S.b; x = S.x; b.cyl(st('#c4beb2'), x + 35, BL + 14, 0, 6, 2.4, seg=18); b.cyl(st('#d9d2c4'), x + 35, BL + 14, 2.4, 4.6, 1.2, seg=18); [tree(x + k, BL + 26, k % 2) for k in (10, 60)]; furniture(x + 20, 'bench'); furniture(x + 50, 'bench'); S.x = x + 70
     S.stops.append([round(S.x + 70, 1), 'College Walk'])
     # ---- Low Library: the steps, Alma Mater, the columns, the dome
-    S.see('Low Library', 150, 1.6); campus(150, lawn=False); b = S.b; x = S.x; cx = x + 75; b.box(pv('#a8604a'), cx, BL + 14, -.58, 150, 30, .6)
+    S.see('Low Library', 150, 1.8); campus(150, lawn=False); b = S.b; x = S.x; cx = x + 75; b.box(pv('#a8604a'), cx, BL + 14, -.58, 150, 30, .6)
     with b.at(cx, BL + 62, 0):
         for k in range(12): b.box(st('#d9cfb8'), 0, -28 + k * 2, k * 1.1, 110 - k * 3, 2.1, 1.1)
         b.box(LIME, 0, 14, 13, 88, 40, 30)
@@ -48,7 +48,7 @@ def build():
     for sx in (-1, 1): b.cyl(st('#c4beb2'), cx + sx * 52, BL + 12, 0, 5, 3, seg=16); b.cyl(wa('#8fc8e0'), cx + sx * 52, BL + 12, 3, 4.4, .2, seg=16); b.lathe(M('clear', '#eef8ff'), cx + sx * 52, BL + 12, 3, [(.5, 0), (.2, 6)], 6)
     S.notree.append((x, x + 150)); S.x = x + 150; S.flush()
     # ---- Uris Hall and the Curl
-    S.see('Uris Hall', 120, 1.3); campus(120); b = S.b; x = S.x; cx = x + 60; y0 = BL + 34
+    S.see('Uris Hall', 120, 1.55); campus(120); b = S.b; x = S.x; cx = x + 60; y0 = BL + 34
     b.box(LIME, cx, y0 + 14, 0, 104, 28, 70); [b.box(DARK, cx - 44 + k * 8, y0 - .2, 26 + f * 14, 5.4, .4, 10) for k in range(12) for f in range(3)]; b.box(LIME2, cx, y0 + 14, 70, 108, 30, 3); [b.box(LIME2, cx - 48 + k * 8, y0 - .6, 22, 1.2, 1, 48) for k in range(13)]
     b.box(M('glassd', '#7aa0b8'), cx, y0 - 8, 0, 70, 16, 22); [b.box(mt('#d9dce2'), cx - 35 + k * 7, y0 - 16.1, 0, .4, .4, 22) for k in range(11)]; b.box(mt('#d9dce2'), cx, y0 - 8, 22, 72, 17, .8); b.box(M('lit', '#ffe2a8'), cx, y0 - 15.9, 2, 10, .1, 12); label(b, 'URIS HALL', cx, y0 - 16.4, 18, 2.2, '#fbfaf4', 'LilitaOne-Regular')
     with b.at(cx + 30, BL + 6, 0):                                                                                       # the Curl: one black bar that turns over on itself
@@ -69,6 +69,6 @@ def build():
     shop(b, x + 62, 36, 'BOOK CULTURE', '#2c5248', sign='#fbfaf4', stuff=('planters',)); shop(b, x + 98, 34, 'PIZZA', '#b3242e', sign='#f6d21c', glow=True)
     cx = x + 30; y = BL - 7; seat(b, cx - 6, y); seat(b, cx + 6, y); table2(b, cx, y - .4, top='#3a2a22'); mark('end_beer_j', cx - 6, y, 0); mark('end_beer_f', cx + 6, y, 0); mark('end_beer_t', cx, y - .4, 5.6); b.fx('glow', cx, y, 8, s=12, c=[1, .8, .5])
     for k in range(3): b.cyl(pk('#8a5a3a'), x + 50 + k * .1, BL - 3 - k * 3.4, 0, 1.5, 3.6, seg=12); b.torus(mt('#3a3a40'), x + 50, BL - 3 - k * 3.4, 1.2, 1.52, .12, 12, 4); b.torus(mt('#3a3a40'), x + 50, BL - 3 - k * 3.4, 2.6, 1.52, .12, 12, 4)     # kegs by the door
-    S.notree.append((x, x + 64)); S.x = x + 132; far_city(b, S.x, 60, seed=5); S.flush(); car_at(x + 84, YEL, taxi=True); lamp(x + 70)
-    L = S.x; S.x = L; S.finish(cars=False, x0=86, seat=3.0, cam=(86, -2, 21)); DATA['end'] = [round(x, 1), round(L, 1)]; DATA['kinds'] = ['beer']; DATA['dusk0'] = .12; DATA['dusk'] = .6
+    S.notree.append((x, x + 64)); S.x = x + 132; building(b, S.x, 60, 6, '#8f4a38', fire=True, seed=9); S.x += 60; furniture(x + 110, 'mail'); furniture(x + 150, 'bin'); S.flush(); car_at(x + 84, YEL, taxi=True); lamp(x + 70)
+    L = S.x; S.x = L; S.finish(cars=False, furn=False, x0=86, seat=3.0, cam=(86, -2, 21)); DATA['end'] = [round(x, 1), round(L, 1)]; DATA['kinds'] = ['beer']; DATA['dusk0'] = .12; DATA['dusk'] = .6
     light(bg='#f6b98a', bg2='#f9dcc0', sky='#ffe4c8', ground='#b8a08a', fill=.66, sun='#ffcf9a', key=1.1, from_=(-.42, -.8, .5), lamps=.25)
