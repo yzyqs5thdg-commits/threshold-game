@@ -261,6 +261,6 @@ function features(g, who, o = {}) {
   mouth(g, 0, r * (k.chin ? .63 : .6), r * .14, k, expr, m);
   g.restore();
 }
-G.people = WHO; G.head = head; G.headFront = headFront; G.figure = figure; G.faceFeatures = features;
+G.people = WHO; G.outfits = OUT; G.head = head; G.headFront = headFront; G.figure = figure; G.faceFeatures = features;
 G.wardrobe = WARD; G.look = LOOKJ; G.setLook = setLook; G.janaTop = () => { const sp = chosen(); return sp ? sp.c : null; };
 })();

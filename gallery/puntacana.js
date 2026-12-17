@@ -107,7 +107,7 @@ function set3() {
   /* evening: a warm lamp at the foot of each near palm */
   my.lamps = []; for (let i = 0; i < 4; i++) { const at = R.at('lamp' + i); if (!at) continue; const p = new T3.PointLight(C('#ffb060'), 0, 7.5, 1.6); p.position.copy(R.world([at.x, at.y + 5, at.z])); R.scene.add(p); my.lamps.push(p); }
   my.far = [...R.mats].filter(m => /^lit_/.test(m.name)); my.len = R.sun.position.length(); my.fill = R.hemi.intensity; my.key = R.sun.intensity; my.c = new T3.Color(); my.c2 = new T3.Color(); my.v = new T3.Vector3(); my.m = new T3.Vector3(); my.applied = -1;
-  my.tint = [my.j, my.f]; my.pics = ITEMS.map(c => R.frames[c.id]).filter(Boolean);
+  my.tint = []; my.pics = ITEMS.map(c => R.frames[c.id]).filter(Boolean);
 }
 /* everything that depends on the hour */
 function hour(n) {

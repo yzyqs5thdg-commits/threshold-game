@@ -276,8 +276,7 @@ function drawStrip(g, rec, fw) {
   if (rec.edge === 'black') { g.fillStyle = '#fbfaf5'; for (let i = 0; i < 4; i++) { const y = d.m + i * (d.fh + d.gap) + d.fh * .5; g.beginPath(); g.moveTo(d.m * .28, y + d.m * .22); g.lineTo(d.m * .72, y + d.m * .22); g.lineTo(d.m * .5, y - d.m * .22); g.fill(); } }
   const fy = d.H - d.foot + d.gap * .4, mid = d.W / 2; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillStyle = '#d8402c'; g.beginPath(); g.arc(mid, fy + d.foot * .2, fw * .026, 0, TAU); g.fill(); g.beginPath(); g.moveTo(mid - fw * .022, fy + d.foot * .23); g.lineTo(mid, fy + d.foot * .36); g.lineTo(mid + fw * .022, fy + d.foot * .23); g.fill(); g.fillStyle = dark ? '#131217' : '#fbfaf5'; g.beginPath(); g.arc(mid, fy + d.foot * .2, fw * .01, 0, TAU); g.fill();
-  g.fillStyle = dark ? '#fbf3df' : INK; g.font = `italic 600 ${fw * .1}px ${DISPLAY}`; g.fillText('A map of us', mid, fy + d.foot * .52);
-  g.fillStyle = dark ? '#f2cf62' : 'rgba(44,42,61,.6)'; g.font = `700 ${fw * .05}px ${UI}`; g.fillText(rec.date || today(), mid, fy + d.foot * .76);
+  g.fillStyle = dark ? '#f2cf62' : 'rgba(44,42,61,.6)'; g.font = `700 ${fw * .06}px ${UI}`; g.fillText(rec.date || today(), mid, fy + d.foot * .62);
 }
 const record = () => ({ poses: shots.slice(0, 4), film: st.film, edge: st.edge, bg: st.bg, fout: st.fout, fsh: st.fsh, look: Object.assign({}, G.look), date: today() });
 function stripCanvas(rec, fw) { const d = dims(fw), c = document.createElement('canvas'); c.width = Math.round(d.W); c.height = Math.round(d.H); drawStrip(c.getContext('2d'), rec, fw); return c; }

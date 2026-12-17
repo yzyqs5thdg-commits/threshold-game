@@ -12,7 +12,7 @@
                                where the pointer is on the level plane at height y (or, with no y, on a plane facing the viewer)
      R.miss = e => …            a tap on nothing;   R.pointAt(e, y)   where a pointer event falls on the level plane at height y
      R.actor({ at, w, h, cw, ch, draw })   a cut-out that turns to face the viewer, painted every frame by draw(g, cw, ch, t)
-     R.person(who, { at, h, state })       one of the two friends, full length, drawn by G.figure (state is what G.figure takes)
+     R.person(who, { at, h, state })       one of the two friends, full length: a modelled doll (people3d.js; state is what G.figure takes, and more)
      R.hang(name, src, { tap, tip, play }) a picture (an image address, or a canvas the script paints) in one of the model's frames
      R.say(where, text, secs)  a speech bubble;   R.flash(a)  a white-out;   R.fx.burst(kind, worldPoint, n, spread)  sparks, hearts, steam…
      R.mover(name)             a moving part of the model: .on (0 stops it), .open (0 to 1 for a door or lid), .after(m, dt, t) to take over
@@ -37,7 +37,7 @@ function want(id) {
   new T3.GLTFLoader().load('world/room-' + id + '.json', gltf => { S.gltf = gltf; S.data = (gltf.parser && gltf.parser.json.extras) || {}; S.state = 'ready'; pump(); }, undefined, () => { S.state = 'missing'; pump(); }); return S;
 }
 function pump() { busy = false; while (queue.length) { const id = queue.shift(); if (!store[id]) { want(id); return; } } }
-function warm() { queue = window.ROOMS.filter(id => !store[id]); if (!busy) pump(); }
+function warm() { queue = window.ROOMS.filter(id => !store[id]); if (!busy) pump(); if (G.doll) G.doll.load(); }
 const grad = (a, b) => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; return t; };
 const vec = a => (a && a.isVector3 ? a : new T3.Vector3().fromArray(a));
 
@@ -77,7 +77,10 @@ function Room(id, S) {
     const mesh = new T3.Mesh(new T3.PlaneGeometry(o.w, o.h).translate(0, o.h / 2, 0), new T3.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: .06, toneMapped: false, side: T3.DoubleSide })); mesh.position.copy(vec(o.at)); mesh.renderOrder = 3;
     if (o.shadow !== false) { mesh.castShadow = true; mesh.customDepthMaterial = new T3.MeshDepthMaterial({ depthPacking: T3.RGBADepthPacking, map: tex, alphaTest: .5 }); }
     if (L.tint) mesh.material.color.copy(C(L.tint)); (o.parent || root).add(mesh); const a = { c, g: c.getContext('2d'), tex, mesh, draw: o.draw, face: o.face !== false, live: true, o }; actors.push(a); return a; };
-  R.person = (who, o) => { o = o || {}; const st = Object.assign({ dir: 1, walk: 0, phase: who === 'f' ? 1.4 : 0, sc: 1.86 }, o.state), h = o.h || 17, a = R.actor({ at: o.at || [0, 0, 0], w: h * 200 / 256, h, cw: 400, ch: 512, turn: o.turn, draw: g => { g.scale(2, 2); G.figure(g, 100, 244, who, st); } });
+  /* the two friends: modelled dolls (people3d.js), or the painted cut-out if those are not to be had */
+  const dolls = R.dolls = [];
+  R.person = (who, o) => { o = o || {}; if (G.doll) { const d = G.doll(R, who, o); dolls.push(d); return d; }
+    const st = Object.assign({ dir: 1, walk: 0, phase: who === 'f' ? 1.4 : 0, sc: 1.86 }, o.state), h = o.h || 17, a = R.actor({ at: o.at || [0, 0, 0], w: h * 200 / 256, h, cw: 400, ch: 512, turn: o.turn, draw: g => { g.scale(2, 2); G.figure(g, 100, 244, who, st); } });
     a.mesh.geometry.translate(0, -h * 12 / 256, 0); a.state = st; a.who = who; return a; };
 
   /* pictures: the model leaves frames on the walls, and the room's script says what goes in each */
@@ -143,6 +146,7 @@ function Room(id, S) {
     /* the camera settles towards where it has been asked to be */
     const k = 1 - Math.exp(-dt * 5), px = drag || G.RM ? 0 : par.x * .05, py = drag || G.RM ? 0 : par.y * .025; cam.th = lerp(cam.th, goal.th - px, k); cam.ph = lerp(cam.ph, goal.ph - py, k); cam.d = lerp(cam.d, goal.d, k); cam.t.lerp(goal.t, k);
     if (R.view) R.view(camera, dt); else { camera.position.set(cam.t.x + Math.sin(cam.th) * Math.sin(cam.ph) * cam.d, cam.t.y + Math.cos(cam.ph) * cam.d, cam.t.z + Math.cos(cam.th) * Math.sin(cam.ph) * cam.d); camera.lookAt(cam.t); } camera.updateMatrixWorld();
+    for (const p of dolls) if (p.mesh.visible) p.pose(dt, t);
     for (const a of actors) { if (!a.mesh.visible) continue; if (a.live && a.draw) { a.g.setTransform(1, 0, 0, 1, 0, 0); a.g.clearRect(0, 0, a.c.width, a.c.height); a.draw(a.g, a.c.width, a.c.height, t); a.tex.needsUpdate = true; }
       if (a.face) { a.mesh.getWorldPosition(v3); a.mesh.rotation.y = Math.atan2(camera.position.x - v3.x, camera.position.z - v3.z) * (a.o.turn == null ? .6 : a.o.turn); } }
     fx.frame(dt, t, still, R.lamps, GROUND);

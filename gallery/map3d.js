@@ -511,5 +511,5 @@ try {
     if (outer && usingFlat) { usingFlat = false; flat.leave(); enter3(null); } if (G.room3) G.room3.warm(); }, undefined, () => { failed = true; if (G.room3) G.room3.warm(); });
 } catch (err) { failed = true; lost = true; }
 /* what the rooms share with the map (rooms3d.js): the one renderer and canvas, the paint, and the particles */
-G.k3 = { T3, K, C, W, GROUND: W.top * K, creased, adopt, gather, mood, makeFx, TIME, NIGHT, GRAIN, cv3, get renderer() { return renderer; }, get ok() { return !!renderer && !lost; }, get ratio() { return ratio; } };
+G.k3 = { T3, K, C, W, GROUND: W.top * K, creased, adopt, dress, gather, mood, makeFx, TIME, NIGHT, GRAIN, cv3, get renderer() { return renderer; }, get ok() { return !!renderer && !lost; }, get ratio() { return ratio; } };
 })();
