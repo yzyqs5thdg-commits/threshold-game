@@ -6,7 +6,7 @@ file carries it once and the page gathers the copies back into one piece."""
 import math, random
 import kit
 from kit import *
-from roomkit import mark, DATA
+from roomkit import mark, DATA, begin, camera
 
 BL, CURB, F0, FL = 10.0, -9.0, 19.0, 13.5                                       # the building line, the kerb, a shop front's height, a floor's
 PANE, DARK = M('glass', '#a8d0e0'), M('glassd', '#93bcd0')
@@ -15,7 +15,7 @@ def label(b, s, x, y, z, size, col=WHITE, font='Fredoka-Bold', glow=False): b.te
 
 # ---------------------------------------------------------------- the ground: road, kerb, pavement
 def ground(b, x0, x1, pave='#b9b3ad', road='#4b4b55', back=None, deep=220):
-    b.box(pl(road), (x0 + x1) / 2, CURB - 20, -1.2, x1 - x0, 40, .6); b.box(st('#9a958f'), (x0 + x1) / 2, CURB + .5, -.6, x1 - x0, 1, .6); b.box(pv(pave), (x0 + x1) / 2, (CURB + 1 + BL) / 2, -.6, x1 - x0, BL - CURB - 1, .6)
+    b.box(pl(road), (x0 + x1) / 2, CURB - 20, -1.2, x1 - x0, 40, .6); b.box(pl(road), (x0 + x1) / 2, CURB - 240, -1.25, x1 - x0 + 400, 400, .6); b.box(st('#9a958f'), (x0 + x1) / 2, CURB + .5, -.6, x1 - x0, 1, .6); b.box(pv(pave), (x0 + x1) / 2, (CURB + 1 + BL) / 2, -.6, x1 - x0, BL - CURB - 1, .6)
     for k in range(int((x1 - x0) / 14)): b.box(pl('#e9e2c8'), x0 + 7 + k * 14, CURB - 16, -.6, 6, .5, .02)                   # the line down the middle
     if back: b.box(pl(back), (x0 + x1) / 2, BL + deep / 2, -.6, x1 - x0, deep, .58)
 def crossing(b, x, w=30, name=None, ave=None, light=True):
@@ -180,7 +180,7 @@ class Strip:
         self.stops.append([round(self.x + w / 2, 1), name])
         if city: far_city(self.b, self.x, w, seed=len(self.stops))
         self.x = crossing(self.b, self.x, w, name, self.ave); self.keep.append((self.x - w - 4, self.x + 4)); self.flush()
-    def see(self, name, w, dx=0): self.sights.append([round(self.x + dx + w / 2, 1), name]); self.notree.append((self.x + dx - 3, self.x + dx + w + 3))
+    def see(self, name, w, zoom=1, dx=0): self.sights.append([round(self.x + dx + w / 2, 1), name, zoom, round(w / 2 + 12)]); self.notree.append((self.x + dx - 3, self.x + dx + w + 3))   # zoom: the view draws back for something tall
     def shops(self, w, floors, names, wall=None, **k):
         x = self.x; building(self.b, x, w, floors, wall or self.rnd.choice(self.BRICKS), fire=k.pop('fire', self.rnd.random() < .45), seed=int(x), **k); n = len(names)
         for i, a in enumerate(names): shop(self.b, x + i * w / n, w / n, **a)

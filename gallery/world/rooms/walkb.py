@@ -21,10 +21,10 @@ def build():
     def apt(w, floors=6, wall='#c9b8a0', kind='stone', canopy='#2c5248', name=None):
         x = S['x']; building(b, x, w, floors, wall, kind=kind, trim='#efe6d2', bay=10.5, base=shade(wall, .9), seed=int(x)); entrance(b, x + w / 2 - 8, 16, canopy, name); ground_windows(b, x + 1, w / 2 - 10, wall, '#efe6d2'); ground_windows(b, x + w / 2 + 9, w / 2 - 10, wall, '#efe6d2'); S['x'] += w
     A = lambda name, col, **k: dict(name=name, col=col, **k); sights = []; notree = []
-    def see(name, w, dx=0): sights.append([round(S['x'] + dx + w / 2, 1), name]); notree.append((S['x'] + dx - 3, S['x'] + dx + w + 3))
+    def see(name, w, zoom=1, dx=0): sights.append([round(S['x'] + dx + w / 2, 1), name, zoom, round(w / 2 + 12)]); notree.append((S['x'] + dx - 3, S['x'] + dx + w + 3))
     street.far_city(b, -40, 40, seed=99)
     # ---- 116th: the gates of Columbia, College Walk going in, Low Library's dome beyond; the subway stair
-    stops.append([8, 'W 116 St']); x = S['x']; see('the Columbia gates', 74)
+    stops.append([8, 'W 116 St']); x = S['x']; see('the Columbia gates', 74, 1.5)
     b.box(M('grass', '#6f9a4e'), x + 36, BL + 34, -.58, 72, 68, .6); b.box(pv('#a8604a'), x + 36, BL + 30, -.56, 16, 60, .6)
     for sx in (-1, 1):
         px = x + 36 + sx * 11; b.box(st('#e2d8c2'), px, BL, 0, 5, 5, 21, bev=.3, seg=1); b.box(st('#efe6d2'), px, BL, 21, 6, 6, 1.4, bev=.2, seg=1); b.lathe(mt('#3a5a4a'), px, BL, 22.4, [(1.2, 0), (1.6, 1.6), (1.0, 3.4), (.3, 4.4), (0, 5)], 8); b.ball(gw('#ffe9a6'), px, BL, 24.6, .9, sub=1)
@@ -74,7 +74,7 @@ def build():
     cross('W 86 St'); shops(48, 5, [A('BOOKSTORE', '#2c5248', sign='#e9b44c', stuff=('planters',)), A('BANK', '#27405a')])
     cross('W 81 St')
     # ---- Zabar's: the orange name, the half-timbered gables over it
-    see("Zabar's", 70); x = S['x']; building(b, x, 70, 3, '#f1e9d8', kind='stucco', trim='#4a3a2e', frame='#4a3a2e', top=None, seed=4, bay=8.6); H = F0 + 3 * FL + 2.5
+    see("Zabar's", 70, 1.35); x = S['x']; building(b, x, 70, 3, '#f1e9d8', kind='stucco', trim='#4a3a2e', frame='#4a3a2e', top=None, seed=4, bay=8.6); H = F0 + 3 * FL + 2.5
     for k in range(5):
         gx = x + 7 + k * 14; b.prism(sc('#f1e9d8'), [(gx - 7, H), (gx + 7, H), (gx, H + 11)], BL, 6); b.tube(pk('#4a3a2e'), [(gx - 7, BL - .2, H), (gx, BL - .2, H + 11), (gx + 7, BL - .2, H)], .5, 4); b.tube(pk('#4a3a2e'), [(gx, BL - .2, H), (gx, BL - .2, H + 11)], .4, 4)
     for k in range(9): b.box(pk('#4a3a2e'), x + 3.5 + k * 7.9, BL - .2, F0, .8, .4, 3 * FL + 2.5)
@@ -89,7 +89,7 @@ def build():
     b.box(pl('#8a1a2a'), x + 4, BL - 2.2, 22, 3.4, 4.2, 38, bev=.3, seg=1)
     for k, ch in enumerate('BEACON'): b.text(bu('#ffd76a'), ch, x + 4, BL - 4.4, 54 - k * 5.6, 4.0, .2, font='LilitaOne-Regular')
     b.box(DARK, x + 22, BL - .4, 1, 30, .2, 11); [b.box(mt(GOLD), x + 9 + k * 6.5, BL - .5, 1, .3, .2, 11) for k in range(5)]; S['x'] += 44
-    see('the Ansonia', 80); x = S['x']; H = building(b, x, 74, 9, '#e6dcc4', kind='stone', trim='#f4eddc', bay=9.4, arch=True, seed=2, top=None); b.frustum(M('shingle', '#4a5058'), x + 37, BL + 8, H, 76, 17, 15, 66, 9); entrance(b, x + 29, 16, None)
+    see('the Ansonia', 80, 1.6); x = S['x']; H = building(b, x, 74, 9, '#e6dcc4', kind='stone', trim='#f4eddc', bay=9.4, arch=True, seed=2, top=None); b.frustum(M('shingle', '#4a5058'), x + 37, BL + 8, H, 76, 17, 15, 66, 9); entrance(b, x + 29, 16, None)
     ground_windows(b, x + 1, 26, '#e6dcc4', '#f4eddc', grille=False); ground_windows(b, x + 46, 26, '#e6dcc4', '#f4eddc', grille=False)
     with b.at(x + 72, BL - 1, 0): b.cyl(st('#e6dcc4'), 0, 0, 0, 7.4, H + 6, seg=14); b.lathe(M('shingle', '#4a5058'), 0, 0, H + 6, [(8, 0), (7.6, 4), (5.4, 11), (2, 16), (.5, 18), (0, 22)], 14); b.ball(mt(GOLD), 0, 0, H + 28.4, .8, sub=1)
     for f in range(9): b.box(st('#f4eddc'), x + 37, BL - 1.2, F0 + f * FL + 1.2, 60, 1.8, .7) if f % 3 == 2 else None
@@ -107,7 +107,7 @@ def build():
     cross('W 72 St'); apt(56, 9, '#c9b8a0', canopy='#27405a'); shops(44, 5, [A('GELATO', '#f6ecd6', sign='#d2463a', awn=('#6cc4b8', '#fbfaf4'), stuff=('tables',)), A('CLEANERS', '#3f6fd0')])
     cross('W 66 St')
     # ---- Lincoln Center: the fountain in the plaza, the opera house's five arches behind it
-    see('Lincoln Center', 120); x = S['x']; b.box(st('#e9e4d8'), x + 60, BL + 30, -.58, 120, 64, .62)
+    see('Lincoln Center', 120, 1.5); x = S['x']; b.box(st('#e9e4d8'), x + 60, BL + 30, -.58, 120, 64, .62)
     with b.at(x + 60, BL + 14, 0):
         b.cyl(st('#3a3a40'), 0, 0, 0, 12, 1.6, seg=28); b.cyl(wa('#8fc8e0'), 0, 0, 1.6, 11, .2, seg=28)
         for k in range(14): a = k * TAU / 14; b.lathe(M('clear', '#eef8ff'), math.cos(a) * 6, math.sin(a) * 6, 1.6, [(.5, 0), (.34, 6), (.1, 11 + 3 * (k % 2))], 6)
@@ -123,7 +123,7 @@ def build():
     cross('W 62 St'); shops(50, 6, [A('MUSIC', '#27405a', sign='#e9b44c'), A('CAFE', '#7a4a3a', awn=('#7a2a26', '#f6ecd6'), stuff=('tables',))], '#b9a48a')
     cross('W 60 St')
     # ---- Columbus Circle: the column in its fountain, the glass towers, the steel globe
-    see('Columbus Circle', 100); x = S['x']; b.box(st('#d9d4c8'), x + 50, BL + 26, -.58, 100, 56, .62)
+    see('Columbus Circle', 100, 1.6); x = S['x']; b.box(st('#d9d4c8'), x + 50, BL + 26, -.58, 100, 56, .62)
     with b.at(x + 50, BL + 16, 0):
         b.cyl(st('#c9c2b4'), 0, 0, 0, 16, 1.4, seg=30); b.cyl(wa('#8fc8e0'), 0, 0, 1.4, 14.6, .2, seg=30); b.cyl(st('#d9d2c4'), 0, 0, 1.4, 6, 4, seg=16); b.box(st('#e2dccc'), 0, 0, 5.4, 6.4, 6.4, 9, bev=.3, seg=1)
         b.cyl(st('#e9e4d8'), 0, 0, 14.4, 1.7, 44, seg=12); [b.box(mt('#7a8a72'), sx * 2.6, 0, 26 + k * 9, 2.4, .8, 1) for k in range(3) for sx in (-1, 1)]; b.cyl(st('#e2dccc'), 0, 0, 58.4, 2.6, 2, seg=12); b.lathe(st('#f4f0e6'), 0, 0, 60.4, [(1.5, 0), (1.3, 5), (.9, 8.4), (0, 8.6)], 8); b.ball(st('#f4f0e6'), 0, 0, 70.2, 1.3, sub=2)
@@ -138,7 +138,7 @@ def build():
     cross('W 57 St'); shops(56, 7, [A('DELI', '#b3242e', sign='#fbfaf4', glow=True, stuff=('fruit',)), A('TICKETS', '#27405a', sign='#f6d21c', glow=True)], '#8f4a38'); apt(50, 10, '#bfae94', canopy='#7a2a26')
     cross('W 47 St')
     # ---- Times Square: the red steps, the signs one above another, the tower with the ball on top
-    see('Times Square', 120); x = S['x']; b.box(pv('#a8a29c'), x + 60, BL + 20, -.58, 120, 44, .62)
+    see('Times Square', 120, 1.7); x = S['x']; b.box(pv('#a8a29c'), x + 60, BL + 20, -.58, 120, 44, .62)
     for k in range(9): b.box(M('lit', '#e8362c'), x + 24, BL + 6 + k * 2.2, k * 1.5, 34, 2.2, 1.5)
     b.box(M('glassd', '#7a2a2a'), x + 24, BL + 27, 0, 34, 2, 14.5); b.fx('glow', x + 24, BL + 10, 8, s=30, c=[1, .3, .25])
     r2 = random.Random(42)
@@ -154,7 +154,7 @@ def build():
     cross('W 42 St'); shops(54, 8, [A('PIZZA  SLICES', '#b3242e', sign='#f6d21c', glow=True), A('SOUVENIRS', '#3f6fd0', sign='#fbfaf4', glow=True)], '#7a4a3a'); shops(44, 6, [A('FABRICS', '#6a3a7a'), A('BUTTONS  TRIM', '#2c5248')], '#b86a4a', fire=True)
     cross('W 35 St')
     # ---- Herald Square: Macy's and its red star, the Empire State Building beyond
-    see("Herald Square", 104); x = S['x']; H = building(b, x, 104, 7, '#b0705a', trim='#e6dcc8', bay=9, seed=11); b.box(st('#e6dcc8'), x + 52, BL - .3, 0, 103.6, .6, F0 - 1.2)
+    see("Herald Square", 104, 1.5); x = S['x']; H = building(b, x, 104, 7, '#b0705a', trim='#e6dcc8', bay=9, seed=11); b.box(st('#e6dcc8'), x + 52, BL - .3, 0, 103.6, .6, F0 - 1.2)
     for k in range(6): b.box(DARK, x + 9 + k * 17.2, BL - .65, 2.6, 13, .2, 10.6); awning(b, x + 9 + k * 17.2, 14.6, 14, y=BL - .7, out=3.6, drop=1.6, cols=('#c8262c', '#c8262c'), val=.9)
     b.box(pl('#c8262c'), x + 52, BL - 1.4, 21, 52, 1.4, 19, bev=.3, seg=1); b.text(pl('#fbfaf4'), "macy's", x + 58, BL - 2.3, 26, 9, .3)
     star = [(math.sin(i * PI / 5) * (5.6 if i % 2 == 0 else 2.3), math.cos(i * PI / 5) * (5.6 if i % 2 == 0 else 2.3)) for i in range(10)]; b.prism(pl('#fbfaf4'), [(x + 33 + px, 30.5 + pz) for px, pz in star], BL - 2.3, .3)

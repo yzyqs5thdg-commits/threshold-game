@@ -33,12 +33,13 @@ const count = () => { try { return +localStorage.getItem('walk.n') || 0; } catch
 
 function setStep(text) { if (U && text !== stepKey) { stepKey = text; U.step.textContent = text; } }
 function near(list, x, reach) { let best = null, bd = reach; for (const s of list || []) { const d = Math.abs(s[0] - x); if (d < bd) { bd = d; best = s; } } return best; }
+function sight(list, x) { let best = null, bd = 1e9; for (const s of list || []) { const d = Math.abs(s[0] - x); if (d < (s[3] || 46) && d < bd) { bd = d; best = s; } } return best; }
 function hud() {
   if (!U) return; const d = R3 && R3.data, r = ROUTES[route];
   if (phase === 'choose') { setStep('Which way tonight?'); U.pills.where.hidden = true; U.bar.hidden = true; return; }
   if (!R3) { setStep('Finding the way…'); U.pills.where.hidden = true; U.bar.hidden = true; return; }
   U.bar.hidden = phase !== 'walk' && phase !== 'study'; U.btn.pace.hidden = phase !== 'walk'; U.btn.go.textContent = phase === 'study' ? (T < 5 ? 'Studying…' : 'Off to Arts and Crafts') : P.go ? 'Stop' : 'Walk'; U.btn.go.disabled = phase === 'study' && T < 5; U.btn.pace.textContent = P.fast ? 'Slower' : 'Faster';
-  const st = near(d.stops, P.x, 1e9), see = near(d.sights, P.x, 46); U.pills.where.hidden = !st; if (st) U.pills.where.textContent = st[1] + (see ? ' · ' + see[1] : '');
+  const st = near(d.stops, P.x, 1e9), see = sight(d.sights, P.x); U.pills.where.hidden = !st; if (st) U.pills.where.textContent = st[1] + (see ? ' · ' + see[1] : '');
   if (phase === 'study') { const left = Math.max(0, 5 - T), m = Math.floor(left), s = Math.floor((left - m) * 60); setStep(T < 5 ? `${r.name}. Five minutes of studying: ${m}:${String(s).padStart(2, '0')}` : 'Five minutes. That is plenty.'); }
   else if (phase === 'walk') setStep(P.go ? r.line : 'Tap anywhere and they set off. Tap again to stop and look.');
   else if (phase === 'arrive' || phase === 'sit') setStep(ENDS[kind][0]);
@@ -74,17 +75,22 @@ function set3() {
   const lib = r.lib && { j: R.at(`study_${r.lib}_j`), f: R.at(`study_${r.lib}_f`) }; if (lib && lib.j) { my.lib = lib; my.startX = (lib.j.x + lib.f.x) / 2; my.total = Math.abs(my.stopX - my.startX); P.dir = Math.sign(my.stopX - my.startX) || 1; }
   P.x = my.startX; P.v = 0; P.ph = 0; P.go = false; T = 0; said = 2.5; pair = null; line = 0;
   for (const who of ['j', 'f']) { if (!my[who]) my[who] = R.person(who, { at: [P.x, 0, my.z], h: my.h, state: { dir: P.dir, outfit: 'coat', bib: false } }); Object.assign(my[who].state, { dir: P.dir, walk: 0, sit: 0, yaw: null, look: null, tuck: 0, expr: null, reach: {} }); my[who].mesh.position.set(P.x + (who === 'j' ? 0 : -P.dir * 5.6), 0, my.z + (who === 'j' ? 0 : -1.3)); }
-  my.clink = false; my.rise = 0; my.hourKey = ''; my.cam = ''; my.sunX = null; R.miss = () => toggle();
+  my.clink = false; my.rise = 0; my.d0 = null; my.hourKey = ''; my.cam = ''; my.sunX = null; R.miss = () => toggle();
   if (my.lib) { phase = 'study'; for (const who of ['j', 'f']) { const s = my.lib[who]; my[who].mesh.position.set(s.x, 0, s.z); Object.assign(my[who].state, { sit: 1, seat: W.seat || 3, yaw: (who === 'j' ? 1 : -1) * .5, look: [0, .32], tuck: .2 }); } } else phase = 'walk';
   /* the end of the walk: what is on the table, out of sight until they sit down */
   if (my.prop) for (const k of ['j', 'f', 'mid']) R.root.remove(my.prop[k]);
   my.prop = prop(R, kind); for (const k of ['j', 'f', 'mid']) { my.prop[k].visible = false; my.prop[k].scale.setScalar(1.25); R.root.add(my.prop[k]); } my.prop.mid.position.set(my.seat.t.x, my.seat.t.y, my.seat.t.z);
+  if (!my.glow) { my.glow = new T3.PointLight(G.k3.C('#ffc890'), 0, 14, 1.4); R.scene.add(my.glow); } my.glow.position.copy(R.world([my.seat.t.x, my.seat.t.y + 9, my.seat.t.z + 6]));
   my.hold = { j: new T3.Vector3(), f: new T3.Vector3() }; if (my.made) { hour(0); return; } my.made = true;
   /* the sky, painted again as the hour changes; the sun, where the street looks west */
   { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; my.sky = { c, g: c.getContext('2d'), tex, key: '' }; R.scene.background = tex; }
   if (d.sunset) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), gr = g.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.1, 'rgba(255,244,214,1)'); gr.addColorStop(.13, 'rgba(255,206,140,.55)'); gr.addColorStop(.45, 'rgba(255,150,90,.16)'); gr.addColorStop(1, 'rgba(255,120,80,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-    my.disc = new T3.Mesh(new T3.PlaneGeometry(1, 1), new T3.MeshBasicMaterial({ map: new T3.CanvasTexture(c), blending: T3.AdditiveBlending, depthTest: false, depthWrite: false, fog: false })); my.disc.renderOrder = -10; my.disc.frustumCulled = false; R.scene.add(my.disc); }
+    my.disc = new T3.Mesh(new T3.PlaneGeometry(1, 1), new T3.MeshBasicMaterial({ map: new T3.CanvasTexture(c), blending: T3.AdditiveBlending, depthTest: false, depthWrite: false, fog: false })); my.disc.renderOrder = -10; my.disc.frustumCulled = false; R.scene.add(my.disc);
+    const c2 = document.createElement('canvas'); c2.width = 64; c2.height = 256; const g2 = c2.getContext('2d'), gr2 = g2.createLinearGradient(0, 0, 64, 0); gr2.addColorStop(0, 'rgba(0,0,0,1)'); gr2.addColorStop(.5, 'rgba(255,190,120,1)'); gr2.addColorStop(1, 'rgba(0,0,0,1)'); g2.fillStyle = gr2; g2.fillRect(0, 0, 64, 256);
+    for (let i = 0; i < 90; i++) { g2.fillStyle = `rgba(0,0,0,${.25 + .5 * Math.random()})`; g2.fillRect(0, Math.random() * 256, 64, 1 + Math.random() * 2.5); } const fade = g2.createLinearGradient(0, 0, 0, 256); fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,.85)'); g2.fillStyle = fade; g2.fillRect(0, 0, 64, 256);
+    my.path = new T3.Mesh(new T3.PlaneGeometry(110, 1400).rotateX(-Math.PI / 2), new T3.MeshBasicMaterial({ map: new T3.CanvasTexture(c2), blending: T3.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); my.path.position.set(0, d.sunset.water + .4, -790); my.path.frustumCulled = false; R.root.add(my.path); }
   { const sh = R.sun.shadow, hs = 8.5; sh.camera.left = -hs; sh.camera.right = hs; sh.camera.top = hs; sh.camera.bottom = -hs; sh.camera.near = 1; sh.camera.far = 140; sh.camera.updateProjectionMatrix(); my.from = new T3.Vector3().fromArray(d.light.from || [-.42, .5, .8]); my.sunX = null; }
+  my.river = d.sunset ? [...R.mats].find(m => /^water_7a8fb4/.test(m.name)) : null; if (my.river) { my.river.envMapIntensity = .1; my.river.roughness = .42; }
   for (const n in R.named) if (/^far/.test(n)) R.named[n].traverse(o => { o.castShadow = false; });
   my.c = new T3.Color(); my.c2 = new T3.Color(); my.v = new T3.Vector3(); my.up = 1;
   R.camera.far = 520; R.look = { bloom: .3, th: .86, vig: .22, ao: .6, aor: .34 };
@@ -95,7 +101,8 @@ function hour(u) {
   if (key === my.hourKey) return; my.hourKey = key; const n = sm(u, .5, .9);
   { const g = my.sky.g, gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, mix('top')); gr.addColorStop(.52, mix('mid')); gr.addColorStop(.8, mix('low')); gr.addColorStop(1, mix('low')); g.fillStyle = gr; g.fillRect(0, 0, 4, 256); my.sky.tex.needsUpdate = true; }
   R.sun.color.copy(C(a.sun)).lerp(my.c2.copy(C(b.sun)), k); R.sun.intensity = lerp(a.key, b.key, k); R.hemi.color.copy(C(a.sky)).lerp(my.c2.copy(C(b.sky)), k); R.hemi.groundColor.copy(C(a.gnd)).lerp(my.c2.copy(C(b.gnd)), k); R.hemi.intensity = lerp(a.fill, b.fill, k);
-  R.relight(n); R.look.bloom = lerp(.3, .55, n); my.up = lerp(1, .22, sm(u, 0, .85)); my.sunX = null;
+  if (my.river) my.river.userData.c0.copy(C(mix('low'))).lerp(my.c2.copy(C(mix('top'))), .3).multiplyScalar(.82);                 /* the river takes the sky's colour */
+  my.glow.intensity = n * 1.5; R.relight(n); R.look.bloom = lerp(.3, .55, n); my.up = lerp(1, .22, sm(u, 0, .85)); my.sunX = null;
 }
 function addTalk(dt) {                                                                                         /* one says something, the other answers, then a few steps of quiet */
   const R = R3, my = R.my; said -= dt; if (said > 0) return;
@@ -131,12 +138,16 @@ function update(dt) {
   }
   /* the camera goes with them; on a tall screen it comes in closer */
   { const want = tall ? 'tall' : 'wide'; if (my.cam !== want) { my.cam = want; if (tall) R.focus([P.x, 21, 0], .46, 0); else R.home(); my.snap = true; } const half = tall ? 18 : 36, lead = phase === 'walk' ? P.dir * (tall ? 2 : 7) : 0, cx = phase === 'walk' || phase === 'study' ? P.x + lead : lerp(P.x, my.stopX, sm(T, 0, 2.4) + (phase === 'sit' ? 1 : 0));
-    R.goal.t.x = clamp(cx, -20 + half, my.len + 20 - half) * R.K; if (my.snap) { my.snap = false; R.snap(); } }
+    R.goal.t.x = clamp(cx, -20 + half, my.len + 20 - half) * R.K;
+    /* something tall: the view draws back to take it in, keeping the pavement where it was */
+    { const see = phase === 'walk' ? sight(R.data.sights, P.x) : null, z = see && see[2] > 1 ? (tall ? 1 + (see[2] - 1) * .5 : see[2]) : 1, g = G.k3.GROUND; if (my.d0 == null || my.snap) { my.d0 = R.goal.d; my.ty0 = R.goal.t.y; my.zoom = z; } my.zoom = lerp(my.zoom, z, 1 - Math.exp(-dt * (phase === 'walk' ? 1.1 : 3))); R.goal.d = my.d0 * my.zoom; R.goal.t.y = g + (my.ty0 - g) * my.zoom; }
+    if (my.snap) { my.snap = false; R.snap(); } }
   hour(clamp(Math.abs(P.x - my.startX) / Math.max(1, my.total), 0, 1) * (R.data.dusk == null ? 1 : R.data.dusk) + (R.data.dusk0 || 0));
   { const sx = Math.round(R.cam.t.x / 2) * 2; if (sx !== my.sunX) { my.sunX = sx; my.v.set(my.from.x, my.from.y * my.up, my.from.z).normalize().multiplyScalar(60); R.sun.target.position.set(sx, G.k3.GROUND, 0); R.sun.position.copy(R.sun.target.position).add(my.v); R.sun.target.updateMatrixWorld(); } }
-  if (my.disc) { const cam = R.camera, s = lerp(70, 110, 1 - my.up); my.disc.position.set(cam.position.x + (R.data.sunset.x || 0), G.k3.GROUND + lerp(R.data.sunset.hi || 30, R.data.sunset.lo || 3, sm(1 - my.up, 0, .78) * 1.0) , cam.position.z - 240); my.disc.scale.set(s, s, 1); my.disc.material.opacity = 1; my.disc.material.color.setRGB(1, lerp(1, .62, 1 - my.up), lerp(.9, .42, 1 - my.up)); my.disc.visible = R.sun.intensity > .25; }
+  if (my.path) { my.path.position.x = R.camera.position.x / R.K; my.path.material.opacity = (R.sun.intensity > .25 ? 1 : 0) * lerp(.55, .9, 1 - my.up); my.path.visible = my.path.material.opacity > 0; }
+  if (my.disc) { const cam = R.camera, s = lerp(52, 96, 1 - my.up); my.disc.position.set(cam.position.x + (R.data.sunset.x || 0), G.k3.GROUND + lerp(R.data.sunset.hi || 30, R.data.sunset.lo || 3, sm(1 - my.up, 0, .78) * 1.0) , cam.position.z - 240); my.disc.scale.set(s, s, 1); my.disc.material.opacity = 1; my.disc.material.color.setRGB(1, lerp(1, .62, 1 - my.up), lerp(.9, .42, 1 - my.up)); my.disc.visible = R.sun.intensity > .25; }
 }
-function layout() { if (R3) { const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 92 : 46, r: 0, b: 62 }; R3.size(); } }
+function layout() { if (R3) { R3.my.cam = ''; const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 92 : 46, r: 0, b: 62 }; R3.size(); } }
 function frame(dt) {
   if (!R3) { const g = G.cx, gr = g.createLinearGradient(0, 0, 0, G.cv.height); g.setTransform(1, 0, 0, 1, 0, 0); gr.addColorStop(0, '#86b4e6'); gr.addColorStop(.6, '#f8d8b8'); gr.addColorStop(1, '#ffb873'); g.fillStyle = gr; g.fillRect(0, 0, G.cv.width, G.cv.height);
     if (route && G.room3) { const id = ROUTES[route].room; if (G.room3.ready(id)) open3(); else G.room3.want(id); } return; }
