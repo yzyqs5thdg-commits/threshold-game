@@ -129,7 +129,7 @@ function setBar() {
 function choose(i) { if (chap !== 'bar' || phase !== 'pick') return; const R = R3, my = R.my, P = my.glass[turn] = pint(R, BEERS[i]); my.pick[turn] = i; P.g.position.copy(my.taps[i]).y -= 4.6; R.root.add(P.g); my.stream.material.color.copy(G.k3.C(BEERS[i].c)); phase = 'pour'; T = 0; my.poured = 0; tone(587, .1, 'sine', .05); line(turn, BEERS[i].name.toLowerCase() + ', please', 1.8); hud(); }
 function press(on) { if (chap !== 'bar' || phase !== 'pour') { hold = false; return; } const my = R3.my, P = my.glass[turn]; if (on) { hold = true; return; } if (!hold) return; hold = false; settle(P.fill < .6 ? 'more' : P.fill >= .84 ? 'good' : 'ok'); }
 function settle(how) {
-  const my = R3.my; hold = false; if (how === 'more') { setStep('A little more than that. Hold again.'); stepKey = ''; return; }
+  const my = R3.my; hold = false; if (how === 'more') { setStep('A little more.'); return; }
   tone(784, .12, 'triangle', .05); tone(1047, .2, 'sine', .04, .1); my.note = how === 'good' ? 'A perfect pour.' : how === 'over' ? 'A little over. It still counts.' : 'Close enough.'; if (how === 'over') line(turn, 'oops', 1.4); phase = 'slide'; T = 0; hud();
 }
 function cheers() { const my = R3.my; if (phase !== 'sit' || my.cheer >= 0) return; my.cheer = 0; line('j', 'cheers', 1.8); hud(); }
@@ -154,7 +154,7 @@ function upBar(dt) {
     for (const who of ['j', 'f']) { const P = my.glass[who], base = my['t' + who], side = my[who].side, hand = side > 0 ? 'L' : 'R'; P.g.position.copy(base).lerp(my.v.set(my.table.x - side * .86, my.table.y + 3.4, my.table.z + .4), c); P.g.rotation.z = side * c * .2;
       if (!my[who].hq) my[who].hq = new T3.Vector3(); const hq = my[who].hq; my[who].state.reach = { [hand]: () => hq.copy(P.g.position).add(my.v2.set(-side * .5, 1.9, .3)) }; my[who].state.expr = 'happy'; my[who].state.lean = .06 + c * .34; }
     if (my.cheer > .82) once('clink', () => { tone(1568, .25, 'sine', .04); tone(2093, .3, 'sine', .03, .03); if (R.fx) R.fx.burst('spark', R.world([my.table.x, my.table.y + 7, my.table.z + .4]), 8, .5); });
-    if (my.cheer > 3.2 && U.end.root.hidden) { U.end.h.textContent = 'Arts and Crafts'; U.end.p.textContent = `Five whole minutes of studying. Well earned: a ${BEERS[my.pick.j].name.toLowerCase()} for Jana, a ${BEERS[my.pick.f].name.toLowerCase()} for Meher, and fries.`; U.end.root.hidden = false; U.end.again.focus(); } }
+    if (my.cheer > 3.2 && U.end.root.hidden) { U.end.h.textContent = 'Arts and Crafts'; U.end.p.textContent = `A ${BEERS[my.pick.j].name.toLowerCase()} for Jana, a ${BEERS[my.pick.f].name.toLowerCase()} for Meher, and fries.`; U.end.root.hidden = false; U.end.again.focus(); } }
 }
 
 /* ------------------------------------------------------------------ the page around it */
@@ -162,20 +162,20 @@ function hud() {
   if (!U) return; const B = U.btn, beers = chap === 'bar' && phase === 'pick'; for (let i = 0; i < BEERS.length; i++) B['b' + i].hidden = !beers;
   if (chap === 'choose') { setStep('Which library?'); U.pills.where.hidden = true; U.bar.hidden = true; return; }
   if (!R3 || pending) { if (!R3) setStep('On the way…'); U.bar.hidden = true; if (!R3) { U.pills.where.hidden = true; return; } }
-  const P = U.pills.where; P.hidden = false; U.bar.hidden = !!pending; B.go.hidden = false; B.go.disabled = false;
+  const P = U.pills.where; P.hidden = true; U.bar.hidden = !!pending; B.go.hidden = false; B.go.disabled = false;
   if (chap === 'study') { const left = Math.max(0, 5 - T), m = Math.floor(left), s = Math.floor((left - m) * 60); P.textContent = LIBS[lib].where;
-    if (phase === 'in') { setStep(LIBS[lib].name + '. Five minutes of studying, starting now.'); B.go.textContent = 'Studying…'; B.go.disabled = true; }
-    else if (phase === 'study') { setStep(`Five minutes of studying: ${m}:${String(s).padStart(2, '0')}`); B.go.textContent = 'Studying…'; B.go.disabled = true; }
-    else if (phase === 'done') { setStep('Five minutes. That is plenty.'); B.go.textContent = 'Off to Arts and Crafts'; }
-    else { setStep('Laptops shut. Out they go.'); U.bar.hidden = true; } }
+    if (phase === 'in') { setStep(LIBS[lib].name + '. Five minutes.'); B.go.textContent = 'Studying…'; B.go.disabled = true; }
+    else if (phase === 'study') { setStep(`Studying ${m}:${String(s).padStart(2, '0')}`); B.go.textContent = 'Studying…'; B.go.disabled = true; }
+    else if (phase === 'done') { setStep('That is plenty.'); B.go.textContent = 'Off to Arts and Crafts'; }
+    else { setStep('Out they go.'); U.bar.hidden = true; } }
   else if (chap === 'cross') { const my = R3.my, j = my.j.mesh.position; let best = null, bd = 1e9; for (const s of R3.data.sights || []) { const d = Math.hypot(s[0] - j.x, -s[1] - j.z); if (d < (s[3] || 30) && d < bd) { bd = d; best = s; } }
-    P.textContent = best ? best[2] : 'Columbia'; setStep('Across the campus to Amsterdam Avenue, as the lamps come on.'); B.go.textContent = speed > 1 ? 'Stroll' : 'Hurry'; }
-  else if (chap === 'bar') { const my = R3.my; P.textContent = 'Arts and Crafts · Amsterdam Avenue'; B.go.hidden = true;
-    if (phase === 'enter') setStep('Arts and Crafts. Straight to the taps.');
-    else if (phase === 'pick') setStep(`What is ${NAME[turn]} having? Choose a tap.`);
-    else if (phase === 'pour') { B.go.hidden = false; B.go.textContent = 'Hold to pour'; if (!/little more/.test(stepKey)) setStep(`Hold to pour ${NAME[turn]}'s ${BEERS[my.pick[turn]].name.toLowerCase()}. Let go near the top.`); }
+    setStep(best ? best[2] : 'Columbia'); B.go.textContent = speed > 1 ? 'Stroll' : 'Hurry'; }
+  else if (chap === 'bar') { const my = R3.my; B.go.hidden = true;
+    if (phase === 'enter') setStep('Arts and Crafts');
+    else if (phase === 'pick') setStep(`What is ${NAME[turn]} having?`);
+    else if (phase === 'pour') { B.go.hidden = false; B.go.textContent = 'Hold to pour'; if (hold || !/little more/.test(stepKey)) setStep(`${NAME[turn]}'s ${BEERS[my.pick[turn]].name.toLowerCase()}: let go near the top.`); }
     else if (phase === 'slide') setStep(my.note || '');
-    else if (phase === 'carry') setStep('Two glasses, one table.');
+    else if (phase === 'carry') setStep('To the table.');
     else if (phase === 'sit') { if (my.cheer < 0) { B.go.hidden = false; B.go.textContent = 'Cheers'; setStep('Sat down at last.'); } else setStep('Cheers.'); } }
 }
 function layout() { if (!R3) return; const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 92 : 46, r: 0, b: 62 }; R3.size(); if (chap === 'cross') { R3.home(); R3.my.d0 = null; } else if (R3.my.viewKey) view(R3.my.viewKey); }

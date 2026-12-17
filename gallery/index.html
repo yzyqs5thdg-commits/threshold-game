@@ -24,11 +24,12 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
 #scene3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
 #m3labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-.m3l { position: absolute; left: 0; top: 0; pointer-events: auto; font-size: 12.5px; padding: 3px 10px; white-space: nowrap; box-shadow: 0 2px 8px rgba(28, 39, 72, .3); will-change: transform; }
-.m3l.hot { background: #fff6d8; outline: 2px solid #f2b45c; }
+.m3l { position: absolute; left: 0; top: 0; pointer-events: auto; font-size: 12px; padding: 3px 9px; white-space: nowrap; box-shadow: 0 2px 8px rgba(28, 39, 72, .3); will-change: transform; }
+.m3l.hot { background: #fff6d8; outline: 2px solid #f2b45c; z-index: 2; }
+@media (max-width: 600px) { .m3l { font-size: 11px; padding: 2px 8px; } }
 /* the newer games build their own page furniture (G.room3.ui in rooms3d.js) from these */
 .over.g3hud { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 10px; padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px; }
-.g3hud .krow { flex: 0 1 auto; align-items: center; } .g3hud .step { flex: 1 1 9em; min-width: 9em; }
+.g3hud .krow { flex: 0 1 auto; align-items: center; } .g3hud .step { flex: 0 1 auto; min-width: 5em; }
 .over.g3bar { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: flex-end; align-content: flex-end; gap: 10px; padding-block: 12px calc(18px + env(safe-area-inset-bottom, 0px)); }
 .g3bar button[hidden] { display: none; }
 .g3panel { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(64px + env(safe-area-inset-top, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(24em, 42vw); background: var(--paper); color: var(--ink); border-radius: 16px; box-shadow: 0 18px 50px rgba(28, 39, 72, .4); display: flex; flex-direction: column; min-height: 0; pointer-events: auto; }
@@ -43,8 +44,11 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 .g3foot button { background: var(--wine); color: var(--paper); box-shadow: none; flex: 1 1 auto; font-size: .95em; padding: .6em .9em; } .g3foot button.alt { background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; font-weight: 500; flex: 0 0 auto; } .g3foot button:disabled { opacity: .45; cursor: default; } .g3foot button[hidden] { display: none; }
 .g3meter { display: grid; grid-template-columns: 5.2em 1fr; align-items: center; gap: 8px; font-size: .86em; font-weight: 700; margin: 7px 0; }
 .g3meter i { display: block; height: .7em; border-radius: 999px; background: rgba(44, 42, 61, .14); overflow: hidden; } .g3meter i b { display: block; height: 100%; border-radius: 999px; background: var(--ok); transition: width .3s ease; }
-.m3l.game { background: #ffe1ec; color: #7a1f45; font-size: 11.5px; padding: 2px 9px; }
-.m3l.game::before { content: ""; display: inline-block; width: 0; height: 0; border-left: 6px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; margin-right: 5px; }
+/* a place that also has a game wears a small pink play button beside its name; the game's name opens out when the map is close, or the place is pointed at */
+.m3l.game { background: #ffe1ec; color: #7a1f45; font-size: 11.5px; padding: 0; width: 22px; height: 22px; display: grid; grid-auto-flow: column; place-items: center; }
+.m3l.game span { display: none; }
+.m3l.game.open { width: auto; padding: 0 9px 0 8px; gap: 5px; z-index: 2; } .m3l.game.open span { display: inline; }
+.m3l.game::before { content: ""; width: 0; height: 0; border-left: 7px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; margin-left: 2px; } .m3l.game.open::before { margin-left: 0; }
 /* over a room's 3D set: a tip that follows the pointer, speech bubbles, and unseen buttons for the keyboard */
 #r3over { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #r3tip { position: absolute; left: 0; top: 0; padding: 4px 11px; border-radius: 999px; background: var(--paper); color: var(--ink); font-weight: 700; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 10px rgba(28, 39, 72, .35); }
@@ -82,6 +86,10 @@ button.quiet { background: none; box-shadow: none; color: var(--title); font-wei
 .krow { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .pill { font-size: .9em; font-weight: 700; color: var(--ink); background: var(--paper); border-radius: 999px; padding: .45em 1em; box-shadow: 0 4px 14px rgba(28, 39, 72, .28); font-variant-numeric: tabular-nums; }
 button.small { font-size: .85em; padding: .5em 1em; box-shadow: 0 4px 14px rgba(28, 39, 72, .28); }
+/* the corner of every room: a speaker for the sound (crossed out when it is off) and one word for the way back */
+button[id$="sound"], button.snd { font-size: 0; width: 34px; height: 34px; padding: 0; flex: none; background: var(--paper) center / 19px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232c2a3d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5v5h3.5l4.5 4v-13l-4.5 4z' fill='%232c2a3d'/%3E%3Cpath d='M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a7.6 7.6 0 0 1 0 11'/%3E%3C/svg%3E"); }
+button[id$="sound"][aria-pressed="false"], button.snd[aria-pressed="false"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232c2a3d' stroke-opacity='.55' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.5v5h3.5l4.5 4v-13l-4.5 4z' fill='%232c2a3d' fill-opacity='.55'/%3E%3Cpath d='M16 9.5l5 5M21 9.5l-5 5'/%3E%3C/svg%3E"); }
+button[id$="leave"], button.out { font-size: 0; padding: 8px 14px; } button[id$="leave"]::before, button.out::before { content: "Map"; font-size: 13.6px; }
 .sheet { justify-content: center; background: rgba(28, 39, 72, .5); pointer-events: auto; }
 .paper { box-sizing: border-box; background: var(--paper); color: var(--ink); border-radius: 16px; padding: 26px 26px 24px; max-width: 26em; width: 100%; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; box-shadow: 0 18px 50px rgba(28, 39, 72, .5); }
 .paper h2 { font-family: var(--display); font-style: italic; font-weight: 600; font-size: 2.1em; line-height: 1.05; margin: 0; text-wrap: balance; }

@@ -171,7 +171,7 @@ function ui(id, o) {
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; };
   const root = mk('div'), hud = mk('div', 'over g3hud'), step = mk('p', 'pill step'), row = mk('div', 'krow'), U = { root, step, pills: {}, btn: {}, end: {} }; root.id = id + 'ui'; root.hidden = true; step.setAttribute('aria-live', 'polite');
   for (const k of o.pills || []) { U.pills[k] = mk('span', 'pill'); row.append(U.pills[k]); }
-  const sound = mk('button', 'small'), leave = mk('button', 'small', 'Back to the map'), label = () => { sound.textContent = G.sound ? 'Sound on' : 'Sound off'; sound.setAttribute('aria-pressed', G.sound); };
+  const sound = mk('button', 'small snd'), leave = mk('button', 'small out', 'Back to the map'), label = () => { sound.textContent = G.sound ? 'Sound on' : 'Sound off'; sound.setAttribute('aria-pressed', G.sound); };
   sound.addEventListener('click', () => { G.sound = !G.sound; label(); }); leave.addEventListener('click', () => G.go('map')); row.append(sound, leave); hud.append(step, row); root.append(hud);
   const bar = U.bar = mk('div', 'over g3bar'); for (const [k, text] of o.bar || []) { U.btn[k] = mk('button', null, text); bar.append(U.btn[k]); } root.append(bar);
   const sheet = U.end.root = mk('div', 'over sheet'), paper = mk('div', 'paper'); sheet.hidden = true; U.end.h = mk('h2'); U.end.p = mk('p'); paper.append(U.end.h, U.end.p);

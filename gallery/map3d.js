@@ -273,8 +273,8 @@ function build(gltf) {
   for (const id in places) { const s = new T3.Sprite(new T3.SpriteMaterial({ map: gt, transparent: true, opacity: 0, blending: T3.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })); s.position.copy(places[id].pos).y += 1.3; s.scale.setScalar(7.5); scene.add(s); X.glows.push(s); }
   X.who.j = person('j'); X.who.f = person('f');
   /* a label for every place: a real button, so the map also works from the keyboard */
-  for (const id in places) { const b = document.createElement('button'); b.type = 'button'; b.className = 'm3l'; b.addEventListener('click', () => travel(id)); b.addEventListener('pointerenter', () => { if (!trip) setHover(id); }); b.addEventListener('pointerleave', () => { if (hover === id) setHover(null); }); b.addEventListener('focus', () => { if (!trip) setHover(id); }); labels.append(b); places[id].label = b; }
-  for (const g of GAMES) { if (!G.scenes[g.id] || !places[g.at]) continue; const b = document.createElement('button'); b.type = 'button'; b.className = 'm3l game'; b.textContent = g.name; b.addEventListener('click', () => travel(g.at, g.id)); labels.append(b); g.label = b; }
+  for (const id in places) { const b = document.createElement('button'); b.type = 'button'; b.className = 'm3l'; b.addEventListener('click', () => travel(id)); b.addEventListener('pointerenter', () => { if (!trip) setHover(id); }); b.addEventListener('pointerleave', () => { if (hover === id) setHover(null); }); b.addEventListener('focus', () => { if (!trip) setHover(id); }); labels.append(b); places[id].label = b; { const t = places[id].name.replace(/^The (?=\S)/, ''); places[id].short = t[0].toUpperCase() + t.slice(1); } }
+  for (const g of GAMES) { if (!G.scenes[g.id] || !places[g.at]) continue; const b = document.createElement('button'); b.type = 'button'; b.className = 'm3l game'; { const t = document.createElement('span'); t.textContent = g.name; b.append(t); } b.setAttribute('aria-label', g.name); b.addEventListener('click', () => travel(g.at, g.id)); b.addEventListener('pointerenter', e => { if (!trip && e.pointerType === 'mouse') setHover(g.at); }); b.addEventListener('pointerleave', () => { if (hover === g.at) setHover(null); }); b.addEventListener('focus', () => { if (!trip) setHover(g.at); }); labels.append(b); g.label = b; }
   fxInit(); sky(); frameHome(); placePair(); ready = true;
 }
 function sky() {
@@ -326,7 +326,7 @@ function movePair(dt, t) {
 /* ------------------------------------------------------------------ looking around */
 let ptrs = new Map(), drag = null;
 function setHover(id) { if (hover === id) return; hover = id; cv3.style.cursor = id ? 'pointer' : 'grab'; say(); }
-function say() { $('mapstep').textContent = trip ? `Off to ${trip.scene ? GAMES.find(q => q.id === trip.scene).name.replace(/^T/, 't') : places[trip.id].name}.` : hover ? places[hover].name : 'Drag to look around, scroll or pinch to zoom. Tap a place to go there, or anything that moves.'; }
+function say() { $('mapstep').textContent = trip ? `Off to ${trip.scene ? GAMES.find(q => q.id === trip.scene).name.replace(/^T/, 't') : places[trip.id].name}.` : hover ? places[hover].name : 'Tap a place to visit.'; }
 const ray = new T3.Raycaster(), ndc = new T3.Vector2();
 function aim(e) { const r = cv3.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); }
 function pick(e) { aim(e); const hit = ray.intersectObjects(X.proxies, false)[0]; return hit ? hit.object.userData.pid : null; }
@@ -469,14 +469,16 @@ function frame3(dt) {
     if (a.open) o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.open[0]), a.open[1] * h)); }
   FX.frame(dt, t, still, night, (W.sea + .6) * K);
   /* labels follow their places, and step aside for one another where they would overlap (the nearest keeps its spot) */
-  const w = G.W, hh = G.H, shown = [];
+  const w = G.W, hh = G.H, shown = [], near = cam.d < home.d * .6;
   for (const id in places) { const P = places[id], b = P.label; v3.set(P.pos.x, P.top + P.h * .25, P.pos.z).project(camera); const on = v3.z < 1 && G.started; b.style.display = on ? '' : 'none'; if (!on) continue;
-    const star = visited.has(id), txt = (star ? '★ ' : '') + P.name; if (b.textContent !== txt) { b.textContent = txt; P.lw = 0; } if (!P.lw) P.lw = b.offsetWidth || 90;
+    const star = visited.has(id), txt = (star ? '★ ' : '') + P.short; P.gw = 0; if (b.textContent !== txt) { b.textContent = txt; P.lw = 0; } if (!P.lw) P.lw = b.offsetWidth || 90;
     P.sx = (v3.x + 1) / 2 * w; P.sy = (1 - v3.y) / 2 * hh; P.sz = hover === id || (trip && trip.id === id) ? -1 : v3.z; shown.push(P); b.classList.toggle('hot', hover === id || !!(trip && trip.id === id)); }
-  for (const g of GAMES) { if (!g.label) continue; const P = places[g.at], on = P.label.style.display !== 'none'; g.label.style.display = on ? '' : 'none'; if (!on) continue; if (!g.lw) g.lw = g.label.offsetWidth || 110; g.sx = P.sx; g.sy = P.sy + 26; g.sz = P.sz + 1e-4; g.label.classList.toggle('hot', !!(trip && trip.scene === g.id)); shown.push(g); }
+  for (const g of GAMES) { if (!g.label) continue; const P = places[g.at], on = P.label.style.display !== 'none'; g.label.style.display = on ? '' : 'none'; if (!on) continue; const hot = !!(trip && trip.scene === g.id), open = near || hot || hover === g.at;
+    if (g.open !== open) { g.open = open; g.label.classList.toggle('open', open); g.lw = 0; } if (!g.lw) g.lw = g.label.offsetWidth || 22; g.off = P.gw; P.gw += g.lw + 3; g.label.classList.toggle('hot', hot); }
   shown.sort((a, b) => a.sz - b.sz); const put = [];
-  for (const P of shown) { let y = P.sy; for (let k = 0; k < 5; k++) { const hit = put.find(r => Math.abs(r.x - P.sx) < (r.w + P.lw) / 2 + 4 && Math.abs(r.y - y) < 27); if (!hit) break; y = hit.y - 28; }
-    put.push({ x: P.sx, y, w: P.lw }); P.dy = lerp(P.dy || 0, y - P.sy, 1 - Math.exp(-dt * 12)); P.label.style.transform = `translate(${P.sx.toFixed(1)}px,${(P.sy + P.dy).toFixed(1)}px) translate(-50%,-100%)`; }
+  for (const P of shown) { const cx = P.sx + P.gw / 2, bw = P.lw + P.gw; let y = P.sy; for (let k = 0; k < 6; k++) { const hit = put.find(r => Math.abs(r.x - cx) < (r.w + bw) / 2 + 4 && Math.abs(r.y - y) < 25); if (!hit) break; y = hit.y - 26; }
+    put.push({ x: cx, y, w: bw }); P.dy = lerp(P.dy || 0, y - P.sy, 1 - Math.exp(-dt * 12)); P.label.style.transform = `translate(${P.sx.toFixed(1)}px,${(P.sy + P.dy).toFixed(1)}px) translate(-50%,-100%)`; }
+  for (const g of GAMES) { if (!g.label || g.label.style.display === 'none') continue; const P = places[g.at]; g.label.style.transform = `translate(${(P.sx + P.lw / 2 + 3 + g.off).toFixed(1)}px,${(P.sy + P.dy).toFixed(1)}px) translate(0,-100%)`; }
   /* shadows are redrawn every other frame: nothing here moves fast enough to show it, and it halves their cost */
   if ((slow.f = (slow.f || 0) + 1) % 2 === 0 || night !== nightGoal) renderer.shadowMap.needsUpdate = true;
   if (G.k3.look) { LOOKO.bloom = lerp(.24, .62, night); LOOKO.th = lerp(.86, .7, night); G.k3.look.render(scene, camera, LOOKO); } else renderer.render(scene, camera);      /* by night the lamps and windows glow */
@@ -486,7 +488,7 @@ function size() { if (!renderer) return; renderer.setPixelRatio(Math.min(window.
 
 /* ------------------------------------------------------------------ in and out */
 function enter3(prev) {
-  usingFlat = false; active = true; cv3.hidden = false; labels.hidden = false; NIGHT.value = night; cv3.setAttribute('aria-label', MAPLABEL); cv3.style.cursor = 'grab'; G.cv.style.visibility = 'hidden'; $('mapui').hidden = false; $('title').hidden = G.started; $('mapsky').hidden = false; $('mapsound').textContent = G.sound ? 'Sound on' : 'Sound off';
+  usingFlat = false; active = true; cv3.hidden = false; labels.hidden = false; NIGHT.value = night; cv3.setAttribute('aria-label', MAPLABEL); cv3.style.cursor = 'grab'; G.cv.style.visibility = 'hidden'; $('mapui').hidden = false; $('title').hidden = G.started; $('mapsky').hidden = false; $('mapsound').textContent = G.sound ? 'Sound on' : 'Sound off'; $('mapsound').setAttribute('aria-pressed', G.sound);
   { const g = GAMES.find(q => q.id === prev); if (g) prev = g.at; } if (prev && places[prev]) cur = prev; trip = null; hover = null; drag = null; ptrs.clear(); size(); placePair();
   /* come back out of the place she was just in, then settle on the view she left */
   goal.th = home.th; goal.ph = home.ph; goal.d = home.d; goal.t.copy(home.t);
