@@ -236,7 +236,7 @@ def build():
     spots = []
     def stand(kind, x, y, s=1., h=18., lod=0):
         if not free(x, y) or any(math.hypot(x - a, y - c) < 6.2 for a, c in spots): return False
-        spots.append((x, y)); tree(kind, x, y, gz(x, y) - .2, s, h, lod, rnd=rnd); return True
+        spots.append((x, y)); tree(kind, x, y, gz(x, y) - .2, s, h, 1 if wet(x, y) < 13 else lod, rnd=rnd); return True
     for i in range(60): stand(('cherry', 'cherry', 'white')[i % 3], rnd.uniform(-100, -36), rnd.uniform(10, 44), rnd.uniform(.8, 1.05), 15.)
     for i in range(500):
         x, y = rnd.uniform(26, 102), rnd.uniform(-44, 56)
