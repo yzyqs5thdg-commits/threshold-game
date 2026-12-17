@@ -9,7 +9,8 @@
      state: dir, walk, phase, run, air, cheer, expr, outfit, colors, medal, bib   as G.figure takes them, and for a doll also
             sit (0 to 1), seat (how high the seat is, in the doll's own measure), yaw (which way she is turned, instead of dir),
             look ([turn, nod] of the head), lean, armL / armR ([swing forward(-) or back, out to the side, bend at the elbow, twist]),
-            legL / legR ([thigh, knee]), still (no idle sway). */
+            legL / legR ([thigh, knee]), still (no idle sway), reach ({ L, R }: a place in the room, or a function giving one, for that
+            hand to go to), seat is in the room's measure, base (colours when the wardrobe is left to the place). */
 (() => {
 'use strict';
 const G = window.G, k3 = G && G.k3; if (!k3) return;
@@ -34,14 +35,14 @@ function part(name, col) {
 }
 const chosen = () => (G.look.outfit === 'auto' ? null : G.wardrobe.outfit.find(q => q.id === G.look.outfit));
 function wear(who, st) {
-  const sp = who === 'j' && !st.colors ? chosen() : null, fit = sp ? (sp.kind === 'coat' ? 'coat' : sp.kind === 'top' ? 'run' : 'skirt') : (st.outfit || 'coat'), c = sp ? sp.c : (st.colors || G.outfits[fit][who]);
+  const sp = who === 'j' && !st.colors ? chosen() : null, fit = sp ? (sp.kind === 'coat' ? 'coat' : sp.kind === 'top' ? 'run' : 'skirt') : (st.outfit || 'coat'), c = sp ? sp.c : (st.colors || st.base || G.outfits[fit][who]);
   return { sp, fit, c, key: [fit, sp ? sp.id : '', c.top, c.leg, who === 'j' ? G.look.hair + G.look.shades : '', st.medal ? 'm' : '', st.bib === false ? 'n' : '', st.hair || ''].join('|') };
 }
 
 function Doll(R, who, o) {
   const d = this, st = d.state = Object.assign({ dir: 1, walk: 0, phase: who === 'f' ? 1.4 : 0 }, o.state), h = o.h || 17; d.who = who; d.o = { h, sayY: o.sayY || 1.0, turn: o.turn }; d.R = R;
   const root = d.mesh = new T3.Group(); root.position.copy(o.at && o.at.isVector3 ? o.at : new T3.Vector3().fromArray(o.at || [0, 0, 0])); root.rotation.order = 'YXZ'; (o.parent || R.root).add(root);
-  d.grip = { L: new T3.Object3D(), R: new T3.Object3D() }; d.head = new T3.Group(); d.say = new T3.Object3D(); d.key = ''; d.j = null; d.fkey = ''; d.cur = null; d.v = new T3.Vector3();
+  d.grip = { L: new T3.Object3D(), R: new T3.Object3D() }; d.tgt = { L: new T3.Vector3(), R: new T3.Vector3() }; d.head = new T3.Group(); d.say = new T3.Object3D(); d.key = ''; d.j = null; d.fkey = ''; d.cur = null; d.v = new T3.Vector3();
   if (state === 'ready') d.build(); else { waiting.push(() => d.build()); load(); }
 }
 Doll.prototype.build = function () {
@@ -97,7 +98,7 @@ Doll.prototype.pose = function (dt, t, snap) {
   T.lL = leg(ph); T.lR = leg(ph + Math.PI); T.aL = arm(ph, 1); T.aR = arm(ph + Math.PI, -1);
   T.bob = cheer ? Math.abs(Math.sin(t * 6)) * .45 * still : run || walk > .05 ? Math.abs(Math.sin(ph)) * .3 * walk : Math.sin(t * 1.7 + off) * .05 * still;
   T.lean = run && !cheer ? .16 : .04 * walk; T.roll = 0; T.hipY = M.HIP; T.tail = 0;
-  if (sit > 0) { const seat = (st.seat == null ? 2.9 : st.seat) + .62; T.hipY = lerp(M.HIP, seat, sit); for (const L of [T.lL, T.lR]) { L[0] = lerp(L[0], -1.5, sit); L[1] = lerp(L[1], 1.42 + (st.tuck || 0), sit); } T.tail = -1.36 * sit; T.lean = lerp(T.lean, .05, sit);
+  if (sit > 0) { const seat = (st.seat == null ? 2.9 : st.seat / d.mesh.scale.x) + .62; T.hipY = lerp(M.HIP, seat, sit); for (const L of [T.lL, T.lR]) { L[0] = lerp(L[0], -1.5, sit); L[1] = lerp(L[1], 1.42 + (st.tuck || 0), sit); } T.tail = -1.36 * sit; T.lean = lerp(T.lean, .05, sit);
     for (const A of [T.aL, T.aR]) { A[0] = lerp(A[0], -.5, sit); A[1] = lerp(A[1], .16, sit); A[2] = lerp(A[2], -.9, sit); } }
   if (st.lean != null) T.lean = st.lean; if (st.roll != null) T.roll = st.roll;
   if (st.armL) T.aL = st.armL; if (st.armR) T.aR = st.armR; if (st.legL) T.lL = st.legL; if (st.legR) T.lR = st.legR;
@@ -106,12 +107,23 @@ Doll.prototype.pose = function (dt, t, snap) {
   const side = cheer ? .25 : run ? 1.15 : lerp(.5, 1.12, clamp(walk, 0, 1)); T.yaw = st.yaw != null ? st.yaw : toCam + dir * side;
   const look = st.look || [0, 0]; T.hy = st.yaw != null && !st.look ? 0 : look[0] + (st.yaw != null ? 0 : -dir * (side - .42) * .6); T.hx = look[1] + (cheer ? -.14 : 0) - T.lean * .6; T.hz = Math.sin(t * 1.3 + off * 2) * .035 * still + (st.tilt || 0);
   /* a step towards it */
-  let C = d.cur; if (!C || snap) C = d.cur = JSON.parse(JSON.stringify(T));
+  let C = d.cur; const rc = st.reach || {}; if (!C || snap) { C = d.cur = JSON.parse(JSON.stringify(T)); C.rL = rc.L ? 1 : 0; C.rR = rc.R ? 1 : 0; }
   else { const k = 1 - Math.exp(-dt * 16), ky = 1 - Math.exp(-dt * 9); for (const n of ['hipY', 'lean', 'roll', 'tail', 'hx', 'hy', 'hz', 'bob']) C[n] = lerp(C[n], T[n], k); C.yaw += Math.atan2(Math.sin(T.yaw - C.yaw), Math.cos(T.yaw - C.yaw)) * ky;
     for (const n of ['aL', 'aR', 'lL', 'lR']) for (let i = 0; i < T[n].length; i++) C[n][i] = lerp(C[n][i] || 0, T[n][i] || 0, k); }
   d.mesh.rotation.y = C.yaw; g.hips.position.y = C.hipY + C.bob; g.body.rotation.set(C.lean, 0, C.roll); g.tail.rotation.x = C.tail; d.head.rotation.set(C.hx, C.hy, C.hz);
   for (const s of ['L', 'R']) { const A = g.arm[s], a = C['a' + s], L = g.leg[s], l = C['l' + s]; A.up.rotation.set(a[0], (a[3] || 0) * A.k, a[1] * A.k); A.fo.rotation.set(a[2], 0, 0); L.th.rotation.set(l[0], 0, L.k * (sit > .5 ? .05 : .03)); L.sh.rotation.x = l[1]; }
+  for (const s of ['L', 'R']) { const tg = rc[s], w = C['r' + s] = lerp(C['r' + s] || 0, tg ? 1 : 0, 1 - Math.exp(-dt * 10)); if (tg) d.tgt[s].copy(typeof tg === 'function' ? tg() : tg); if (w > .003) d.ik(s, d.tgt[s], w); }
   d.paint(st.expr || (cheer ? 'joy' : 'smile'), still && ((t + off * 1.2) % 3.6) < .12);
+};
+/* send a hand to a place in the room: the upper arm and forearm are turned so the hand lands there, the elbow dropping down and out */
+const _p = new T3.Vector3(), _v = new T3.Vector3(), _u = new T3.Vector3(), _f = new T3.Vector3(), _x = new T3.Vector3(), _y = new T3.Vector3(), _z = new T3.Vector3(), _m = new T3.Matrix4(), _q = new T3.Quaternion();
+Doll.prototype.ik = function (s, target, w) {
+  const d = this, g = d.j, A = g.arm[s], l1 = M.ELBOW, l2 = M.HAND; g.body.updateWorldMatrix(true, false);
+  _p.copy(target); d.R.root.localToWorld(_p); g.body.worldToLocal(_p); _v.copy(_p).sub(A.up.position); const dist = clamp(_v.length(), .7, (l1 + l2) * .998); _v.normalize();
+  const al = Math.acos(clamp((l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), -1, 1)); _x.set(A.k * .55, -1, -.35); _x.addScaledVector(_v, -_x.dot(_v)).normalize();
+  _u.copy(_v).multiplyScalar(Math.cos(al)).addScaledVector(_x, Math.sin(al)); _f.copy(_v).multiplyScalar(dist).addScaledVector(_u, -l1).normalize();
+  _y.copy(_u).negate(); _z.copy(_f).addScaledVector(_u, -_f.dot(_u)); if (_z.lengthSq() < 1e-6) _z.copy(_x).negate(); _z.normalize(); _x.crossVectors(_y, _z);
+  _q.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); A.up.quaternion.slerp(_q, w); A.fo.rotation.x = lerp(A.fo.rotation.x, -Math.acos(clamp(_f.dot(_u), -1, 1)), w);
 };
 G.doll = (R, who, o) => new Doll(R, who, o || {});
 G.doll.load = load; G.doll.wear = wear;

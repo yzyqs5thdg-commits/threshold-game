@@ -59,8 +59,8 @@ def sweep(b, bands, pts, rad_, seg=8, flat=1.0, steps=3):
 
 # ---------------------------------------------------------------- hair
 HAIR = {
-    'f': dict(c=('#17141d', '#1b1722', '#241c24'), alt='#262130', hi='#565272', thick=1.14, wave=1.2, long=8.5, seed=5),
-    'j': dict(c=('#5c3725', '#8a5632', '#b47a44'), alt='#6b432c', hi='#deaa70', thick=1.0, wave=.95, long=7.9, seed=3)}
+    'f': dict(c=('#17141d', '#1b1722', '#241c24'), alt='#0e0c13', hi='#373349', thick=1.14, wave=1.2, long=8.5, seed=5),
+    'j': dict(c=('#5c3725', '#8a5632', '#b47a44'), alt='#4a2c1e', hi='#c9935a', thick=1.0, wave=.95, long=7.9, seed=3)}
 CAP = (0, .32, C + .22, 2.74)                                                   # the crown: a little larger than the head and set back, so the face stands clear of it
 def cap_pt(y, roll, sx, out=1.0):
     cx, cy, cz, R = CAP; ry = math.sqrt(max(.04, R * R - (y - cy) ** 2)) * out; return (sx * ry * math.sin(roll), y, cz + ry * math.cos(roll))
@@ -102,9 +102,9 @@ def hair_down(h, L, wave=1.0, long=1.0):
         h.raw(m, V, [(i * n + k, (i + 1) * n + k, (i + 1) * n + k + 1, i * n + k + 1) for i in range(NA) for k in range(n - 1)])
     for i in (0, NA):                                                                                                       # the rolled lock that finishes each front edge
         col = cols[i]; pts = [col[k] for k in (0, 2, 4, 6, 9, 12, 15, 18, 21, rows - 1)]; sweep(h, [(c0, .34), (c1, .64), (c2, 1)] if L is HAIR['j'] else [(c0, .7), (c2, 1)], pts, [.16, .3, .36, .38, .4, .4, .38, .34, .26, .08], flat=.75)
-    for i in range(3, NA - 1, 6):                                                                                           # light lying along it
+    for i in range(3, NA - 1, 8):                                                                                           # light lying along it
         col = cols[i]; a = -A + 2 * A * i / NA; pts = [(x + math.sin(a) * .05, y + math.cos(a) * .05, z + .03) for x, y, z in (col[k] for k in (2, 4, 6, 8, 11, 14, 17))]
-        sweep(h, [(hi, 1)], pts, [.05, .11, .13, .13, .12, .09, .04], seg=5, flat=.5)
+        sweep(h, [(hi, 1)], pts, [.04, .08, .1, .1, .09, .07, .03], seg=5, flat=.5)
     for i in range(6, NA - 3, 6):                                                                                           # and a darker line between locks, so they read as hair and not as cloth
         col = cols[i]; a = -A + 2 * A * i / NA; pts = [(x + math.sin(a) * .02, y + math.cos(a) * .02, z) for x, y, z in (col[k] for k in (9, 12, 15, 18, 21))]
         sweep(h, [(alt, 1)], pts, [.05, .1, .11, .1, .04], seg=5, flat=.5)

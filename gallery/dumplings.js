@@ -197,7 +197,7 @@ function person(g, who, t, bare) {
 }
 /* where each of them is holding her chopsticks, and what is on them */
 function tip(who, t) {
-  const d = who === 'j' ? 1 : -1, x = who === 'j' ? L.jx : L.fx, pl = who === 'j' ? L.pj : L.pf, rest = [pl.x - d * 8, pl.y - 36], mouth = [x + d * 30, L.hy + 20], a = D.act[who];
+  const d = who === 'j' ? 1 : -1, x = who === 'j' ? L.jx : L.fx, pl = who === 'j' ? L.pj : L.pf, rest = [pl.x - d * 8, pl.y - 36], mouth = (R3 && R3.my.mouth && R3.my.mouth[who]) || [x + d * 30, L.hy + 20], a = D.act[who];
   if (D.phase === 'noodles' && D.slurping && D.ns >= 1) { const u = G.RM ? .5 : .5 + .5 * Math.sin(t * 4.2 + (who === 'f' ? 1.6 : 0)), from = [pl.x - d * 6, pl.y - 10]; return { p: [lerp(from[0], mouth[0], u), lerp(from[1], mouth[1], u)], carry: 'noodles', up: u, d, x }; }
   if (!a) return { p: rest, carry: null, up: 0, d, x };
   const dd = D.dump[a.i], from = [pl.x + dd.px, pl.y + dd.py - 6]; let p, carry = null, up = 0;
@@ -328,7 +328,14 @@ function set3() {
     const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; tex.anisotropy = 4; const at = R.at('table'), m = add(new T3.PlaneGeometry(28.5, 13.4).rotateX(-Math.PI / 2), new T3.MeshStandardMaterial({ map: tex, roughness: .86 }), null, false); m.position.set(at.x, at.y + .03, at.z); m.receiveShadow = true; }
   /* the two of them, and the moth by the light */
   const who3 = who => (g, w, h, t) => { const q = w / CUT.w; g.scale(q, q); g.translate(-(who === 'j' ? CUT.x : 1200 - CUT.x - CUT.w), -CUT.y); person(g, who, t, true); arm(g, who, t, true); };
-  for (const who of ['j', 'f']) my[who] = R.actor({ at: [(who === 'j' ? 1 : -1) * (CUT.x + CUT.w / 2 - PX0) * U, (FLOOR - CUT.y - CUT.h) * U, ZP], w: CUT.w * U, h: CUT.h * U, cw: 725, ch: 785, face: false, draw: who3(who) });
+  /* the two of them, modelled, on their chairs at either end of the table; each holds her chopsticks in the hand nearer us */
+  my.mouth = null; my.sticks = {}; my.strand = {};
+  for (const who of ['j', 'f']) { const d = who === 'j' ? 1 : -1, hand = who === 'j' ? 'R' : 'L', k = WHO[who];
+    if (!G.doll) { my[who] = R.actor({ at: [(who === 'j' ? 1 : -1) * (CUT.x + CUT.w / 2 - PX0) * U, (FLOOR - CUT.y - CUT.h) * U, ZP], w: CUT.w * U, h: CUT.h * U, cw: 725, ch: 785, face: false, draw: who3(who) }); continue; }
+    const cols = { top: k.top[0], dark: k.top[1], leg: k.pants, shoe: k.shoe, trim: k.top[1] }, P = my[who] = R.person(who, { at: [-d * 16.9, 0, ZP - .2], h: 16.4, state: Object.assign({ sit: 1, seat: 4.15, yaw: d * 1.08, look: [-d * .3, 0], lean: .16, tuck: .5, outfit: 'run', bib: false, reach: {} }, who === 'j' ? { base: cols } : { colors: cols }) });
+    P.hand = hand; P.tgt3 = new T3.Vector3(); P.state.reach[hand] = P.tgt3; my.mouth = my.mouth || {};
+    const wood = new T3.MeshStandardMaterial({ color: new T3.Color('#ecd8a8').convertSRGBToLinear(), roughness: .6 }), sg = my.sticks[who] = new T3.Group(); for (const o of [-.13, .13]) { const m = new T3.Mesh(new T3.CylinderGeometry(.07, .05, 4.2, 6).rotateX(Math.PI / 2).translate(o, 0, 1.1), wood); m.castShadow = true; m.rotation.y = -o * .5; sg.add(m); } R.root.add(sg);
+    const ng = my.strand[who] = new T3.Group(), nm = new T3.MeshStandardMaterial({ color: new T3.Color('#f3dea0').convertSRGBToLinear(), roughness: .7 }); for (let i = 0; i < 5; i++) { const m = new T3.Mesh(new T3.CylinderGeometry(.06, .06, 1, 5).translate(0, -.5, 0), nm); m.position.x = (i - 2) * .11; m.position.z = (i % 2) * .08; m.rotation.z = (i - 2) * .05; ng.add(m); } ng.visible = false; R.root.add(ng); }
   my.moth = R.actor({ at: [6, 17, 3], w: 4.9, h: 4.9, cw: 128, ch: 128, shadow: false, turn: 1, draw: (g, w, h, t) => { g.translate(w / 2, h / 2); g.scale(1.3, 1.3); flutter(g, 0, 0, t, true); } }); my.moth.mesh.geometry.translate(0, -2.45, 0);
   { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     my.mothGlow = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), color: 0xffd682, blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); my.mothGlow.scale.setScalar(4.8); my.mothGlow.renderOrder = 6; R.root.add(my.mothGlow); }
@@ -367,7 +374,18 @@ const at3 = name => { const R = R3, h = (R.my.hit && R.my.hit.name === name && R
 function found3(id) { const R = R3, p = at3(id); for (const m of R.movers) if (m.hot && m.hot.name === id) m.kick = 1; if (id === 'chili') R.mover('spoon').kick = 1; R.fx.burst('spark', p, 16, .5); R.fx.burst('crumb', p, 10, .4, { c: [1, .82, .5] }); }
 function sauce3(k) { const R = R3; R.mover(k === 'v' ? 'vinegar' : 'chili').kick = 1; if (k === 'c') R.mover('spoon').kick = 1; }
 function splash3(s) { const R = R3, pl = s.to === 'j' ? R.my.PJ : R.my.PF; R.fx.burst('crumb', R.world([pl.x, pl.y + .7, pl.z]), 8, .5, { c: s.k === 'v' ? [.16, .09, .07] : [.78, .2, .1], s: 1.3 }); }
+function people3(t) {                                                               /* each of them follows her chopsticks with her hand; where her mouth is tells the chopsticks where to bring things */
+  const R = R3, my = R.my, v = my.pv || (my.pv = new R.T3.Vector3()), w = my.pw || (my.pw = new R.T3.Vector3());
+  for (const who of ['j', 'f']) { const P = my[who]; if (!P || !P.j) continue; const d = who === 'j' ? 1 : -1;
+    P.head.localToWorld(v.set(0, 1.5, 3.2)); R.root.worldToLocal(v); my.mouth[who] = [v.x / U + PX0, FLOOR - v.y / U];
+    const T = tip(who, t), f = D.face[who].f; w.set((T.p[0] - PX0) * U, (FLOOR - T.p[1]) * U, ZP + .5);                    /* the tips of her chopsticks */
+    P.j.arm[P.hand].up.getWorldPosition(v); R.root.worldToLocal(v); v.y += 1.2; v.x -= d * .6; v.sub(w).normalize(); P.tgt3.copy(w).addScaledVector(v, 3.1);
+    P.grip[P.hand].getWorldPosition(v); R.root.worldToLocal(v); const sg = my.sticks[who]; sg.position.copy(v); R.root.localToWorld(v.copy(w)); sg.lookAt(v);
+    const ng = my.strand[who]; ng.visible = T.carry === 'noodles'; if (ng.visible) { ng.position.copy(w); ng.scale.y = (30 * (1 - T.up * .8) + 4) * U; }
+    P.state.expr = f === 'laugh' ? 'joy' : f === 'yum' ? 'yum' : 'smile'; P.state.look = [-d * .3, T.up * .12]; }
+}
 function frame3(dt) {
+  if (R3.my.mouth) people3(G.time);
   const R = R3, my = R.my, t = G.time, p = D.phase, ar = sm(D.arrive, 0, 1), B = my.B, NB = my.NB, v = my.v, pu = .5 + .5 * Math.sin(t * 5);
   if (my.ph !== p) { my.ph = p; const tall = G.H > G.W; if (p === 'look') { if (tall) R.focus([0, 12.6, 1.5], 1, 0, 1.04); else R.home(); } else if (p === 'split') R.focus([B.x, B.y + 1.2, B.z - .4], tall ? .2 : .31, 0, tall ? .7 : .84); else R.focus([0, tall ? 8 : 8.8, tall ? 3.4 : 2.6], tall ? .74 : .76, 0, tall ? .98 : 1.2);
     my.hs.on = p === 'split'; my.hv.on = my.hc.on = p !== 'split'; my.hp.on = p === 'eat' || p === 'noodles'; my.hn.on = p === 'noodles';
