@@ -6,7 +6,7 @@
 'use strict';
 const G = window.G; if (!G) return;
 const { lerp, clamp, tone } = G;
-const GO = { garden: 'Photos', lake: 'Row', sled: 'Sled' };
+const GO = { garden: 'Photos', lake: 'Race', sled: 'Sled' };
 let U = null, R3 = null, active = false;
 const S = { at: 'walk', x: null, z: null, dest: null, pts: null, i: 0, v: 0, ph: 0, dir: [1, 0] };                 /* where they are is kept while the page is open */
 const spot = id => R3.data.spots.find(q => q.id === id), game = q => (q && q.game && G.scenes[q.game] ? q.game : null);

@@ -422,6 +422,7 @@ def build():
         ob_ = rowboat(col); others(ob_, shirts); o2 = ob_.done('row%d' % i, (x, y, -.3))
     # ---- their boat, and its oars
     rowboat('#2f6a4a').done('boat', (44, -38, -.3)); oar().done('oar_l', (44, -35, 2.2)); oar().done('oar_r', (44, -41, 2.2))
+    rowboat('#3a6f9a').done('boat2', (44, -46, -.3)); oar().done('oar2_l', (44, -43, 2.2)); oar().done('oar2_r', (44, -49, 2.2))          # each her own boat: the green one and the blue one
     DATA['boat'] = {'j': [-4.6, 0, 1.44], 'f': [1.2, 0, 1.44], 'lock': [-1.0, 2.72, 2.6], 'bow': [5.6, 0, 2.4]}
     DATA['route'] = [[38, -34], [20, -38], [-8, -37], [-32, -28], [-39, -8], [-26, 6], [-14, 17], [-13, 30], [-28, 41], [-46, 46.5], [-46, 54], [-26, 55], [-12, 47], [4, 43.5], [22, 47], [40, 49], [48, 45.5], [40, 40], [20, 38], [3, 31], [1, 18], [10, 4], [32, -2], [49, -15], [47, -27]]
     DATA['gather'] = 500

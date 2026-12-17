@@ -25,7 +25,7 @@ const labels = document.createElement('div'); labels.id = 'm3labels'; labels.hid
 G.cv.after(cv3, labels);
 
 /* games that live at a place: each has its own label there; tapping it walks the two of them over and straight into the game */
-const GAMES = [{ id: 'lake', name: 'Turtles on the Lake', at: 'garden' }, { id: 'cake', name: 'The cake counter', at: 'chai' }, { id: 'flat', name: 'The apartment', at: 'frontdoor' }, { id: 'sneak', name: 'The getaway', at: 'jail' }, { id: 'ring', name: 'The ring', at: 'medal' }, { id: 'reef', name: 'The reef', at: 'mexico' }, { id: 'walk', name: 'The sunset walk', at: 'road' }, { id: 'lib', name: 'The library, then the bar', at: 'tarot' }];
+const GAMES = [{ id: 'lake', name: 'Turtle race on the Lake', at: 'garden' }, { id: 'cake', name: 'The cake counter', at: 'chai' }, { id: 'flat', name: 'The apartment', at: 'frontdoor' }, { id: 'sneak', name: 'The getaway', at: 'jail' }, { id: 'ring', name: 'The ring', at: 'medal' }, { id: 'reef', name: 'The reef', at: 'mexico' }, { id: 'walk', name: 'The sunset walk', at: 'road' }, { id: 'lib', name: 'The library, then the bar', at: 'tarot' }];
 
 /* ------------------------------------------------------------------ roads: the shortest way between two places, walked around the buildings and not through them */
 const adj = {}, plen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
