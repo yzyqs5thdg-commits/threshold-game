@@ -10,6 +10,20 @@ const G = window.G; if (!G) return;
 const { lerp, clamp, sm, TAU, tone } = G, PI = Math.PI, BS = 1.22;                 /* their boat, a little larger than life so the two of them fit */
 const KIND = { slider: 'red-eared slider', painted: 'painted turtle', musk: 'musk turtle', snapper: 'snapping turtle', box: 'box turtle' };
 let U = null, R3 = null, active = false;
+/* the park's water, for this room and the others with a pond in them: the sky in it, the sun glittering on it */
+G.parkWater = (R, body) => { const T3 = R.T3, k3 = G.k3, lake = R.named.lake; if (!lake) return; const m = new T3.ShaderMaterial({ extensions: { derivatives: true }, uniforms: { uGrain: k3.GRAIN, uTime: k3.TIME, skyT: { value: k3.C('#6fb0e8') }, skyB: { value: k3.C('#e4f2f4') }, body: { value: k3.C(body || '#2e6f78') }, sunDir: { value: R.sun.position.clone().setY(R.sun.position.y - k3.GROUND).normalize() } },
+      vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vW; uniform sampler2D uGrain; uniform float uTime; uniform vec3 skyT, skyB, body, sunDir;
+        void main() { vec3 v = normalize(cameraPosition - vW); vec2 p = vW.xz;
+          vec2 a = texture2D(uGrain, p * .33 + uTime * vec2(.012, .008)).rg - .5, b = texture2D(uGrain, p * .9 - uTime * vec2(.02, .014)).rg - .5, c = texture2D(uGrain, p * 2.4 + uTime * vec2(.03, -.024)).rg - .5;
+          vec3 n = normalize(vec3((a.x + b.x * .7 + c.x * .4) * .5, 1., (a.y + b.y * .7 + c.y * .4) * .5)); float cs = max(0., dot(n, v)), F = .04 + .96 * pow(max(.0001, 1. - cs), 5.); vec3 r = reflect(-v, n); r.y = abs(r.y);
+          vec3 sky = mix(skyB, skyT, smoothstep(0., .6, r.y)); sky = mix(sky, body * .6, (1. - smoothstep(.1, .3, r.y)) * .75);
+          float s = max(.0001, dot(r, sunDir)); vec3 glit = vec3(1., .95, .82) * (pow(s, 300.) * 4. + pow(s, 30.) * .14);
+          vec3 col = mix(body * (.75 + .5 * texture2D(uGrain, p * .13).b), sky, clamp(F * 1.5 + .14, 0., 1.)) + glit; gl_FragColor = vec4(col, 1.);
+          #include <tonemapping_fragment>
+          #include <encodings_fragment>
+        }` });
+  lake.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = false; o.receiveShadow = false; } }); };
 /* the outing is kept while the page is open: leave half-way and the same turtles are still following when you come back */
 const S = { found: [], s: 6, v: 0, row: true, ph: 0, t: 0, idle: 0, endT: -1, tur: null, said: false };
 
@@ -39,18 +53,7 @@ function set3() {
     else if (name === 'heron') { my.heronT = 1; tone(700, .2, 'sine', .03); R.say(R.named.heron, 'a heron', 1.4); } else if (name === 'shellrock') { tone(160, .1, 'triangle', .05); R.say(R.named.shellrock, 'just a rock', 1.4); } };
   if (my.made) return; my.made = true; my.v = new T3.Vector3(); my.p = {}; my.q = {};
   /* the water: the garden's lake, with the sky in it and the sun glittering on it */
-  const lake = R.named.lake; if (lake) { const m = new T3.ShaderMaterial({ extensions: { derivatives: true }, uniforms: { uGrain: k3.GRAIN, uTime: k3.TIME, skyT: { value: k3.C('#6fb0e8') }, skyB: { value: k3.C('#e4f2f4') }, body: { value: k3.C('#2e6f78') }, sunDir: { value: R.sun.position.clone().setY(R.sun.position.y - k3.GROUND).normalize() } },
-      vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `varying vec3 vW; uniform sampler2D uGrain; uniform float uTime; uniform vec3 skyT, skyB, body, sunDir;
-        void main() { vec3 v = normalize(cameraPosition - vW); vec2 p = vW.xz;
-          vec2 a = texture2D(uGrain, p * .33 + uTime * vec2(.012, .008)).rg - .5, b = texture2D(uGrain, p * .9 - uTime * vec2(.02, .014)).rg - .5, c = texture2D(uGrain, p * 2.4 + uTime * vec2(.03, -.024)).rg - .5;
-          vec3 n = normalize(vec3((a.x + b.x * .7 + c.x * .4) * .5, 1., (a.y + b.y * .7 + c.y * .4) * .5)); float cs = max(0., dot(n, v)), F = .04 + .96 * pow(max(.0001, 1. - cs), 5.); vec3 r = reflect(-v, n); r.y = abs(r.y);
-          vec3 sky = mix(skyB, skyT, smoothstep(0., .6, r.y)); sky = mix(sky, body * .6, (1. - smoothstep(.1, .3, r.y)) * .75);
-          float s = max(.0001, dot(r, sunDir)); vec3 glit = vec3(1., .95, .82) * (pow(s, 300.) * 4. + pow(s, 30.) * .14);
-          vec3 col = mix(body * (.75 + .5 * texture2D(uGrain, p * .13).b), sky, clamp(F * 1.5 + .14, 0., 1.)) + glit; gl_FragColor = vec4(col, 1.);
-          #include <tonemapping_fragment>
-          #include <encodings_fragment>
-        }` }); lake.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = false; o.receiveShadow = false; } }); }
+  G.parkWater(R);
   for (const m of R.mats) if (m.userData.kind === 'leaf') (m.userData.sway || (m.userData.sway = { value: 0 })).value = G.RM ? 0 : .07;
   my.path = path(R.data.route); my.B = R.data.boat;
   const rig = my.rig = new T3.Group(); rig.scale.setScalar(BS); R.root.add(rig); const boat = R.named.boat; rig.add(boat); boat.position.set(0, 0, 0);
@@ -126,7 +129,7 @@ function frame(dt) {
 }
 function open3() { R3 = G.room3 ? G.room3.open('lake', 'The Lake in Central Park from a rowing boat. Tap the turtles to spot them.') : null; if (R3) { set3(); R3.my.out = false; layout(); view(true); if (S.tur && S.found.length >= S.tur.length) { R3.home(); R3.my.out = true; } } setStep(); }
 function build() {
-  U = G.room3.ui('lk', { bar: [['row', 'Rest']], end: [['again', 'Row round again'], ['park', 'Back to the park', true], ['back', 'Back to the map', true]] });
+  U = G.room3.ui('lk', { out: 'park', bar: [['row', 'Rest']], end: [['again', 'Row round again'], ['park', 'Back to the park', true], ['back', 'Back to the map', true]] });
   U.end.h.textContent = 'All twelve'; U.end.p.textContent = 'Sliders, painted turtles, musk turtles, a snapper and a box turtle.';
   U.btn.row.addEventListener('click', () => { S.row = !S.row; tone(S.row ? 523 : 392, .1, 'sine', .04); setStep(); }); U.end.again.addEventListener('click', again);
   U.end.park.addEventListener('click', () => G.go(G.scenes.park ? 'park' : 'garden')); U.end.back.addEventListener('click', () => G.go('map'));

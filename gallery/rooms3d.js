@@ -37,7 +37,7 @@ function want(id) {
   new T3.GLTFLoader().load('world/room-' + id + '.json', gltf => { S.gltf = gltf; S.data = (gltf.parser && gltf.parser.json.extras) || {}; S.state = 'ready'; pump(); }, undefined, () => { S.state = 'missing'; pump(); }); return S;
 }
 function pump() { busy = false; while (queue.length) { const id = queue.shift(); if (!store[id]) { want(id); return; } } }
-function warm() { queue = window.ROOMS.filter(id => !store[id] && !/^(walk|lib)/.test(id)); if (!busy) pump(); if (G.doll) G.doll.load(); }
+function warm() { queue = window.ROOMS.filter(id => !store[id] && !/^(walk|lib|sail|rink|ride)/.test(id)); if (!busy) pump(); if (G.doll) G.doll.load(); }
 const grad = (a, b) => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; return t; };
 const vec = a => (a && a.isVector3 ? a : new T3.Vector3().fromArray(a));
 
@@ -172,7 +172,7 @@ function ui(id, o) {
   const root = mk('div'), hud = mk('div', 'over g3hud'), step = mk('p', 'pill step'), row = mk('div', 'krow'), U = { root, step, pills: {}, btn: {}, end: {} }; root.id = id + 'ui'; root.hidden = true; step.setAttribute('aria-live', 'polite');
   for (const k of o.pills || []) { U.pills[k] = mk('span', 'pill'); row.append(U.pills[k]); }
   const sound = mk('button', 'small snd'), leave = mk('button', 'small out', 'Back to the map'), label = () => { sound.textContent = G.sound ? 'Sound on' : 'Sound off'; sound.setAttribute('aria-pressed', G.sound); };
-  sound.addEventListener('click', () => { G.sound = !G.sound; label(); }); leave.addEventListener('click', () => G.go('map')); row.append(sound, leave); hud.append(step, row); root.append(hud);
+  sound.addEventListener('click', () => { G.sound = !G.sound; label(); }); if (o.out) leave.classList.add(o.out); leave.addEventListener('click', () => G.go(o.out && G.scenes[o.out] ? o.out : 'map')); row.append(sound, leave); hud.append(step, row); root.append(hud);
   const bar = U.bar = mk('div', 'over g3bar'); for (const [k, text] of o.bar || []) { U.btn[k] = mk('button', null, text); bar.append(U.btn[k]); } root.append(bar);
   const sheet = U.end.root = mk('div', 'over sheet'), paper = mk('div', 'paper'); sheet.hidden = true; U.end.h = mk('h2'); U.end.p = mk('p'); paper.append(U.end.h, U.end.p);
   for (const [k, text, alt] of o.end || []) { U.end[k] = mk('button', alt ? 'alt' : null, text); paper.append(U.end[k]); } sheet.append(paper); root.append(sheet); document.body.append(root);
