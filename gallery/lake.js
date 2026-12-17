@@ -120,6 +120,8 @@ function again() { for (const q of S.tur) { q.found = false; q.join = 0; q.x = q
 /* the view: from just behind the boat and a little above it, looking where it is going */
 function follow(snap) { const R = R3, my = R.my, tall = G.H > G.W * 1.05, ca = Math.cos(S.a), sa = Math.sin(S.a), want = Math.atan2(-ca, sa); if (my.th == null || snap) my.th = want; my.th += wrap(want - my.th) * (snap ? 1 : my.k || 0);
   R.base.th = my.th; R.zoomed = true; R.goal.th = my.th; R.goal.ph = tall ? 1.36 : 1.42; R.goal.d = my.fit * (tall ? .085 : .135); R.goal.t.copy(R.world(my.v.set(S.x + ca * 10, tall ? 8.5 : 7.4, S.z - sa * 10))); if (snap) R.snap(); }
+/* at the end the camera lifts away from the boat, far enough to see the turtles strung out behind it */
+function liftCam() { const R = R3, my = R.my, tall = G.H > G.W * 1.05; R.zoomed = true; R.base.th = my.th || 0; R.goal.th = R.base.th; R.goal.ph = 1.12; R.goal.d = my.fit * (tall ? .3 : .34); R.goal.t.copy(R.world(my.v.set(S.x, 3, S.z))); }
 function view(snap) { const R = R3; if (!R) return; R.base.th = 0; R.home(); R.my.fit = R.goal.d; boatAt(); follow(snap); }
 function boatAt() { const my = R3.my; my.rig.position.set(S.x, -.3, S.z); my.rig.rotation.y = S.a; return S; }
 
@@ -179,16 +181,16 @@ function update(dt) {
   S.fish -= dt; if (S.fish <= 0 && my.water) { S.fish = 2.5 + Math.random() * 5; const a = Math.random() * TAU, r = 10 + Math.random() * 26, fx = b.x + Math.cos(a) * r, fz = b.z + Math.sin(a) * r; if (depth(fx, fz) > 3.5) { my.water.ring(fx * R.K, fz * R.K, .9); if (!G.RM) R.fx.burst('crumb', R.world(my.v.set(fx, .2, fz)), 3, .05, { c: [.9, .97, 1], s: .5 }); } }
   /* the camera goes with the boat; at the end it rises to show the whole Lake */
   my.k = 1 - Math.exp(-dt * 1.7); if (!S.free && (S.endT < 0 || S.endT > 2.2)) follow();
-  if (S.endT > 0) { S.endT -= dt; if (S.endT <= 2.2 && !my.out) { my.out = true; R.base.th = 0; R.home(); } if (!G.RM && Math.random() < dt * 9) R.fx.burst('confetti', R.world(my.v.set(b.x + (Math.random() - .5) * 30, 12, b.z + (Math.random() - .5) * 30)), 5, .5, { s: 1.3 });
+  if (S.endT > 0) { S.endT -= dt; if (S.endT <= 2.2 && !my.out) { my.out = true; liftCam(); } if (!G.RM && Math.random() < dt * 9) R.fx.burst('confetti', R.world(my.v.set(b.x + (Math.random() - .5) * 30, 12, b.z + (Math.random() - .5) * 30)), 5, .5, { s: 1.3 });
     if (S.endT <= 0) { S.endT = 0; U.end.root.hidden = false; U.end.again.focus(); } }
   my.j.state.cheer = false; my.j.state.expr = 'happy'; my.f.state.expr = done ? 'happy' : null;
 }
-function layout() { if (R3) { R3.inset = { l: 0, t: 44, r: 0, b: 20 }; R3.size(); const out = R3.my.out; R3.base.th = 0; R3.home(); R3.my.fit = R3.goal.d; if (!out) follow(true); } }
+function layout() { if (R3) { R3.inset = { l: 0, t: 44, r: 0, b: 20 }; R3.size(); const out = R3.my.out; R3.base.th = 0; R3.home(); R3.my.fit = R3.goal.d; if (!out) follow(true); else { liftCam(); R3.snap(); } } }
 function frame(dt) {
   if (!R3) { const g = G.cx; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#bfe6f6'; g.fillRect(0, 0, G.cv.width, G.cv.height); if (G.room3 && G.room3.ready('lake')) open3(); return; }
   update(Math.min(dt, .05)); R3.frame(dt);
 }
-function open3() { R3 = G.room3 ? G.room3.open('lake', 'The Lake in Central Park from a rowing boat. Touch the water to row there; tap the turtles to spot them.') : null; if (R3) { set3(); R3.my.out = false; layout(); view(true); if (S.tur && S.found.length >= S.tur.length) { R3.base.th = 0; R3.home(); R3.my.out = true; } } setStep(); }
+function open3() { R3 = G.room3 ? G.room3.open('lake', 'The Lake in Central Park from a rowing boat. Touch the water to row there; tap the turtles to spot them.') : null; if (R3) { set3(); R3.my.out = false; layout(); view(true); if (S.tur && S.found.length >= S.tur.length) { R3.my.out = true; liftCam(); R3.snap(); } } setStep(); }
 function build() {
   U = G.room3.ui('lk', { out: 'park', end: [['again', 'Row out again'], ['park', 'Back to the park', true], ['back', 'Back to the map', true]] });
   U.end.h.textContent = 'All twelve'; U.end.p.textContent = 'Sliders, painted turtles, musk turtles, a snapper and a box turtle.';

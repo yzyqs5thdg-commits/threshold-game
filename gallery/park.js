@@ -31,7 +31,15 @@ function set3() {
   const R = R3, my = R.my, T3 = R.T3;
   R.tap = name => { const m = /^spot:(.+)$/.exec(name); if (!m) return; if (m[1] === S.at && !S.pts) { const g = game(spot(S.at)); if (g) G.go(g); return; } const q = spot(m[1]); walkTo(q.at[0], -q.at[1], q.id); };
   R.miss = e => { const p = R.pointAt(e, 0); if (p && Math.abs(p.x) < 140 && Math.abs(p.z) < 36) { const q = my.spine.at(my.spine.near(p.x, p.z)); walkTo(q[0], q[1], null); } };
-  if (my.made) return; my.made = true; my.v = new T3.Vector3(); my.spine = spine(R.data.spine); if (G.parkWater) G.parkWater(R);
+  if (my.made) return; my.made = true; my.v = new T3.Vector3(); my.spine = spine(R.data.spine); if (G.parkSky) G.parkSky(R, { cover: .42, near: 150, far: 900 }); if (G.parkWater) G.parkWater(R);
+  /* what moves in the park besides the two of them: runners and carriages round the drive, cabs down Fifth Avenue, kites, birds over */
+  my.loop = R.data.drive ? spine(R.data.drive) : null; my.movers = [];
+  for (let i = 0; i < 14; i++) { const o = R.named['jog' + i]; if (o && my.loop) my.movers.push({ o, s: my.loop.L * ((i * .618) % 1), v: (3.4 + (i % 5) * .7) * (i % 4 === 3 ? -1 : 1), bob: 9, off: (i % 3 - 1) * .5 }); }
+  for (let i = 0; i < 3; i++) { const o = R.named['cart' + i]; if (o && my.loop) my.movers.push({ o, s: my.loop.L * (.15 + i * .31), v: 2.3, bob: 0, off: 0 }); }
+  my.cabs = []; for (let i = 0; i < 7; i++) { const o = R.named['cab' + i]; if (o) my.cabs.push({ o, v: 8 + (i % 3) * 2.2 }); }
+  my.kites = []; for (let i = 0; i < 4; i++) { const o = R.named['kite' + i]; if (o) my.kites.push({ o, p: o.position.clone(), ph: i * 1.7 }); }
+  const wingG = new T3.BufferGeometry(); wingG.setAttribute('position', new T3.BufferAttribute(new Float32Array([0, 0, .2, 0, 0, -.2, 0, .85, -.06]), 3)); const birdM = new T3.MeshBasicMaterial({ color: 0x343842, side: T3.DoubleSide });
+  my.flock = new T3.Group(); my.flock.visible = false; R.root.add(my.flock); my.birds = []; for (let i = 0; i < 7; i++) { const b = new T3.Group(), l = new T3.Mesh(wingG, birdM), r = new T3.Mesh(wingG, birdM); b.add(l, r); b.position.set(-(i + 1 >> 1) * 1.5, ((i * 7) % 3) * .3, (i % 2 ? 1 : -1) * (i + 1 >> 1) * 1.3); my.flock.add(b); my.birds.push({ l, r, ph: i * 1.3 }); } my.flockT = 3;
   for (const m of R.mats) if (m.userData.kind === 'leaf') (m.userData.sway || (m.userData.sway = { value: 0 })).value = G.RM ? 0 : .03;
   /* each place answers to a tap anywhere on it; the ones that are games wear a pin */
   const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#ff4f9a'; g.beginPath(); g.arc(48, 48, 42, 0, 7); g.fill(); g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(38, 28); g.lineTo(70, 48); g.lineTo(38, 68); g.closePath(); g.fill();
@@ -40,7 +48,7 @@ function set3() {
     if (q.game) { const p = new T3.Sprite(new T3.SpriteMaterial({ map: tex, depthTest: false, toneMapped: false })); p.renderOrder = 5; p.position.set(q.see[0], 9, -q.see[1]); p.scale.setScalar(3.6); R.root.add(p); my.pins.push({ p, q, ph: my.pins.length }); } }
   my.j = R.person('j', { at: [0, 0, 0], h: 4.2, state: { outfit: 'skirt' } }); my.f = R.person('f', { at: [0, 0, 0], h: 4.1, state: { outfit: 'skirt' } });
 }
-function view(snap) { const R = R3, tall = G.H > G.W * 1.05; R.base.th = tall ? Math.PI / 2 : 0; R.home(); R.my.fit = R.goal.d; R.zoomed = true; R.goal.d = R.my.fit * (tall ? .22 : .25); R.goal.ph = tall ? .72 : .95; if (snap) { R.goal.t.copy(R.world(R.my.v.set(S.x, 2, S.z * (tall ? .45 : 1)))); R.snap(); } }   /* on a tall screen the park stands upright: looking down its length to the Midtown towers */
+function view(snap) { const R = R3, tall = G.H > G.W * 1.05; R.base.th = tall ? Math.PI / 2 : 0; R.home(); R.my.fit = R.goal.d; R.zoomed = true; R.goal.d = R.my.fit * (tall ? .17 : .19); R.goal.ph = tall ? .82 : 1.02; if (snap) { R.goal.t.copy(R.world(R.my.v.set(S.x, 2, tall ? S.z * .45 : Math.min(S.z, 20)))); R.snap(); } }   /* on a tall screen the park stands upright: looking down its length to the Midtown towers */
 function update(dt) {
   const R = R3, my = R.my, t = G.time, j = my.j, f = my.f; let moving = 0;
   if (S.pts) { let step = S.v * dt; while (S.pts && step > 0) { const p = S.pts[S.i], dx = p[0] - S.x, dz = p[1] - S.z, L = Math.hypot(dx, dz);
@@ -50,7 +58,14 @@ function update(dt) {
   j.mesh.position.set(S.x, 0, S.z); const fx = S.x - S.dir[0] * 1.5 + S.dir[1] * .7, fz = S.z - S.dir[1] * 1.5 - S.dir[0] * .7, fp = f.mesh.position; if (my.placed) { fp.x = lerp(fp.x, fx, 1 - Math.exp(-dt * 6)); fp.z = lerp(fp.z, fz, 1 - Math.exp(-dt * 6)); } else { fp.set(fx, 0, fz); my.placed = true; }
   for (const d of [j, f]) { const st = d.state; st.walk = lerp(st.walk || 0, moving, 1 - Math.exp(-dt * 10)); st.run = moving && S.v > 24; st.phase = S.ph + (d === f ? 1.4 : 0); st.yaw = moving ? yaw : lerp(st.yaw || 0, turn + (d === j ? .25 : -.25), 1 - Math.exp(-dt * 4)); }
   for (const k of my.pins) { const here = S.at === k.q.id && !S.pts, on = !!game(k.q); k.p.visible = on; k.p.position.y = 9 + Math.sin(t * 2 + k.ph) * (G.RM ? 0 : .4); k.p.scale.setScalar(here ? 4.6 + Math.sin(t * 5) * .3 : 3.6); }
-  if (!S.free) R.goal.t.copy(R.world(my.v.set(S.x, 2, S.z * (G.H > G.W * 1.05 ? .45 : 1))));
+  if (!G.RM) {
+    for (const m of my.movers) { m.s = ((m.s + m.v * dt) % my.loop.L + my.loop.L) % my.loop.L; const p = my.loop.at(m.s), q = my.loop.at(Math.min(my.loop.L, m.s + .6)), a = Math.atan2(-(q[1] - p[1]), q[0] - p[0]) + (m.v < 0 ? Math.PI : 0); m.o.position.set(p[0] + Math.sin(a) * m.off, .08 + Math.abs(Math.sin(t * m.bob + m.s)) * (m.bob ? .12 : 0), p[1] + Math.cos(a) * m.off); m.o.rotation.y = a; }
+    for (const c of my.cabs) { c.o.position.x += c.v * dt; if (c.o.position.x > 146) c.o.position.x = -146; }
+    for (const k of my.kites) { k.o.position.set(k.p.x + Math.sin(t * .7 + k.ph) * 1.6, k.p.y + Math.sin(t * 1.1 + k.ph * 2) * .7, k.p.z + Math.cos(t * .5 + k.ph) * 1.2); k.o.rotation.set(Math.sin(t * 1.3 + k.ph) * .25, k.ph + Math.sin(t * .4) * .5, Math.sin(t * .9 + k.ph) * .2); }
+    my.flockT -= dt; if (my.flockT <= 0 && !my.flock.visible) { my.fa = (Math.random() < .5 ? 0 : Math.PI) + (Math.random() - .5) * .5; my.fs = -175; my.fo = (Math.random() - .5) * 40; my.fh = 14 + Math.random() * 8; my.flock.visible = true; my.flock.rotation.y = -my.fa; }
+    if (my.flock.visible) { my.fs += dt * 13; const c = Math.cos(my.fa), s2 = Math.sin(my.fa); my.flock.position.set(c * my.fs - s2 * my.fo, my.fh, s2 * my.fs + c * my.fo); for (const q of my.birds) { const f = Math.sin(t * 7 + q.ph) * .55; q.l.rotation.x = Math.PI / 2 + f; q.r.rotation.x = -Math.PI / 2 - f; } if (my.fs > 175) { my.flock.visible = false; my.flockT = 7 + Math.random() * 12; } }
+  }
+  if (!S.free) R.goal.t.copy(R.world(my.v.set(S.x, 2, G.H > G.W * 1.05 ? S.z * .45 : Math.min(S.z, 20))));
 }
 function layout() { if (R3) { R3.inset = { l: 0, t: 44, r: 0, b: 62 }; R3.size(); view(); } }
 function frame(dt) {
