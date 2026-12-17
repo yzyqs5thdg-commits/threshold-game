@@ -29,7 +29,7 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 /* the newer games build their own page furniture (G.room3.ui in rooms3d.js) from these */
 .over.g3hud { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 10px; padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px; }
 .g3hud .krow { flex: 0 1 auto; align-items: center; } .g3hud .step { flex: 1 1 9em; min-width: 9em; }
-.over.g3bar { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 10px; padding-block: 12px calc(18px + env(safe-area-inset-bottom, 0px)); }
+.over.g3bar { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: flex-end; align-content: flex-end; gap: 10px; padding-block: 12px calc(18px + env(safe-area-inset-bottom, 0px)); }
 .g3bar button[hidden] { display: none; }
 .g3panel { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(64px + env(safe-area-inset-top, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(24em, 42vw); background: var(--paper); color: var(--ink); border-radius: 16px; box-shadow: 0 18px 50px rgba(28, 39, 72, .4); display: flex; flex-direction: column; min-height: 0; pointer-events: auto; }
 @media (max-aspect-ratio: 1/1) { .g3panel { left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); top: auto; width: auto; height: 44%; } }
@@ -1301,6 +1301,7 @@ const G = window.G = {
 <script src="reef.js"></script>
 <script src="puntacana.js"></script>
 <script src="walk.js"></script>
+<script src="lib.js"></script>
 <script src="music.js"></script>
 <script src="map.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>

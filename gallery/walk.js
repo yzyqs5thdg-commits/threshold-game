@@ -2,7 +2,6 @@
    and anything. Nothing to win. Tap and they set off; tap again and they stop to look at something. The sun goes down as
    they go: gold at the top of the walk, pink by the middle, the lamps on by the end. Every walk ends differently, in turn:
    frozen yogurt, a glass of wine, or something to eat.
-   Or the library first: five minutes at Butler or Uris (five seconds, here), and then up to Arts and Crafts on Amsterdam.
    The streets are modelled in world/rooms/walk*.py from the kit in world/street.py. A 3D-only place. */
 (() => {
 'use strict';
@@ -11,11 +10,9 @@ const { lerp, clamp, tone } = G, sm = (x, a, b) => { const t = clamp((x - a) / (
 const ROUTES = {
   r: { room: 'walkr', name: 'Riverside Drive', line: 'Riverside Drive, 116th Street to 34th' },
   b: { room: 'walkb', name: 'Broadway', line: 'Broadway, 116th Street to 34th' },
-  a: { room: 'walka', name: 'Amsterdam Avenue', line: 'Amsterdam Avenue, 116th Street to 34th' },
-  butler: { room: 'walkc', name: 'Butler Library', lib: 'butler', line: 'Butler Library, then Arts and Crafts' },
-  uris: { room: 'walkc', name: 'Uris', lib: 'uris', line: 'Uris, then Arts and Crafts' } };
+  a: { room: 'walka', name: 'Amsterdam Avenue', line: 'Amsterdam Avenue, 116th Street to 34th' } };
 const KINDS = ['froyo', 'wine', 'food'];
-const ENDS = { froyo: ['Froyo tonight', 'Two cups, too many toppings.'], wine: ['Wine tonight', 'One red, one orange.'], food: ['Dinner tonight', 'Dumplings and noodles, after all those blocks.'], beer: ['Arts and Crafts', 'Five whole minutes of studying. Well earned.'] };
+const ENDS = { froyo: ['Froyo tonight', 'Two cups, too many toppings.'], wine: ['Wine tonight', 'One red, one orange.'], food: ['Dinner tonight', 'Dumplings and noodles, after all those blocks.'] };
 /* what they say on the way: nothing in particular, which is the point */
 const TALK = [['ok wait, tell me everything', 'ok so'], ['and then what happened?', 'you will not believe it'], ['no way', 'yes way'], ['look at that sky', 'it is showing off'], ['are we really walking the whole way?', 'obviously'],
   ['how are your feet?', 'ask me at 34th'], ['what are we doing after this?', 'we will know when we get there'], ['we should do this every week', 'every day'], ['ok, new topic', 'go'], ['wait, where were we?', 'everything and anything'],
@@ -38,9 +35,8 @@ function hud() {
   if (!U) return; const d = R3 && R3.data, r = ROUTES[route];
   if (phase === 'choose') { setStep('Which way tonight?'); U.pills.where.hidden = true; U.bar.hidden = true; return; }
   if (!R3) { setStep('Finding the way…'); U.pills.where.hidden = true; U.bar.hidden = true; return; }
-  U.bar.hidden = phase !== 'walk' && phase !== 'study'; U.btn.pace.hidden = phase !== 'walk'; U.btn.go.textContent = phase === 'study' ? (T < 5 ? 'Studying…' : 'Off to Arts and Crafts') : P.go ? 'Stop' : 'Walk'; U.btn.go.disabled = phase === 'study' && T < 5; U.btn.pace.textContent = P.fast ? 'Slower' : 'Faster';
+  U.bar.hidden = phase !== 'walk'; U.btn.go.textContent = P.go ? 'Stop' : 'Walk'; U.btn.pace.textContent = P.fast ? 'Slower' : 'Faster';
   const px = (phase === 'arrive' || phase === 'sit') && R3.my.stopX != null ? R3.my.stopX : P.x, st = near(d.stops, px, 1e9), see = sight(d.sights, px); U.pills.where.hidden = !st; if (st) U.pills.where.textContent = st[1] + (see ? ' · ' + see[1] : '');
-  if (phase === 'study') { const left = Math.max(0, 5 - T), m = Math.floor(left), s = Math.floor((left - m) * 60); setStep(T < 5 ? `${r.name}. Five minutes of studying: ${m}:${String(s).padStart(2, '0')}` : 'Five minutes. That is plenty.'); }
   else if (phase === 'walk') setStep(P.go ? r.line : 'Tap anywhere and they set off. Tap again to stop and look.');
   else if (phase === 'arrive' || phase === 'sit') setStep(ENDS[kind][0]);
 }
@@ -72,11 +68,10 @@ function set3() {
   kind = my.kinds.length > 1 ? my.kinds[count() % my.kinds.length] : my.kinds[0]; my.seat = { j: R.at(`end_${kind}_j`), f: R.at(`end_${kind}_f`), t: R.at(`end_${kind}_t`) };
   if (P.dir * (my.seat.j.x - my.seat.f.x) < 0) { const s = my.seat.j; my.seat.j = my.seat.f; my.seat.f = s; }                 /* whoever is in front takes the far chair */
   my.stopX = (my.seat.j.x + my.seat.f.x) / 2; my.startX = W.x0 == null ? (P.dir > 0 ? 14 : my.len - 14) : W.x0; my.total = Math.abs(my.stopX - my.startX);
-  const lib = r.lib && { j: R.at(`study_${r.lib}_j`), f: R.at(`study_${r.lib}_f`) }; if (lib && lib.j) { my.lib = lib; my.startX = (lib.j.x + lib.f.x) / 2; my.total = Math.abs(my.stopX - my.startX); P.dir = Math.sign(my.stopX - my.startX) || 1; }
   P.x = my.startX; P.v = 0; P.ph = 0; P.go = false; T = 0; said = 2.5; pair = null; line = 0;
   for (const who of ['j', 'f']) { if (!my[who]) my[who] = R.person(who, { at: [P.x, 0, my.z], h: my.h, state: { dir: P.dir, outfit: 'coat', bib: false } }); Object.assign(my[who].state, { dir: P.dir, walk: 0, sit: 0, yaw: null, look: null, tuck: 0, expr: null, reach: {} }); my[who].mesh.position.set(P.x + (who === 'j' ? 0 : -P.dir * 5.6), 0, my.z + (who === 'j' ? 0 : -1.3)); }
   my.clink = false; my.rise = 0; my.d0 = null; my.hourKey = ''; my.cam = ''; my.sunX = null; R.miss = () => toggle();
-  if (my.lib) { phase = 'study'; for (const who of ['j', 'f']) { const s = my.lib[who]; my[who].mesh.position.set(s.x, 0, s.z); Object.assign(my[who].state, { sit: 1, seat: W.seat || 3, yaw: (who === 'j' ? 1 : -1) * .5, look: [0, .32], tuck: .2 }); } } else phase = 'walk';
+  phase = 'walk';
   /* the end of the walk: what is on the table, out of sight until they sit down */
   if (my.prop) for (const k of ['j', 'f', 'mid']) R.root.remove(my.prop[k]);
   my.prop = prop(R, kind); for (const k of ['j', 'f', 'mid']) { my.prop[k].visible = false; my.prop[k].scale.setScalar(1.25); R.root.add(my.prop[k]); } my.prop.mid.position.set(my.seat.t.x, my.seat.t.y, my.seat.t.z);
@@ -110,16 +105,14 @@ function addTalk(dt) {                                                          
   else { const o = my.sayer === 'j' ? 'f' : 'j'; R.say(my[o], pair[1], 2.4); pair = null; said = P.fast ? 4.2 : 5.6; tone(o === 'j' ? 660 : 587, .05, 'sine', .018); }
 }
 function toggle() { if (!R3 || phase !== 'walk') return; P.go = !P.go; tone(P.go ? 523 : 392, .08, 'sine', .04); hud(); }
-function leaveLibrary() { const my = R3.my; phase = 'walk'; P.go = true; T = 0; for (const who of ['j', 'f']) Object.assign(my[who].state, { sit: 0, yaw: null, look: null, expr: 'happy' }); my.rise = 1; R3.say(my.j, 'ok that is enough studying', 2.4); said = 3; tone(523, .12, 'sine', .05); tone(784, .2, 'sine', .04, .1); hud(); }
 function update(dt) {
   const R = R3, my = R.my, t = G.time, tall = G.H > G.W * 1.05; T += dt;
-  if (phase === 'study') { hud(); for (const who of ['j', 'f']) my[who].state.look = [Math.sin(t * .7 + (who === 'j' ? 0 : 2)) * .12, .34 + .05 * Math.sin(t * 1.3 + (who === 'j' ? 1 : 0))]; }
   if (phase === 'walk') {
     const want = P.go ? (P.fast ? 30 : 15) : 0; P.v = lerp(P.v, want, 1 - Math.exp(-dt * 4)); if (my.rise > 0) my.rise = Math.max(0, my.rise - dt * 1.6);
     P.x += P.dir * P.v * dt; P.ph += P.v * dt * (P.fast ? .42 : .52); if (P.v > 3) addTalk(dt);
     if (P.dir * (P.x - my.stopX) > -30) { phase = 'arrive'; T = 0; P.go = false; R.hush(); bump(); tone(659, .12, 'sine', .05); tone(880, .3, 'sine', .04, .12); }
     const walk = Math.min(1, P.v / 12), k = my.rise || 0;
-    for (const who of ['j', 'f']) { const lag = who === 'j' ? 0 : -P.dir * 5.6, x = P.x + lag, z = my.z + (who === 'j' ? 0 : -1.3), m = my[who].mesh; if (k > 0 && my.lib) { const s = my.lib[who]; m.position.set(lerp(x, s.x, k), 0, lerp(z, s.z, k)); } else m.position.set(x, 0, z); Object.assign(my[who].state, { dir: P.dir, phase: P.ph + (who === 'f' ? 1.4 : 0), walk, run: false }); }
+    for (const who of ['j', 'f']) { const lag = who === 'j' ? 0 : -P.dir * 5.6, x = P.x + lag, z = my.z + (who === 'j' ? 0 : -1.3), m = my[who].mesh; m.position.set(x, 0, z); Object.assign(my[who].state, { dir: P.dir, phase: P.ph + (who === 'f' ? 1.4 : 0), walk, run: false }); }
     hud();
   }
   if (phase === 'arrive' || phase === 'sit') {
@@ -137,10 +130,10 @@ function update(dt) {
     hud();
   }
   /* the camera goes with them; on a tall screen it comes in closer */
-  { const want = tall ? 'tall' : 'wide'; if (my.cam !== want) { my.cam = want; if (tall) R.focus([P.x, 21, 0], .46, 0); else R.home(); my.snap = true; } const half = tall ? 18 : 36, lead = phase === 'walk' ? P.dir * (tall ? 2 : 7) : 0, cx = phase === 'walk' || phase === 'study' ? P.x + lead : lerp(P.x, my.stopX, sm(T, 0, 2.4) + (phase === 'sit' ? 1 : 0));
+  { const want = tall ? 'tall' : 'wide'; if (my.cam !== want) { my.cam = want; if (tall) R.focus([P.x, 21, 0], .46, 0); else R.home(); my.snap = true; } const half = tall ? 18 : 36, lead = phase === 'walk' ? P.dir * (tall ? 2 : 7) : 0, cx = phase === 'walk' ? P.x + lead : lerp(P.x, my.stopX, sm(T, 0, 2.4) + (phase === 'sit' ? 1 : 0));
     R.goal.t.x = clamp(cx, -20 + half, my.len + 20 - half) * R.K;
     /* something tall: the view draws back to take it in, keeping the pavement where it was */
-    { const see = phase === 'walk' || phase === 'study' ? sight(R.data.sights, P.x) : null, z = see && see[2] > 1 ? (tall ? 1 + (see[2] - 1) * .5 : see[2]) : 1, g = G.k3.GROUND; if (my.d0 == null || my.snap) { my.d0 = R.goal.d; my.ty0 = R.goal.t.y; my.zoom = z; } my.zoom = lerp(my.zoom, z, 1 - Math.exp(-dt * (phase === 'walk' ? 1.1 : 3))); R.goal.d = my.d0 * my.zoom; R.goal.t.y = g + (my.ty0 - g) * my.zoom; }
+    { const see = phase === 'walk' ? sight(R.data.sights, P.x) : null, z = see && see[2] > 1 ? (tall ? 1 + (see[2] - 1) * .5 : see[2]) : 1, g = G.k3.GROUND; if (my.d0 == null || my.snap) { my.d0 = R.goal.d; my.ty0 = R.goal.t.y; my.zoom = z; } my.zoom = lerp(my.zoom, z, 1 - Math.exp(-dt * (phase === 'walk' ? 1.1 : 3))); R.goal.d = my.d0 * my.zoom; R.goal.t.y = g + (my.ty0 - g) * my.zoom; }
     if (my.snap) { my.snap = false; R.snap(); } }
   hour(clamp(Math.abs(P.x - my.startX) / Math.max(1, my.total), 0, 1) * (R.data.dusk == null ? 1 : R.data.dusk) + (R.data.dusk0 || 0));
   { const sx = Math.round(R.cam.t.x / 2) * 2; if (sx !== my.sunX) { my.sunX = sx; my.v.set(my.from.x, my.from.y * my.up, my.from.z).normalize().multiplyScalar(60); R.sun.target.position.set(sx, G.k3.GROUND, 0); R.sun.position.copy(R.sun.target.position).add(my.v); R.sun.target.updateMatrixWorld(); } }
@@ -154,7 +147,7 @@ function frame(dt) {
   update(Math.min(dt, .05)); R3.frame(dt);
 }
 function open3() {
-  const r = ROUTES[route]; R3 = G.room3.open(r.room, r.lib ? 'The Columbia campus at the end of the afternoon: Butler Library with its columns, the lawns, Low Library and its dome, Uris Hall, and out through the gate to Arts and Crafts on Amsterdam Avenue. Jana and Meher are at a table by the library.' : `${r.name} at sunset, looking across the street as Jana and Meher walk downtown from 116th Street to 34th, past the shops, the corners and the street signs.`);
+  const r = ROUTES[route]; R3 = G.room3.open(r.room, `${r.name} at sunset, looking across the street as Jana and Meher walk downtown from 116th Street to 34th, past the shops, the corners and the street signs.`);
   if (R3) { set3(); layout(); hud(); tone(523, .4, 'sine', .04); tone(659, .5, 'sine', .035, .14); } else if (G.room3.ready(r.room) === false && !G.k3.ok) G.go('map');
 }
 function choose(key) { if (G.music) G.music.set(key ? 'walk_' + ROUTES[key].room.slice(4) : null); if (R3) { R3.close(); R3 = null; } U.end.root.hidden = true; route = key; phase = key ? 'load' : 'choose'; CH.hidden = !!key; stepKey = ''; hud(); if (key) { G.room3.want(ROUTES[key].room); tone(587, .1, 'sine', .05); } else CH.querySelector('button').focus(); }
@@ -163,16 +156,15 @@ function build() {
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; };
   CH = mk('div', 'over sheet'); CH.id = 'walkpick'; const paper = mk('div', 'paper'); paper.append(mk('h2', null, 'A walk at sunset'), mk('p', null, '116th Street down to 34th, talking about everything and anything. Which way tonight?'));
   for (const k of ['r', 'b', 'a']) { const b = mk('button', null, ROUTES[k].name); b.addEventListener('click', () => choose(k)); paper.append(b); }
-  paper.append(mk('p', null, 'Or the library first, for five minutes, and then Arts and Crafts.')); for (const k of ['butler', 'uris']) { const b = mk('button', 'alt', ROUTES[k].name); b.addEventListener('click', () => choose(k)); paper.append(b); }
   CH.append(paper); U.root.append(CH);
-  U.btn.go.addEventListener('click', () => { if (phase === 'study') { if (T >= 5) leaveLibrary(); } else toggle(); }); U.btn.pace.addEventListener('click', () => { P.fast = !P.fast; hud(); tone(P.fast ? 784 : 523, .08, 'sine', .04); });
+  U.btn.go.addEventListener('click', () => { toggle(); }); U.btn.pace.addEventListener('click', () => { P.fast = !P.fast; hud(); tone(P.fast ? 784 : 523, .08, 'sine', .04); });
   U.end.again.addEventListener('click', () => choose(null)); U.end.map.addEventListener('click', () => G.go('map'));
-  addEventListener('keydown', e => { if (!active || !R3 || (e.target && e.target.tagName === 'BUTTON')) return; if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); if (phase === 'study') { if (T >= 5) leaveLibrary(); } else toggle(); } });
+  addEventListener('keydown', e => { if (!active || !R3 || (e.target && e.target.tagName === 'BUTTON')) return; if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); toggle(); } });
 }
 G.scenes.walk = {
   frame, resize: layout,
   enter() { active = true; if (!U && G.room3) build(); if (!U || !G.k3 || !G.k3.ok) { setTimeout(() => G.go('map'), 0); return; } U.show(); choose(null); },
   leave() { active = false; if (U) { U.hide(); CH.hidden = true; } if (R3) { R3.close(); R3 = null; } route = null; phase = 'choose'; },
-  debug: { get R3() { return R3; }, P, choose, toggle, leaveLibrary, get phase() { return phase; }, get kind() { return kind; }, get T() { return T; }, set T(v) { T = v; }, ROUTES }
+  debug: { get R3() { return R3; }, P, choose, toggle, get phase() { return phase; }, get kind() { return kind; }, get T() { return T; }, set T(v) { T = v; }, ROUTES }
 };
 })();

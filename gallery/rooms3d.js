@@ -37,7 +37,7 @@ function want(id) {
   new T3.GLTFLoader().load('world/room-' + id + '.json', gltf => { S.gltf = gltf; S.data = (gltf.parser && gltf.parser.json.extras) || {}; S.state = 'ready'; pump(); }, undefined, () => { S.state = 'missing'; pump(); }); return S;
 }
 function pump() { busy = false; while (queue.length) { const id = queue.shift(); if (!store[id]) { want(id); return; } } }
-function warm() { queue = window.ROOMS.filter(id => !store[id] && !/^walk/.test(id)); if (!busy) pump(); if (G.doll) G.doll.load(); }
+function warm() { queue = window.ROOMS.filter(id => !store[id] && !/^(walk|lib)/.test(id)); if (!busy) pump(); if (G.doll) G.doll.load(); }
 const grad = (a, b) => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; return t; };
 const vec = a => (a && a.isVector3 ? a : new T3.Vector3().fromArray(a));
 

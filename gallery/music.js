@@ -41,7 +41,10 @@ const TUNES = {
   walk_b: { style: 'swing', key: 8, bpm: 126, lead: 'trumpet', comp: 'piano' },
   walk_a: { style: 'bossa', key: 3, bpm: 120, lead: 'flute', comp: 'guitar' },
   walk_r: { style: 'ballad', key: 1, bpm: 70, lead: 'sax', comp: 'rhodes' },
-  walk_c: { style: 'waltz', key: 0, bpm: 138, lead: 'vibes', comp: 'piano' } };
+  lib: { style: 'ballad', key: 5, bpm: 62, lead: 'celesta', comp: 'rhodes' },
+  lib_u: { style: 'bossa', key: 10, bpm: 104, lead: 'vibes', comp: 'guitar' },
+  lib_q: { style: 'waltz', key: 0, bpm: 138, lead: 'vibes', comp: 'piano' },
+  lib_p: { style: 'stride', key: 8, bpm: 132, lead: 'clarinet', comp: 'piano' } };
 
 /* ------------------------------------------------------------------ harmony */
 const QUAL = { maj7: [0, 4, 7, 11, 14], maj9: [0, 4, 7, 11, 14], 6: [0, 4, 7, 9, 14], m7: [0, 3, 7, 10, 14], m9: [0, 3, 7, 10, 14], m6: [0, 3, 7, 9, 14], 7: [0, 4, 7, 10, 14], 9: [0, 4, 7, 10, 14],
