@@ -373,7 +373,10 @@ function frame3(dt) {
   R.named.bag.visible = T.unpack < 1; for (const f of my.food) { const v = clamp(T.unpack * 4 - f.i, 0, 1); f.o.visible = v > 0; f.o.position.copy(f.at); f.o.position.y -= (1 - v) * .75; f.o.scale.setScalar(.55 + .45 * v); }
   for (const em of R.emit('soup', 'steam')) em.on = T.unpack >= 1 ? 1 : 0;
   /* the glasses, on the table or raised; the bottles, standing, carried, or tipped over a glass */
-  for (const who of ['j', 'f']) { const X = my.glass[who], [gx, gy, rot] = glassAt(who); X.g.position.set(X3(gx), UP3(gy), ZA + .45); X.g.rotation.z = -rot; X.fill(T.fill[who]); }
+  for (const who of ['j', 'f']) { const X = my.glass[who], [gx, gy, rot] = glassAt(who); X.g.position.set(X3(gx), UP3(gy), ZA + .45); X.g.rotation.z = -rot; X.fill(T.fill[who]);
+    /* for the toast they lean in to each other, and the glass goes only as far as the arm that holds it */
+    const d = who === 'j' ? 1 : -1, P = my[who], up = lifted(), st = P.state; st.roll = d * .32 * up; st.yaw = Math.PI - d * (.62 + .3 * up); st.expr = up > .3 ? 'joy' : 'smile'; P.mesh.position.x = X3(who === 'j' ? L.jx : L.fx) + d * 2 * up;
+    if (up > .02) { const v = my.v.copy(X.g.position); v.x -= d * .15; v.y += .75; P.within(who === 'j' ? 'R' : 'L', v); X.g.position.set(v.x + d * .15, v.y - .75, v.z); } }
   my.stream.visible = false;
   for (const kind in my.bottle) { const X = my.bottle[kind], held = h && h.kind === kind, lv = 1 - .3 * T.fill[X.who], v = my.v; let rot = 0; if (X.wine) X.wine.scale.y = 2.75 * lv;
     if (held && T.pour) { const gl = T.pour.who === 'j' ? L.gj : L.gf, s = T.pour.side, f = T.fill[T.pour.who]; v.set(X3(gl.x) + s * 3.4, HT + 4.6, ZA + .6); rot = s * 1.95; my.stream.visible = true; my.stream.position.set(X3(gl.x) - s * .27, HT + 3.1, ZA + .6); my.stream.scale.y = 3.1 - 1.2 - 1.04 * f; my.stream.material.color.set(WINE[kind]).convertSRGBToLinear(); }

@@ -194,6 +194,11 @@ Doll.prototype.ik = function (s, target, w) {
   _y.copy(_u).negate(); _z.copy(_f).addScaledVector(_u, -_f.dot(_u)); if (_z.lengthSq() < 1e-6) _z.copy(_x).negate(); _z.normalize(); _x.crossVectors(_y, _z);
   _q.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); A.up.quaternion.slerp(_q, w); A.fo.rotation.x = lerp(A.fo.rotation.x, -Math.acos(clamp(_f.dot(_u), -1, 1)), w);
 };
+/* a place in the room brought in to where this hand can hold it (v is changed and given back) */
+Doll.prototype.within = function (s, v) {
+  const d = this; if (!d.j) return v; const g = d.j, root = d.R.root; g.body.updateWorldMatrix(true, false); _u.copy(g.arm[s].up.position).applyMatrix4(g.body.matrixWorld); root.worldToLocal(_u);
+  const max = (M.ELBOW + M.HAND) * .97 * g.body.getWorldScale(_f).x / root.getWorldScale(_x).x; _v.copy(v).sub(_u); if (_v.length() > max) v.copy(_u).addScaledVector(_v.normalize(), max); return v;
+};
 G.doll = (R, who, o) => new Doll(R, who, o || {});
 G.doll.load = load; G.doll.wear = wear;
 })();

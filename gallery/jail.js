@@ -198,7 +198,7 @@ const MOOD = { innocent: ['pout', 0, -.2, .05], side: ['smirk', .62, 0, 0], tong
 function pose3(R, my, t) {
   const still = G.RM ? 0 : 1, mug = T.ph === 'mug' || T.ph === 'flash', key = mug ? faceOf().id : T.ph === 'free' || T.joy > 0 ? 'free' : T.wob > .3 ? 'oops' : 'cell', [expr, lx, ly, tilt] = MOOD[key];
   for (const who of ['j', 'f']) { const d = my[who], st = d.state, sg = who === 'j' ? -1 : 1; st.expr = expr; st.look = [lx, ly]; st.tilt = -sg * tilt; st.cheer = T.ph === 'free'; st.roll = Math.sin(t * 1.4 + sg) * .02 * still * (T.arrested ? 1 + T.water : 1) + Math.sin(t * 18) * .06 * T.wob * still + (key === 'laugh' ? Math.sin(t * 13 + sg) * .025 * still : 0);
-    d.lift = d.lift == null ? (mug ? 1 : 0) : d.lift + ((mug ? 1 : 0) - d.lift) * .12; d.board.visible = d.lift > .02; d.board.position.set(sg * 4.9, lerp(5, 12.1, d.lift) + (key === 'laugh' ? Math.abs(Math.sin(t * 13 + sg)) * .12 * still : 0), -9.1); d.board.rotation.z = st.roll + sg * .03; st.reach.L = mug ? d.grab.L : null; st.reach.R = mug ? d.grab.R : null; }
+    d.lift = d.lift == null ? (mug ? 1 : 0) : d.lift + ((mug ? 1 : 0) - d.lift) * .12; d.board.visible = d.lift > .02; d.board.position.set(sg * 4.9, lerp(5, 12.1, d.lift) + (key === 'laugh' ? Math.abs(Math.sin(t * 13 + sg)) * .12 * still : 0), -8.3); d.board.rotation.z = st.roll + sg * .03; st.reach.L = mug ? d.grab.L : null; st.reach.R = mug ? d.grab.R : null; }
 }
 /* the photograph is of what the camera saw: that part of the picture, just drawn */
 function print3(R) {

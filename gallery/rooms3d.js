@@ -156,7 +156,8 @@ function Room(id, S) {
       if (a.face) { a.mesh.getWorldPosition(v3); a.mesh.rotation.y = Math.atan2(camera.position.x - v3.x, camera.position.z - v3.z) * (a.o.turn == null ? .6 : a.o.turn); } }
     fx.frame(dt, t, still, R.lamps, GROUND);
     for (let i = says.length - 1; i >= 0; i--) { const s = says[i]; s.t += dt; if (s.t > s.life) { s.el.remove(); says.splice(i, 1); continue; } const w = s.where.mesh ? s.where.mesh.getWorldPosition(v4).setY(v4.y + s.where.o.h * K * (s.where.o.sayY || .95)) : s.where.isObject3D ? s.where.getWorldPosition(v4) : v4.copy(s.where); v3.copy(w).project(camera);
-      s.el.style.opacity = Math.min(1, s.t * 6, (s.life - s.t) * 3); s.el.style.transform = `translate(${((v3.x + 1) / 2 * G.W).toFixed(1)}px,${((1 - v3.y) / 2 * G.H - s.t * 6).toFixed(1)}px) translate(-50%,-100%)`; }
+      let x = (v3.x + 1) / 2 * G.W; if (Math.abs(v3.x) < 1.2) { s.w = s.w || s.el.offsetWidth / 2 + 10; x = clamp(x, s.w, Math.max(s.w, G.W - s.w)); }                 /* kept whole at the sides of a narrow screen */
+      s.el.style.opacity = Math.min(1, s.t * 6, (s.life - s.t) * 3); s.el.style.transform = `translate(${x.toFixed(1)}px,${((1 - v3.y) / 2 * G.H - s.t * 6).toFixed(1)}px) translate(-50%,-100%)`; }
     k3.renderer.shadowMap.needsUpdate = true; if (k3.look) k3.look.render(scene, camera, R.look); else k3.renderer.render(scene, camera);
   };
   R.show = () => { mood(R.mats, R.lamps); R.size(); R.home(); R.snap(); R.keysync(); };

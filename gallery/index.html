@@ -52,6 +52,7 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 /* over a room's 3D set: a tip that follows the pointer, speech bubbles, and unseen buttons for the keyboard */
 #r3over { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #r3tip { position: absolute; left: 0; top: 0; padding: 4px 11px; border-radius: 999px; background: var(--paper); color: var(--ink); font-weight: 700; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 10px rgba(28, 39, 72, .35); }
+@media (max-width: 640px) and (orientation: portrait) { #brush { left: auto !important; right: 12px; top: calc(118px + env(safe-area-inset-top, 0px)) !important; margin-top: 0 !important; } }
 .r3say.zz { background: none; box-shadow: none; color: #f4f1e6; font-size: 18px; font-weight: 800; padding: 0; }
 .r3say { position: absolute; left: 0; top: 0; padding: 6px 13px; border-radius: 16px; background: #fbf3df; color: var(--ink); font-weight: 700; font-size: 14px; max-width: 16em; text-align: center; box-shadow: 0 3px 12px rgba(28, 39, 72, .3); will-change: transform, opacity; }
 #r3keys button { position: absolute; left: 8px; top: 8px; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; pointer-events: auto; }
