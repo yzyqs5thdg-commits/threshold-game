@@ -51,6 +51,42 @@ const mAO = mat(`varying vec2 vUv; uniform highp sampler2D td; uniform mat4 inv;
       occ += max(0., dot(v, n) - .03 * rad - .003 * -p.z) / (dd + r2 * .02) * max(0., 1. - dd / r2); }
     gl_FragColor = vec4(vec3(clamp(1. - occ * rad * .2, 0., 1.)), 1.); }`, { td: { value: null }, inv: { value: new T3.Matrix4() }, px: { value: new T3.Vector2() }, ps: { value: new T3.Vector2() }, rad: { value: .5 } });
 
+/* the hand: the finished picture, drawn over again as if by somebody: in pencil, as a blueprint, in printed dots, on squared paper, as an
+   old film, in thick paint, or in stained glass. The outlines come from the distances (a flat thing has none, however it is seen; an
+   edge or a fold has), and the hand is never quite steady: everything is drawn afresh about eight times a second, so the lines boil.
+   k is how far the drawing has given way to the real thing, each manner in its own way. */
+const HANDS = { pencil: 1, blueprint: 2, print: 3, squares: 4, film: 5, paint: 6, glass: 7 };
+const mHand = mat(`varying vec2 vUv; uniform sampler2D t; uniform highp sampler2D td; uniform vec2 res; uniform float k, seed, time, dep; uniform int mode;
+  float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  vec2 h2(vec2 p) { return vec2(h(p), h(p + 17.3)); }
+  float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
+  float fb(vec2 p) { return vn(p) * .55 + vn(p * 2.1 + 9.) * .29 + vn(p * 4.3 + 3.) * .16; }
+  float lum(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
+  vec3 at(vec2 p) { return texture2D(t, p / res).rgb; }
+  float dz(vec2 p) { return texture2D(td, p / res).x; }
+  float edge(vec2 p, float w) { float e = 0.; if (dep > .5) { float c = dz(p), a = dz(p + vec2(w, 0.)), b = dz(p - vec2(w, 0.)), d = dz(p + vec2(0., w)), f = dz(p - vec2(0., w)); e = smoothstep(.004, .02, (abs(a + b - 2. * c) + abs(d + f - 2. * c)) / max(1e-5, 1. - min(c, min(min(a, b), min(d, f))))); }
+    float l = lum(at(p + vec2(w, 0.))) - lum(at(p - vec2(w, 0.))), m = lum(at(p + vec2(0., w))) - lum(at(p - vec2(0., w))); return max(e, smoothstep(.1, .34, length(vec2(l, m))) * .8); }
+  float hatch(vec2 p, float a, float gap) { float c = cos(a), s = sin(a); vec2 q = vec2(c * p.x + s * p.y, c * p.y - s * p.x); float y = q.y + (vn(q * vec2(.02, .05) / gap * 5. + seed) - .5) * gap * .8; return smoothstep(.62, .3, abs(fract(y / gap) - .5) * 2.4) * (.45 + .55 * vn(vec2(q.x * .08 / gap * 5., floor(y / gap)))); }
+  void main() {
+    vec2 p = vUv * res; float S = max(1., min(res.x, res.y) / 620.), asp = res.x / res.y; vec2 c0 = (vUv - .5) * vec2(max(asp, 1.), max(1. / asp, 1.)); vec3 real = at(p), o = real; float m = 0., rim = 0.;
+    float flood = k * 1.6 - length(c0) * .62 - fb(vUv * vec2(asp, 1.) * 5.) * .62 + .02; m = smoothstep(0., .035, flood) * step(.0001, k); rim = smoothstep(0., .02, flood) * smoothstep(.075, .02, flood) * step(.0001, k);
+    vec2 wob = (vec2(vn(p / (13. * S) + seed * 7.1), vn(p / (13. * S) + 40. + seed * 5.3)) - .5) * 3. * S;
+    if (mode == 1) { vec3 paper = vec3(.972, .948, .895) - .035 * fb(p / (2.2 * S)) - .02 * vn(p / 90.); vec3 col = at(p + wob); float l = lum(col), e = edge(p + wob, 1.1 * S), e2 = edge(p + wob * -1.4 + 1.5 * S, 1.1 * S);
+      float g = hatch(p, .82, 5.5 * S) * smoothstep(.62, .36, l) * .75 + hatch(p, -.7, 6. * S) * smoothstep(.4, .2, l) * .7 + hatch(p, .1, 5. * S) * smoothstep(.24, .1, l) * .7; g = max(g, max(e * (.72 + .28 * vn(p / (3. * S))), e2 * .32)); o = mix(paper, paper * (.55 + .62 * col), .34); o = mix(o, vec3(.2, .2, .27), clamp(g, 0., 1.) * .86); }
+    else if (mode == 2) { vec2 q = p / (26. * S), f = abs(fract(q) - .5), f5 = abs(fract(q / 5.) - .5); float gr = smoothstep(.47, .5, max(f.x, f.y)) * .09 + smoothstep(.49, .5, max(f5.x, f5.y)) * .13, e = edge(p + wob * .35, S), l = lum(real); o = vec3(.075, .24, .5) * (.86 + .22 * fb(p / (60. * S))) + l * vec3(.02, .07, .12) + gr; o = mix(o, vec3(.9, .96, 1.), e * .95); o = mix(o, vec3(.62, .8, .96), hatch(p, .78, 7. * S) * smoothstep(.34, .18, l) * .28);
+      float x = k * 1.12 - .04 - vUv.x + (vUv.y - .5) * .1; m = smoothstep(0., .003, x) * step(.0001, k); rim = 0.; o += vec3(.6, .9, 1.) * smoothstep(.05, 0., abs(x)) * step(.0001, k) * (1. - m); real += vec3(.4, .7, .9) * smoothstep(.03, 0., abs(x)) * step(.0001, k) * step(k, .999); }
+    else if (mode == 3) { float gs = 6.4 * S; vec3 col = at(p); col = pow(col, vec3(.7)); vec3 ink = vec3(1.); for (int i = 0; i < 3; i++) { float a = i == 0 ? .26 : i == 1 ? 1.3 : 0.; float cc = cos(a), ss = sin(a); vec2 q = vec2(cc * p.x + ss * p.y, cc * p.y - ss * p.x) / gs, ce = (floor(q) + .5) * gs; vec2 w = vec2(cc * ce.x - ss * ce.y, cc * ce.y + ss * ce.x); vec3 s = pow(at(w), vec3(.7)); float v = i == 0 ? s.r : i == 1 ? s.g : s.b; float rr = sqrt(clamp(1. - pow(v, .8), 0., 1.)) * .66, d = length(fract(q) - .5), dot_ = smoothstep(rr + .07, rr - .07, d); if (i == 0) ink.r -= dot_ * .92; else if (i == 1) ink.g -= dot_ * .9; else ink.b -= dot_ * .86; }
+      o = mix(ink * vec3(1., .975, .92), floor(col * 6. + .5) / 6., .56); float lz = 0.; if (dep > .5) { vec2 q = p + wob * .4; float w = 1.5 * S, c = dz(q), a = dz(q + vec2(w, 0.)), b = dz(q - vec2(w, 0.)), d = dz(q + vec2(0., w)), f = dz(q - vec2(0., w)); lz = smoothstep(.02, .06, (abs(a + b - 2. * c) + abs(d + f - 2. * c)) / max(1e-5, 1. - min(c, min(min(a, b), min(d, f))))); } o = mix(o, vec3(.09, .07, .13), lz * .92); }
+    else if (mode == 4) { float bs = max(1., floor(mix(5., 1., smoothstep(.1, 1., k))) * S); vec2 ce = (floor(p / bs) + .5) * bs; vec3 col = at(ce); vec2 ij = mod(floor(p / bs), 4.); float b = (mod(ij.x * 2. + ij.y * 3. + floor(ij.x * .5) * 1. + floor(ij.y * .5) * 2., 4.) + mod(ij.x + ij.y, 2.) * 4. + .5) / 8. - .5; float n = mix(9., 40., k); vec3 hot = clamp((col - .5) * 1.12 + .5, 0., 1.); hot = mix(vec3(lum(hot)), hot, 1.25); o = floor(clamp(hot + b / n, 0., 1.) * n + .5) / n; float d0 = dz(ce), d1 = dz(ce + vec2(bs, 0.)), d2 = dz(ce - vec2(0., bs)); if (dep > .5) o *= 1. - .5 * (1. - k) * step(.02, (max(d1, d2) - d0) / max(1e-5, 1. - d0)); m = smoothstep(.93, 1., k); rim = 0.; }
+    else if (mode == 5) { vec2 j = (h2(vec2(seed, 3.)) - .5) * 2.4 * S; float l = lum(at(p + j)); l = smoothstep(.04, .8, l); l += (h(floor(p / S) + seed * 91.) - .5) * .17; float x = h(vec2(floor(seed * 3.), 5.)) * res.x; l += smoothstep(1.4 * S, 0., abs(p.x - x)) * .35 * step(.45, h(vec2(seed, 8.))); l -= smoothstep(7. * S, 5. * S, length(p - h2(vec2(seed, 1.)) * res)) * .5 * step(.6, h(vec2(seed, 2.))); l *= .93 + .1 * h(vec2(seed, 9.)); l *= 1. - .75 * smoothstep(.42, .95, length(c0) * 1.25); o = mix(vec3(.05, .045, .05), vec3(.98, .94, .84), clamp(l, 0., 1.)); m = smoothstep(.05, .95, k); rim = 0.; }
+    else if (mode == 6) { float R0 = 1.7 * S; vec3 best = real; float bv = 1e9; vec2 pp = p + wob * .8; for (int q = 0; q < 4; q++) { vec2 dir = vec2(q == 0 || q == 3 ? 1. : -1., q < 2 ? 1. : -1.); vec3 a = vec3(0.), b = vec3(0.); for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) { vec3 s = at(pp + dir * vec2(float(i), float(j)) * R0); a += s; b += s * s; } a /= 16.; b = abs(b / 16. - a * a); float v = b.r + b.g + b.b; if (v < bv) { bv = v; best = a; } }
+      float l = lum(best), br = fb(vec2(p.x * .9 + p.y * .5, p.y * .22) / (5. * S)) - .5; o = mix(vec3(l), best, 1.28) * (1. + br * .17) + .015; o = mix(o, vec3(.99, .96, .9), smoothstep(.72, .9, fb(p / (9. * S) + 4.)) * .16); }
+    else { float cs = 13. * S; vec2 g = p / cs, i0 = floor(g), bc = vec2(0.); float d1 = 9., d2 = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 ce = i0 + vec2(float(x), float(y)), pt = ce + .12 + .76 * h2(ce); float d = length(g - pt); if (d < d1) { d2 = d1; d1 = d; bc = pt; } else if (d < d2) d2 = d; }
+      vec3 col = at(bc * cs) * .5 + at(bc * cs + cs * .22) * .25 + at(bc * cs - cs * .22) * .25; float l = lum(col), v = h(floor(bc * 7.)); col = mix(vec3(l), col, 1.7) * (.95 + .4 * v) + .05; col *= .84 + .34 * smoothstep(-.6, .7, dot(g - bc, vec2(-.6, .8))) + .12 * fb(p / (7. * S)); col += .13 * smoothstep(.93, 1., sin(time * 1.1 + v * 6.3 + bc.x * .2)); float ld = smoothstep(.17, .08, d2 - d1); o = mix(col, vec3(.06, .05, .08) + .1 * smoothstep(.02, .0, d2 - d1), ld); m = smoothstep(0., .12, k * 1.5 - length(c0) * .7 - v * .5) * step(.0001, k); rim = 0.; }
+    if (k >= .999) { m = 1.; rim = 0.; } o = mix(o, real, m); o *= 1. - rim * .22; gl_FragColor = vec4(o, 1.); }`,
+  { t: { value: null }, td: { value: null }, res: { value: new T3.Vector2() }, k: { value: 0 }, seed: { value: 0 }, time: { value: 0 }, dep: { value: 1 }, mode: { value: 1 } });
+const hand = { mode: 0, k: 1, hold: 0, on(name, k) { hand.mode = HANDS[name] || 0; hand.k = k == null ? 0 : k; hand.scene = null; }, scene: null, at: 0 };
+
 /* under water. For every point of the picture the buffer also knows how far away it is, which is enough to put it back in the
    world, and so: a net of light crawls over whatever is near the surface, colour drains with distance (red first) into the blue
    of the water, and the sun comes down in shafts that the view passes through. */
@@ -82,17 +118,20 @@ function ripple() {
   g.putImageData(im, 0, 0); const t = new T3.CanvasTexture(c); t.wrapS = t.wrapT = T3.RepeatWrapping; t.minFilter = T3.LinearMipmapLinearFilter; t.magFilter = T3.LinearFilter; return t;
 }
 
-let W = 0, H = 0, soft = null, deepT = null, wet = null, aoT = null, halves = [], caust = null, bad = false, deepOK = true; const size = new T3.Vector2(), DEF = { bloom: .24, th: .9, vig: .2, ao: .7, aor: .36 };
+let handT = null, W = 0, H = 0, soft = null, deepT = null, wet = null, aoT = null, halves = [], caust = null, bad = false, deepOK = true; const size = new T3.Vector2(), DEF = { bloom: .24, th: .9, vig: .2, ao: .7, aor: .36 };
 const target = (w, h, o) => { const t = new T3.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), Object.assign({ minFilter: T3.LinearFilter, magFilter: T3.LinearFilter, format: T3.RGBAFormat, depthBuffer: false, stencilBuffer: false }, o)); t.texture.generateMipmaps = false; return t; };
 function fit() {
   r.getDrawingBufferSize(size); if (size.x === W && size.y === H) return; W = size.x; H = size.y;
-  for (const t of [soft, deepT, wet, aoT, ...halves]) if (t) t.dispose();
+  for (const t of [soft, deepT, wet, aoT, handT, ...halves]) if (t) t.dispose(); handT = null;
   soft = new T3.WebGLMultisampleRenderTarget(W, H, { minFilter: T3.LinearFilter, magFilter: T3.LinearFilter, format: T3.RGBAFormat, encoding: T3.sRGBEncoding }); soft.samples = 4; soft.texture.generateMipmaps = false;
   if (deepOK) { soft.depthTexture = new T3.DepthTexture(W, H); soft.depthTexture.type = T3.UnsignedIntType; } aoT = target(Math.ceil(W / 2), Math.ceil(H / 2));      /* smooth edges, for the ordinary case */
   deepT = null; wet = null; halves = []; let w = W, h = H; for (let i = 0; i < 5; i++) { w = Math.ceil(w / 2); h = Math.ceil(h / 2); halves.push(target(w, h)); }
 }
 function render(scene, camera, o) {
   if (bad) { r.setRenderTarget(null); r.render(scene, camera); return; }
+  const drawn = hand.mode && hand.k < 1, now = G.time || 0;
+  if (drawn && hand.hold && hand.scene === scene && r.domElement.width === W && r.domElement.height === H && now >= hand.at && now - hand.at < hand.hold) return;      /* a drawing is made a dozen times a second, not sixty, and stays up in between */
+  if (drawn) { hand.scene = scene; hand.at = now; }
   try {
     o = o || DEF; fit(); const wa = o.water, t = G.time || 0; let src;
     if (wa) {                                                                                          /* a buffer that also keeps distance (it cannot be smoothed as well, but the water hides that) */
@@ -108,7 +147,9 @@ function render(scene, camera, o) {
     const auto = r.autoClear; let u = mBright.uniforms; u.t.value = src; u.px.value.set(1 / W, 1 / H); u.th.value = o.th == null ? DEF.th : o.th; pass(mBright, halves[0]);
     for (let i = 1; i < halves.length; i++) { u = mDown.uniforms; u.t.value = halves[i - 1].texture; u.px.value.set(1 / halves[i - 1].width, 1 / halves[i - 1].height); pass(mDown, halves[i]); }
     r.autoClear = false; for (let i = halves.length - 1; i > 0; i--) { u = mUp.uniforms; u.t.value = halves[i].texture; u.px.value.set(1 / halves[i].width, 1 / halves[i].height); u.k.value = 1; pass(mUp, halves[i - 1]); } r.autoClear = auto;
-    u = mOut.uniforms; u.t.value = src; u.tg.value = halves[0].texture; u.bloom.value = o.bloom == null ? DEF.bloom : o.bloom; u.vig.value = o.vig == null ? DEF.vig : o.vig; u.time.value = G.RM ? 0 : t; u.res.value.set(W, H); pass(mOut, null);
+    u = mOut.uniforms; u.t.value = src; u.tg.value = halves[0].texture; u.bloom.value = o.bloom == null ? DEF.bloom : o.bloom; u.vig.value = o.vig == null ? DEF.vig : o.vig; u.time.value = G.RM ? 0 : t; u.res.value.set(W, H);
+    if (!drawn) { pass(mOut, null); return; }
+    if (!handT) handT = target(W, H); pass(mOut, handT); u = mHand.uniforms; u.t.value = handT.texture; u.td.value = dt || null; u.dep.value = dt ? 1 : 0; u.res.value.set(W, H); u.k.value = hand.k; u.time.value = G.RM ? 0 : t; u.seed.value = G.RM ? 1 : Math.floor(t * 8) % 97 + 1; u.mode.value = hand.mode; pass(mHand, null);
   } catch (err) { bad = true; console.warn('The finishing pass could not be used; scenes are drawn plainly.', err); r.setRenderTarget(null); r.render(scene, camera); }
 }
 /* ------------------------------------------------------------------ under water, the things themselves
@@ -256,5 +297,5 @@ const wetKit = {
   }
 };
 
-k3.look = { render, DEF, wet: wetKit, get on() { return !bad; } };
+k3.look = { render, DEF, hand, HANDS, wet: wetKit, get on() { return !bad; } };
 })();

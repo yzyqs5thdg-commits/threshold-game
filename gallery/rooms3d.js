@@ -126,7 +126,12 @@ function Room(id, S) {
     else if (drag.moved > 6) { cv3.style.cursor = 'grabbing'; tip.hidden = true; goal.th -= dx * .0042; goal.ph -= dy * .003; }
     goal.th = clamp(goal.th, base.th - lim.th, base.th + lim.th); goal.ph = clamp(goal.ph, lim.ph[0], lim.ph[1]); goal.d = clamp(goal.d, fitD * lim.d[0], fitD * lim.d[1]); };
   R.up = e => { const was = drag; ptrs.delete(e.pointerId); if (!ptrs.size) drag = null; if (!was) return; cv3.style.cursor = hover ? 'pointer' : 'grab';
-    if (was.hot) { if (was.hot.drag.end) was.hot.drag.end(was.hot, e); if (was.moved <= 6 && e.type === 'pointerup') fire(was.hot); if (e.pointerType !== 'mouse') hover = null; return; } if (was.moved <= 6 && e.type === 'pointerup') { const h = pick(e); if (h) fire(h); else if (R.miss) R.miss(e); } };
+    if (was.hot) { if (was.hot.drag.end) was.hot.drag.end(was.hot, e); if (was.moved <= 6 && e.type === 'pointerup') fire(was.hot); if (e.pointerType !== 'mouse') hover = null; return; } if (was.moved <= 6 && e.type === 'pointerup') { const h = pick(e); if (h) { fire(h); return; } touch(e); if (R.miss) R.miss(e); } };
+  /* touch one of the friends and she answers; if the other is close by, she often joins in */
+  const near = new T3.Box3(), hit = new T3.Vector3();
+  const touch = e => { aim(e); let best = null, bd = 1e9; for (const p of dolls) { if (!p.j || !seen(p.mesh)) continue; near.setFromObject(p.mesh); if (ray.ray.intersectBox(near, hit)) { const q = hit.distanceTo(camera.position); if (q < bd) { bd = q; best = p; } } } if (!best) return; const n = best.play(); if (!n) return; R.answered(best, n);
+    const o = dolls.find(p => p !== best && p.j && seen(p.mesh) && p.mesh.position.distanceTo(best.mesh.position) < 22); if (o && (n === 'dance' || n === 'hop' || n === 'heart' || Math.random() < .4)) setTimeout(() => { if (cur === R && o.play(n)) R.answered(o, n); }, 260); };
+  R.answered = (p, n) => { const f = p.who === 'j' ? 587 : 494; if (n === 'giggle') [0, .1, .2, .3].forEach((d, i) => G.tone(f * (1.5 - i * .08), .08, 'sine', .03, d)); else [1, 1.25, 1.5].forEach((k, i) => G.tone(f * k, .18, 'sine', .032, i * .07)); p.say.getWorldPosition(hit); if (n === 'heart' || n === 'wave') fx.burst('heart', hit, n === 'heart' ? 9 : 3, .3); else if (n === 'twirl' || n === 'dance' || n === 'hop') fx.burst('confetti', hit, 8, .35); };
   R.wheel = e => { e.preventDefault(); R.zoomed = true; goal.d = clamp(goal.d * Math.exp(clamp(e.deltaY, -120, 120) * .0014), fitD * lim.d[0], fitD * lim.d[1]); };
 
   R.keysync = () => { R.keysDirty = false; keys.textContent = ''; for (const h of hots) { if (!h.tip || !h.on) continue; const b = document.createElement('button'); b.type = 'button'; b.textContent = h.tip; b.addEventListener('focus', () => setHover(h)); b.addEventListener('blur', () => { if (hover === h) setHover(null); }); b.addEventListener('click', () => fire(h)); keys.append(b); } };
@@ -188,13 +193,13 @@ function ui(id, o) {
 }
 
 G.room3 = {
-  want, warm, ui, ready: id => !!(k3.ok && store[id] && store[id].state === 'ready'),
+  want, warm, ui, ready: id => !!(k3.ok && store[id] && store[id].state === 'ready'), coming: id => !!(store[id] && store[id].state === 'loading'),
   /* Put a room's set on show. Comes back empty if it cannot be (then the room paints itself as it always did). */
   open(id, label) {
     const S = store[id]; if (!k3.ok || !S || S.state !== 'ready') { want(id); return null; }
     try { S.room = S.room || new Room(id, S); } catch (err) { S.state = 'missing'; console.warn('The set for ' + id + ' could not be built; the painted room is used.', err); return null; }
     if (cur && cur !== S.room) cur.close(); cur = S.room; cv3.hidden = false; over.hidden = false; G.cv.style.visibility = 'hidden'; cv3.style.cursor = 'grab'; cv3.setAttribute('aria-label', label || 'The room, as a small stage set. What can be tapped is also a button.'); cur.show(); return cur;
   },
-  get cur() { return cur; }, store
+  get cur() { return cur; }, GROUND, store
 };
 })();

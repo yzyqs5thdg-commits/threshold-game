@@ -101,7 +101,7 @@ def hair_down(h, L, wave=1.0, long=1.0):
         V = [cols[i][k] for i in range(NA + 1) for k in range(r0, r1 + 1)]; n = r1 - r0 + 1
         h.raw(m, V, [(i * n + k, (i + 1) * n + k, (i + 1) * n + k + 1, i * n + k + 1) for i in range(NA) for k in range(n - 1)])
     for i in (0, NA):                                                                                                       # the rolled lock that finishes each front edge
-        col = cols[i]; pts = [col[k] for k in (0, 2, 4, 6, 9, 12, 15, 18, 21, rows - 1)]; sweep(h, [(c0, .34), (c1, .64), (c2, 1)] if L is HAIR['j'] else [(c0, .7), (c2, 1)], pts, [.16, .3, .36, .38, .4, .4, .38, .34, .26, .08], flat=.75)
+        col = cols[i]; pts = [col[k] for k in (0, 2, 4, 6, 9, 12, 15, 18, 21, rows - 1)]; sweep(h, [(c0, .34), (c1, .64), (c2, 1)] if L is HAIR['j'] else [(c0, .7), (c2, 1)], pts, [.03, .07, .13, .22, .34, .4, .38, .34, .26, .08], flat=.75)      # it grows out of the sheet: nothing at the parting, or it reads as a hairband
     for i in range(3, NA - 1, 8):                                                                                           # light lying along it
         col = cols[i]; a = -A + 2 * A * i / NA; pts = [(x + math.sin(a) * .05, y + math.cos(a) * .05, z + .03) for x, y, z in (col[k] for k in (2, 4, 6, 8, 11, 14, 17))]
         sweep(h, [(hi, 1)], pts, [.04, .08, .1, .1, .09, .07, .03], seg=5, flat=.5)
@@ -187,7 +187,9 @@ def build():
     b.raw(TOP, V, [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(len(zs) - 1) for i in range(n)])
     patch(b, DARK, -.34, .34, -2.6, 1.5, out=-.12, prof=COAT); put(b, 'coattail')
     b = Build(); band(b, DARK, 4.52, 4.98, out=.1, zs=[4.5, 4.78, 4.98])
-    for sx in (-1, 1): patch(b, DARK, sx * .08, sx * .62, 3.2, 4.6, out=.09, na=3, nz=4, edge=lambda a, z: (a * (.25 + .75 * (z - 3.2) / 1.4) if abs(a) > .3 else a, z))
+    vee = lambda a, z: (a * (.1 + .9 * (z - 3.05) / 1.6), z)
+    patch(b, LEG, -.34, .34, 3.05, 4.65, out=.06, na=4, nz=5, edge=vee)                                                    # a dark top showing in the neck of the coat, and a lapel folded back either side of it
+    for sx in (-1, 1): patch(b, DARK, sx * .27, sx * .68, 3.05, 4.65, out=.11, na=3, nz=5, edge=vee)
     with b.at(0, 0, 0, sy=SY): b.torus(DARK, 0, 0, 1.62, 1.5, .13, 22, 5)
     b.box(mt(GOLD), .0, -1.2, 1.47, .42, .1, .3, bev=.03, seg=1); put(b, 'collar_f')
     b = Build(); band(b, TRIM, 4.5, 5.0, out=.12, zs=[4.46, 4.74, 5.0])

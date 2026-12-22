@@ -1256,8 +1256,10 @@ const scenes = {
 function show(name, opts) { if (scene) scene.leave(); else { hudEl.hidden = true; titleEl.hidden = true; } scene = scenes[name]; sceneName = name; scene.enter(opts || {}); if (G.music) G.music.scene(name); try { location.hash = name; } catch (e) { /* the hash is a convenience */ } }
 function go(name, opts) {
   if (switching || !scenes[name] || scene === scenes[name]) return;
-  switching = true; fade.classList.add('on');
-  setTimeout(() => { try { show(name, opts); } finally { fade.classList.remove('on'); switching = false; } }, 640);        /* whatever the place does on the way in, the page is never left faded out and deaf */
+  switching = true; const swap = () => { try { show(name, opts); if (G.arrive) G.arrive.set(name); } finally { fade.classList.remove('on'); switching = false; } };        /* whatever the place does on the way in, the page is never left covered up and deaf */
+  /* every place has a crossing of its own (wipe.js); a plain fade for anyone who has asked for less movement */
+  if (G.wipe && !RM) { if (G.room3) G.room3.want(name); G.wipe.run(name, swap, () => !G.room3 || !G.room3.coming(name)); return; }
+  fade.classList.add('on'); setTimeout(() => { swap(); if (G.arrive) G.arrive.go(); }, 640);
 }
 
 function start(data) {
@@ -1314,6 +1316,7 @@ const G = window.G = {
 <script src="puntacana.js"></script>
 <script src="walk.js"></script>
 <script src="lib.js"></script>
+<script src="wipe.js"></script>
 <script src="music.js"></script>
 <script src="map.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
@@ -1324,4 +1327,5 @@ const G = window.G = {
 <script src="world/rooms.js"></script>
 <script src="people3d.js"></script>
 <script src="rooms3d.js"></script>
+<script src="arrive.js"></script>
 <script>window.G.boot();</script>

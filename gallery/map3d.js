@@ -79,7 +79,7 @@ function creased(geo, deg) {
 /* Paint for the surfaces, worked out from where each point is in the world: grain everywhere, shade gathering towards the ground,
    and courses of brick, roof tiles, planks, paving and thatch where the material calls for them. A material's name says what it is
    ('brick_a85a44'): the part before the underscore picks the paint, and for a few (glass, bulbs, neon, flags) how it behaves. */
-const TIME = { value: 0 }, NIGHT = { value: 0 }, GRAIN = { value: null }, LOOKO = { bloom: .24, th: .86, vig: .18, ao: .75, aor: .3 }; let ENV = null;
+const TIME = { value: 0 }, POP = { value: 1 }, POPC = { value: new T3.Vector4(0, 0, 10, 0) }, NIGHT = { value: 0 }, GRAIN = { value: null }, LOOKO = { bloom: .24, th: .86, vig: .18, ao: .75, aor: .3 }; let ENV = null;
 const LOOK = { metal: 'Metal', plain: 'Plain', brick: 'Brick', tile: 'Tile', plank: 'Plank', stone: 'Stone', leaf: 'Leaf', land: 'Land', shingle: 'Shingle', stucco: 'Stucco', pave: 'Pave', check: 'Check', thatch: 'Thatch', bark: 'Bark', grass: 'Grass', glass: 'Glass', glassd: 'Glass', curtain: 'Curtain', water: 'Water', sand: 'Stucco' };
 const EMIS = { curtain: 'Curtain', bulb: 'Bulb', neon: 'Neon' };
 const kindOf = m => (m.name === 'land' ? 'land' : m.name.split('_')[0] || 'plain');
@@ -144,12 +144,20 @@ vec3 lookLand(vec3 p, vec3 c){
 /* the surface tipped by its grain and by whatever stands out of it (bricks from their mortar, planks from their gaps) */
 vec3 relief(vec3 vpos, vec3 n, vec3 wp){ float keep = uDet * smoothstep(.09, .02, length(fwidth(wp))); n = normalize(n + (viewMatrix * vec4(lkB, 0.)).xyz * keep);
   vec2 dH = vec2(dFdx(lkH), dFdy(lkH)) * keep; vec3 sx = dFdx(vpos), sy = dFdy(vpos), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * (gl_FrontFacing ? 1. : -1.); return normalize(abs(det) * n - sign(det) * (dH.x * r1 + dH.y * r2)); }`;
+/* a pop-up book: a place can stand itself up out of the floor, the middle first, each part a little too far and then back.
+   uPop is how far along, uPopC the middle (x, z), how far out it reaches, and the height of the floor. */
+const POPUP = `
+#if __VERSION__ >= 300
+  if (uPop < 1.) { vec4 pw = modelMatrix * vec4(transformed, 1.); vec2 pd = pw.xz - uPopC.xy; float pq = clamp((uPop * 1.75 - length(pd) / uPopC.z) / .75, 0., 1.), pb = pq - 1., pe = pq <= 0. ? 0. : 1. + 3.1 * pb * pb * pb + 2.1 * pb * pb, pa = (1. - pq) * (1. - pq) * .7, pc = cos(pa), ps = sin(pa);
+    if (pw.y > uPopC.w) pw.y = uPopC.w + (pw.y - uPopC.w) * max(.004, pe); pw.xz = uPopC.xy + mat2(pc, ps, -ps, pc) * pd * (.35 + .65 * min(1., pe)); transformed = (inverse(modelMatrix) * pw).xyz; }
+#endif
+`;
 function dress(m) {
   const kind = m.userData.kind || (m.userData.kind = kindOf(m)), look = LOOK[kind] || 'Plain', em = EMIS[kind], det = m.userData.det || (m.userData.det = { value: 1 });
   const cloth = kind === 'flag' ? 'transformed.z += sin(transformed.x * .9 - uTime * 5. + modelMatrix[3].x * 3.) * .1 * transformed.x;' : kind === 'hang' ? 'transformed.z += sin(transformed.x * .5 + uTime * 2.4 + modelMatrix[3].x) * .14 * max(0., -transformed.y);' : kind === 'sway' ? 'transformed.z += sin(transformed.x * .55 + uTime * 2.6 + modelMatrix[3].z) * .22;' : kind === 'leaf' ? 'float lw = uTime * 2.3 + dot(position, vec3(.83, .57, .71)) + modelMatrix[3].x * 7.; transformed += uSway * vec3(sin(lw) + .6 * sin(uTime * .9 + modelMatrix[3].x * 3. + position.y * .05), .5 * cos(lw * 1.31), cos(lw * .77));' : '';
   m.extensions = { derivatives: true };
-  m.onBeforeCompile = sh => { sh.uniforms.uTime = TIME; sh.uniforms.uNight = NIGHT; sh.uniforms.uGrain = GRAIN; sh.uniforms.uDet = det; sh.uniforms.uSway = m.userData.sway || (m.userData.sway = { value: 0 });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime, uSway;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + cloth).replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  m.onBeforeCompile = sh => { sh.uniforms.uTime = TIME; sh.uniforms.uPop = POP; sh.uniforms.uPopC = POPC; sh.uniforms.uNight = NIGHT; sh.uniforms.uGrain = GRAIN; sh.uniforms.uDet = det; sh.uniforms.uSway = m.userData.sway || (m.userData.sway = { value: 0 });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime, uSway, uPop; uniform vec4 uPopC;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + cloth + POPUP).replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\n#define GROUND ' + (W.top * K).toFixed(3) + '\n#define SEALINE ' + ((W.sea + .62) * K).toFixed(4) + '\n' + GLSL).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = look' + look + '(vWp, diffuseColor.rgb);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * mix(1., lkR, uDet), .06, 1.);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = relief(-vViewPosition, normal, vWp);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (em ? 'totalEmissiveRadiance *= emis' + em + '(vWp);' : '')); };
@@ -513,5 +521,5 @@ try {
     if (outer && usingFlat) { usingFlat = false; flat.leave(); enter3(null); } if (G.room3) G.room3.warm(); }, undefined, () => { failed = true; if (G.room3) G.room3.warm(); });
 } catch (err) { failed = true; lost = true; }
 /* what the rooms share with the map (rooms3d.js): the one renderer and canvas, the paint, and the particles */
-G.k3 = { T3, K, C, W, GROUND: W.top * K, creased, adopt, dress, gather, mood, makeFx, TIME, NIGHT, GRAIN, cv3, get renderer() { return renderer; }, get ok() { return !!renderer && !lost; }, get ratio() { return ratio; } };
+G.k3 = { T3, K, C, W, GROUND: W.top * K, creased, adopt, dress, gather, mood, makeFx, TIME, POP, POPC, NIGHT, GRAIN, cv3, get renderer() { return renderer; }, get ok() { return !!renderer && !lost; }, get ratio() { return ratio; } };
 })();
