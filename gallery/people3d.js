@@ -26,7 +26,7 @@ function tint(base, hex) {
   const key = base.uuid + hex; let m = tints.get(key); if (m) return m;
   m = base.clone(); m.userData = { kind: base.userData.kind, det }; m.color.set(hex).convertSRGBToLinear(); m.userData.c0 = m.color.clone(); k3.dress(m); m.needsUpdate = true; tints.set(key, m); return m;
 }
-const shade = (hex, k) => '#' + new T3.Color(hex).multiplyScalar(k).getHexString(), light = (hex, k) => '#' + new T3.Color(hex).lerp(new T3.Color('#ffffff'), k).getHexString();
+const light = (hex, k) => '#' + new T3.Color(hex).lerp(new T3.Color('#ffffff'), k).getHexString();
 /* one part of the model, in these colours */
 function part(name, col) {
   const o = P[name].clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
@@ -40,7 +40,7 @@ function wear(who, st) {
 }
 
 function Doll(R, who, o) {
-  const d = this, st = d.state = Object.assign({ dir: 1, walk: 0, phase: who === 'f' ? 1.4 : 0 }, o.state), h = o.h || 17; d.who = who; d.o = { h, sayY: o.sayY || 1.0, turn: o.turn }; d.R = R;
+  const d = this; d.state = Object.assign({ dir: 1, walk: 0, phase: who === 'f' ? 1.4 : 0 }, o.state); const h = o.h || 17; d.who = who; d.o = { h, sayY: o.sayY || 1.0, turn: o.turn }; d.R = R;
   const root = d.mesh = new T3.Group(); root.position.copy(o.at && o.at.isVector3 ? o.at : new T3.Vector3().fromArray(o.at || [0, 0, 0])); root.rotation.order = 'YXZ'; (o.parent || R.root).add(root);
   d.grip = { L: new T3.Object3D(), R: new T3.Object3D() }; d.tgt = { L: new T3.Vector3(), R: new T3.Vector3() }; d.head = new T3.Group(); d.say = new T3.Object3D(); d.key = ''; d.j = null; d.fkey = ''; d.cur = null; d.v = new T3.Vector3();
   if (state === 'ready') d.build(); else { waiting.push(() => d.build()); load(); }

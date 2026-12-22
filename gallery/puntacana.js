@@ -107,7 +107,7 @@ function set3() {
   /* evening: a warm lamp at the foot of each near palm */
   my.lamps = []; for (let i = 0; i < 4; i++) { const at = R.at('lamp' + i); if (!at) continue; const p = new T3.PointLight(C('#ffb060'), 0, 7.5, 1.6); p.position.copy(R.world([at.x, at.y + 5, at.z])); R.scene.add(p); my.lamps.push(p); }
   my.far = [...R.mats].filter(m => /^lit_/.test(m.name)); my.len = R.sun.position.length(); my.fill = R.hemi.intensity; my.key = R.sun.intensity; my.c = new T3.Color(); my.c2 = new T3.Color(); my.v = new T3.Vector3(); my.m = new T3.Vector3(); my.applied = -1;
-  my.tint = []; my.pics = ITEMS.map(c => R.frames[c.id]).filter(Boolean);
+  my.pics = ITEMS.map(c => R.frames[c.id]).filter(Boolean);
 }
 /* everything that depends on the hour */
 function hour(n) {
@@ -118,7 +118,7 @@ function hour(n) {
   R.sun.position.copy(my.v).multiplyScalar(my.len); R.sun.position.y += G.k3.GROUND; R.sun.color.copy(C(LIT.sun[0])).lerp(my.c2.copy(C(LIT.sun[1])), n); R.sun.intensity = my.key * lerp(1, .34, e);
   R.hemi.color.copy(C(LIT.sky[0])).lerp(my.c2.copy(C(LIT.sky[1])), n); R.hemi.groundColor.copy(C(LIT.ground[0])).lerp(my.c2.copy(C(LIT.ground[1])), n); R.hemi.intensity = my.fill * lerp(1, .5, e);
   R.relight(e); for (const m of my.far) { m.emissiveIntensity = lerp(.92, .1, e); } for (const p of my.lamps) p.intensity = e * 1.5;
-  for (const a of my.tint) a.mesh.material.color.copy(C('#ffffff')).lerp(my.c2.copy(C('#a9a6c4')), e); for (const f of my.pics) if (f.tex) f.mesh.material.color.copy(C('#f4f4f4')).lerp(my.c2.copy(C('#c9c4c8')), e);
+  for (const f of my.pics) if (f.tex) f.mesh.material.color.copy(C('#f4f4f4')).lerp(my.c2.copy(C('#c9c4c8')), e);
   R.look.bloom = lerp(.28, .5, e); R.look.th = lerp(.88, .8, e); my.wetAt.value = .9;
 }
 function update(dt) {

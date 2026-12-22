@@ -2,12 +2,12 @@
    The photographs are not in the repository, so requests for media/ come back 404; nothing here depends on them. */
 'use strict';
 const { chromium } = require('playwright'), fs = require('fs'), http = require('http'), path = require('path');
-const ROOT = path.join(__dirname, '..', 'gallery') + path.sep;
+const ROOT = path.resolve(process.env.GALLERY_DIR || path.join(__dirname, '..', 'gallery')) + path.sep;      /* GALLERY_DIR: another copy of the gallery, say an older checkout */
 const THREE = process.env.THREE_DIR || path.dirname(require.resolve('three/package.json'));
 const CDN = 'https://cdn.jsdelivr.net/npm/three@0.128.0/';
 const TYPES = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html' };
 
-exports.open = async ({ scene = 'map', size = [1280, 720], touch = false } = {}) => {
+exports.open = async ({ scene = 'map', size = [800, 450], touch = false } = {}) => {
   const page0 = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:14px system-ui}[hidden]{display:none!important}</style></head><body>' + fs.readFileSync(ROOT + 'index.html', 'utf8') + '</body></html>';
   const server = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end(page0); }
@@ -19,7 +19,10 @@ exports.open = async ({ scene = 'map', size = [1280, 720], touch = false } = {})
   const page = await (await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch })).newPage();
   await page.route(CDN + '**', rt => rt.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(THREE, rt.request().url().slice(CDN.length))) }));
   await page.route('https://fonts.googleapis.com/**', rt => rt.fulfill({ status: 200, contentType: 'text/css', body: '' }));
-  const errors = []; page.on('pageerror', e => errors.push(e.message + ' @ ' + ((e.stack || '').split('\n')[1] || '').trim().replace(/https?:\/\/localhost:\d+\//, '')));
+  /* script errors, thrown or reported (the frame loop reports a place whose frame fails, and carries on); a missing photograph is neither */
+  const errors = []; page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); });
+  page.on('pageerror', e => errors.push(e.message + ' @ ' + ((e.stack || '').split('\n')[1] || '').trim().replace(/https?:\/\/localhost:\d+\//, '')));
+  let peopleIn = false; page.on('requestfinished', q => { if (/world\/people\.json/.test(q.url())) peopleIn = true; });
   await page.goto(`http://localhost:${server.address().port}/#${scene}`);
 
   /* poll in the page until f is true; rendering is in software here, so everything is slow and nothing is timed tightly */
@@ -32,5 +35,9 @@ exports.open = async ({ scene = 'map', size = [1280, 720], touch = false } = {})
   const hot = (id, name, n = 0) => page.evaluate(([id, name, n]) => { const R = G.scenes[id].debug.R3, h = R && R.hots.filter(h => h.name === name)[n]; if (!h) return null;
     const v = new R.T3.Vector3(); h.proxy.getWorldPosition(v); v.project(R.camera); const r = G.k3.cv3.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, on: h.on }; }, [id, name, n]);
   const tap = (x, y) => touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
-  return { page, errors, until, ticking, room, go, hot, tap, close: async () => { await browser.close(); server.close(); } };
+  /* the two dolls' model fetched and built: what a visitor who has been anywhere at all already has by the time she opens a room */
+  const dolls = async (ms = 30000) => { await page.evaluate(() => G.doll.load()); const t = Date.now(); while (!peopleIn && Date.now() - t < ms) await page.waitForTimeout(200); await page.waitForTimeout(400); return peopleIn; };
+  /* run a place's frames by hand, so that a test does not wait on the speed of software rendering */
+  const frames = (id, n, dt = .05) => page.evaluate(([id, n, dt]) => { for (let i = 0; i < n; i++) G.scenes[id].frame(dt); }, [id, n, dt]);
+  return { page, errors, until, ticking, room, go, hot, tap, dolls, frames, close: async () => { await browser.close(); server.close(); } };
 };

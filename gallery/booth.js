@@ -503,13 +503,13 @@ function set3() {
   if (my.made) { mine3(); return; } my.made = true;
   ITEMS.forEach((s, i) => { if (i === MET) R.hang('met', 'media/pb_met.jpg', { tap: () => { if (!busy()) act(MET); }, tip: 'Look closer' }); else R.hang('s_' + s.id, `media/pb_${s.id}.jpg`, { tap: () => { if (!busy()) act(i); }, tip: 'Watch it happen again' }); });
   { const d = dims(100), c = document.createElement('canvas'); c.width = Math.round(d.W * 2.6); c.height = Math.round(d.H * 2.6); my.mine = { c, g: c.getContext('2d') }; my.mine.fr = R.hang('mine', c, { tap: () => { if (!busy() && last) act('mine'); }, tip: 'Your newest strip' }); }
-  my.f = R.person('f', { at: R.at('pf').toArray(), h: 17.4, state: { dir: 1, outfit: 'coat' } }); my.j = R.person('j', { at: R.at('pj').toArray(), h: 18, state: { dir: 1, outfit: 'coat' } });
-  for (const a of [my.f, my.j]) a.mesh.material.transparent = true;
+  my.door = R.at('door');
+  my.pair = [['f', 'pf', 17.4, -.9, 1.4], ['j', 'pj', 18, 1.1, 0]].map(([who, at, h, dx, ph]) => { const from = R.at(at); return { from, dx, ph, doll: R.person(who, { at: from.toArray(), h, state: { dir: 1, outfit: 'coat' } }) }; });
   mine3();
 }
 function frame3(dt) {
-  const R = R3, my = R.my, tall = G.H > G.W * 1.05, k = walk ? sm(clamp(walk.u, 0, 1)) : 0, al = walk ? clamp((1 - walk.u) * 3.2, 0, 1) : 1, door = R.at('door');
-  for (const [a, name, dx, ph] of [[my.f, 'pf', -.9, 1.4], [my.j, 'pj', 1.1, 0]]) { const p = R.at(name); a.mesh.position.set(lerp(p.x, door.x + dx, k), 0, lerp(p.z, door.z - 1, k)); a.state.walk = walk ? 1 : 0; a.state.phase = (walk ? walk.u * 9 : 0) + ph; a.mesh.material.opacity = al; a.mesh.visible = al > .03; }
+  const R = R3, my = R.my, tall = G.H > G.W * 1.05, k = walk ? sm(clamp(walk.u, 0, 1)) : 0, door = my.door;
+  for (const { doll, from, dx, ph } of my.pair) { doll.mesh.position.set(lerp(from.x, door.x + dx, k), 0, lerp(from.z, door.z - 1, k)); doll.state.walk = walk ? 1 : 0; doll.state.phase = (walk ? walk.u * 9 : 0) + ph; }
   { const m = R.mover('curtain'); if (m) m.boost = walk ? 1 : 0; }
   { const want = tall ? 't' : 'w'; if (my.cam !== want) { my.cam = want; if (tall) R.focus([-2, 17, 0], .8, 0); else R.home(); R.snap(); } }
   R.frame(dt);

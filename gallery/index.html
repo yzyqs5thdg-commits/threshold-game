@@ -1071,9 +1071,11 @@ function drawCat(g, x, y, face) {
 }
 
 function loop(now) {
-  const dt = Math.min(.05, (now - (loop.t || now)) / 1000); loop.t = now; time += dt;
-  if (SP && scene) scene.frame(dt);
   requestAnimationFrame(loop);
+  const dt = Math.min(.05, (now - (loop.t || now)) / 1000); loop.t = now; time += dt;
+  if (!SP || !scene) return;
+  /* one place going wrong must not stop the frames for every place after it: say so once, and keep going */
+  try { scene.frame(dt); } catch (e) { if (loop.bad !== scene) { loop.bad = scene; console.error(`${sceneName}: its frame failed`, e); } }
 }
 /* the paper finish every scene ends with: mottle, grain and a soft vignette */
 function paper(g, v = .34) {
@@ -1255,7 +1257,7 @@ function show(name, opts) { if (scene) scene.leave(); else { hudEl.hidden = true
 function go(name, opts) {
   if (switching || !scenes[name] || scene === scenes[name]) return;
   switching = true; fade.classList.add('on');
-  setTimeout(() => { show(name, opts); fade.classList.remove('on'); switching = false; }, 640);
+  setTimeout(() => { try { show(name, opts); } finally { fade.classList.remove('on'); switching = false; } }, 640);        /* whatever the place does on the way in, the page is never left faded out and deaf */
 }
 
 function start(data) {
