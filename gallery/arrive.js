@@ -15,25 +15,29 @@ const HOW = {
   puntacana: { hand: ['print', .7, 1.8] }, walk: { hand: ['film', .7, 2] }, lib: { hand: ['pencil', .8, 2.2] }
 };
 const HOLD = { pencil: .084, blueprint: 0, print: .084, squares: .067, film: .055, paint: .1, glass: 0 }, ORDER = ['pencil', 'paint', 'print', 'film', 'glass', 'squares', 'blueprint'];
-let kept = -1, run = null, ticking = false, held = false;                         /* kept: the hand she has chosen to keep everything in */
+const seenOnce = new Set(); let kept = -1, run = null, ticking = false, held = false;                         /* kept: the hand she has chosen to keep everything in */
 addEventListener('pointerdown', () => { held = true; }, true); for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { held = false; }, true);
 const live = () => hand.mode && hand.k < 1;
-function tick() {
-  const now = performance.now(), dt = Math.min(.05, (now - tick.last) / 1000); tick.last = now; let on = false;
+function tick(now) {
+  const dt = tick.last ? Math.min(.05, (now - tick.last) / 1000) : 0; tick.last = now; let on = false;
   if (run) { on = true; if (!run.wait) { run.t += dt; const [pre, len] = run.span; run.at(clamp((run.t - pre) / len, 0, 1)); if (run.t >= pre + len) { const r = run; run = null; if (r.end) r.end(); } } }
   if (live()) { on = true; hand.hold = held ? .04 : HOLD[ORDER.find(k => L.HANDS[k] === hand.mode)] || 0; }
   if (on || run) requestAnimationFrame(tick); else ticking = false;
 }
-const start = r => { run = r; r.t = 0; if (!ticking) { ticking = true; tick.last = performance.now(); requestAnimationFrame(tick); } };
+const start = r => { run = r; r.t = 0; if (!ticking) { ticking = true; tick.last = 0; requestAnimationFrame(tick); } };
 const plain = () => { hand.mode = 0; hand.k = 1; k3.POP.value = 1; };
 /* the place has changed, behind the crossing: put it in the state it arrives in */
 function set(id) {
-  run = null; k3.POP.value = 1; const how = HOW[id], R = G.room3 && G.room3.cur, has = id === 'map' ? !!k3.ok : !!R; btn.hidden = !has || !L.on; if (!has || !L.on) { plain(); return; }
+  run = null; k3.POP.value = 1; const how = HOW[id], R = G.room3 && G.room3.cur, has = id === 'map' ? !!k3.ok : !!R; seen(); if (!has || !L.on) { plain(); return; }
   if (kept >= 0) { hand.on(ORDER[kept], 0); start({ wait: true, span: [0, 1], at() {} }); return; }
-  plain(); if (!how || G.RM) return;
-  if (how.pop && R) { const b = new k3.T3.Box3().setFromObject(R.root), s = b.getSize(new k3.T3.Vector3()), c = b.getCenter(new k3.T3.Vector3()); k3.POPC.value.set(c.x, c.z, Math.min(16, Math.hypot(s.x, s.z) / 2), G.room3.GROUND + .01); k3.POP.value = 0; start({ wait: true, span: [.1, how.pop], at(k) { k3.POP.value = k; }, end() { k3.POP.value = 1; } }); }
-  else if (how.hand) { hand.on(how.hand[0], 0); start({ wait: true, span: how.hand.slice(1), at(k) { hand.k = k * k * (3 - 2 * k) * .999; }, end: plain }); }
+  plain(); if (!how || G.RM) return; const been = seenOnce.has(id) ? .55 : 1; seenOnce.add(id);        /* the second time round it is quicker about it */
+  if (how.pop && R) { const b = new k3.T3.Box3().setFromObject(R.root), s = b.getSize(new k3.T3.Vector3()), c = b.getCenter(new k3.T3.Vector3()); k3.POPC.value.set(c.x, c.z, Math.min(16, Math.hypot(s.x, s.z) / 2), G.room3.GROUND + .01); k3.POP.value = 0; start({ wait: true, span: [.1, how.pop * (been + 1) / 2], at(k) { k3.POP.value = k; }, end() { k3.POP.value = 1; } }); }
+  else if (how.hand) { hand.on(how.hand[0], 0); start({ wait: true, span: how.hand.slice(1).map(q => q * been), at(k) { hand.k = k * k * (3 - 2 * k) * .999; }, end: plain }); }
 }
+/* the brush is there wherever there is a model to draw */
+const seen = () => { btn.hidden = !L.on || !((G.room3 && G.room3.cur) || (G.started && !k3.cv3.hidden)); };
+/* the opening (film.js) leaves the island as a drawing, until she opens the map */
+const sketch = () => { hand.on('pencil', 0); start({ wait: true, span: [.1, 2.4], at(k) { hand.k = k * k * (3 - 2 * k) * .999; }, end: plain }); };
 /* …and the crossing begins to lift: let it happen */
 const go = () => { if (run) run.wait = false; };
 if (G.wipe) G.wipe.run.opened = go;
@@ -48,5 +52,6 @@ btn.addEventListener('click', () => {
   if (was && !G.RM) { const k0 = hand.k; start({ span: [0, kept < 0 ? 1.1 : .45], at(k) { hand.k = (k0 + (1 - k0) * k) * .999; }, end: on }); } else on();
 });
 btn.firstChild.style.transition = 'transform .4s cubic-bezier(.3,1.6,.5,1)';
-G.arrive = { set, go, HOW, ORDER, get kept() { return kept; } };
+setInterval(seen, 700);
+G.arrive = { set, go, sketch, HOW, ORDER, get kept() { return kept; } };
 })();

@@ -75,7 +75,7 @@ function layout() {
   S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; const wide = VW >= 760, top = wide ? 70 : 104, ph = wide ? Math.min(VH * .56, 400) : Math.min((VW - 24) * .75, VH * .36), pw = ph * 4 / 3, px = wide ? Math.max(16, Math.min((VW - pw) / 2, VW - pw - 24 - 310 / S)) : (VW - pw) / 2, floor = top + ph, wall = wide && px > 190;
   L = { wide, top, px, py: top, pw, ph, floor, my: floor + (wide ? 44 : 50), mw: Math.min(pw - 20, 400), wall, sheet: wall ? { x: Math.max(18, px - 250), y: top + 16, w: Math.min(226, px - 36), h: 210 } : { x: Math.max(14, px - 6), y: floor + (wide ? 34 : 126), w: wide ? 250 : VW * .6, h: 158 }, bird: wide ? [px + pw + Math.min(150, (VW - px - pw) / 2), floor + 158, 1.25] : [VW - 40, floor + 8, .72] };
   { const gr = $('jlgrid'), left = wide ? (px + pw + 24) * S : 12, gt = wide ? (top - 6) * S : (floor + 18) * S, rowH = wide ? clamp(((ph + 10) * S - 18) / 4, 60, 108) : clamp((G.H - gt - 84 - 18) / 4, 54, 98); gr.style.left = left + 'px'; gr.style.top = gt + 'px'; gr.style.width = (wide ? G.W - left - 16 : G.W - 24) + 'px'; gr.style.gridAutoRows = rowH + 'px'; }
-  SPR = { room: R3 ? null : G.spr(VW, VH, drawRoom, clamp(S * G.DPR, 1, 2.5)) }; if (T && T.mug) T.mug = mugSprite();
+  SPR = { room: R3 ? null : G.spr(VW, VH, drawRoom, clamp(S * G.DPR, 1, 2.5)) }; if (T && T.mug && !R3) T.mug = mugSprite();
   if (R3) { const land = G.W > G.H * 1.1, gr = $('jlgrid'), left = land ? Math.round(Math.max(G.W * .56, G.W - 620)) : 12, gt = land ? 66 : Math.round(G.H * .46), rowH = land ? clamp((G.H - gt - 96 - 18) / 4, 56, 108) : clamp((G.H - gt - 84 - 18) / 4, 50, 98);
     gr.style.left = left + 'px'; gr.style.top = gt + 'px'; gr.style.width = (land ? G.W - left - 16 : G.W - 24) + 'px'; gr.style.gridAutoRows = rowH + 'px'; R3.my.fit = { land, r: G.W - left + 4, b: G.H - gt + 2 }; R3.inset = { l: 0, t: land ? 40 : 92, r: 0, b: land ? 64 : 96 }; R3.size(); }
   $('jlui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
@@ -137,7 +137,7 @@ function setStep() {
   $('jlfaces').hidden = p !== 'mug'; $('jlwater').hidden = p !== 'cell'; $('jldo').hidden = p !== 'mug'; $('jlwater').textContent = `Drink water for a peek (${T.water} left)`; $('jlwater').disabled = !T.water || T.peek > 0;
   for (const b of document.querySelectorAll('#jlfaces button')) b.setAttribute('aria-pressed', b.dataset.face === T.face);
 }
-function act() { if (T.ph !== 'mug') return; touched = true; T.ph = 'flash'; T.t = 0; flash = 1.25; tone(1568, .05, 'square', .05); tone(220, .12, 'triangle', .07, .03); T.mug = mugSprite(); setStep(); }
+function act() { if (T.ph !== 'mug') return; touched = true; T.ph = 'flash'; T.t = 0; flash = 1.25; tone(1568, .05, 'square', .05); tone(220, .12, 'triangle', .07, .03); if (R3) R3.my.shoot = true; else T.mug = mugSprite(); setStep(); }
 function flip(i) {
   if (T.ph !== 'cell' || T.lock > 0 || T.peek > 0) return; const c = T.cards[i]; if (!c || c.up || c.done) return; c.up = true; T.pick.push(c); tone(620 + T.pick.length * 120, .07, 'sine', .05);
   if (T.pick.length === 2) { const [a, b] = T.pick, q = a.side ? b : a, e = a.side ? a : b;
@@ -159,12 +159,11 @@ function update(dt) {
   for (const q of parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 220 * dt; } parts = parts.filter(q => q.life > 0);
 }
 /* ------------------------------------------------------------------ the same jail as a stage set (rooms3d.js)
-   The model is the room; this adds what the game changes: the pair behind the ledge (painted as ever, on a cut-out),
+   The model is the room; this adds what the game changes: the pair behind the ledge,
    the bars sliding shut, the charge sheet on its stand, the flash, and the guard waking. */
 let R3 = null, touched = false;
-function pair3(g, w, h, t) {
-  const still = G.RM ? 0 : 1, mug = T.ph === 'mug' || T.ph === 'flash', P = mug ? faceOf().P : T.ph === 'free' || T.joy > 0 ? FREE : T.wob > .3 ? OOPS : CELL, sway = Math.sin(t * 1.4) * .012 * still * (T.arrested ? 1 + T.water * .5 : .3) + Math.sin(t * 18) * .03 * T.wob;
-  g.save(); g.translate(w / 2, h); g.rotate(sway); g.translate(-w / 2, -h); G.duo.draw(g, w, h, P, t); if (mug) placards(g, w, h); g.restore();
+function board(g, who) {                                                        /* what each of them holds up, 440 by 196 */
+  g.fillStyle = '#17181c'; g.fillRect(0, 0, 440, 196); g.strokeStyle = '#5a5d68'; g.lineWidth = 8; g.strokeRect(6, 6, 428, 184); g.fillStyle = '#f4f1e6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 40px ${UI}`; g.fillText('DEPT. OF TIPSY', 220, 52); g.font = `800 92px ${UI}`; g.fillText(who === 'j' ? 'No. 1502' : 'No. 1503', 220, 128);
 }
 function sheet3(g, w, h) {
   g.fillStyle = PAPER; g.fillRect(0, 0, w, h); g.fillStyle = '#8f949c'; rr(g, w / 2 - 44, 0, 88, 22, 6); g.fill(); const mw = T.mug ? w * .34 : 0, lh = 30;
@@ -178,7 +177,9 @@ function set3() {
   R.tap = name => { if (name === 'mug') act(); else if (name === 'water') water(); else if (name === 'guard') { T.awake = Math.max(T.awake, 1.8); R.say(R.named.guard, 'Coo.', 1.4); tone(420, .12, 'sine', .05); tone(360, .16, 'sine', .05, .12); } else if (name === 'frame:sheet') { my.read = !my.read; if (my.read) R.focus(R.at('sheet'), .5, .36, 1.4); else R.home(); } };
   R.miss = () => { if (my.read) { my.read = false; R.home(); } };
   if (my.made) return; my.made = true;
-  my.duo = R.actor({ at: R.at('duo'), w: 23.6, h: 17.7, cw: 800, ch: 600, turn: .25, draw: pair3 });
+  /* the pair behind the ledge, each with a board to hold up for the photograph */
+  for (const who of ['j', 'f']) { const sg = who === 'j' ? -1 : 1, c = document.createElement('canvas'); c.width = 440; c.height = 196; board(c.getContext('2d'), who); const tex = new R.T3.CanvasTexture(c); tex.encoding = R.T3.sRGBEncoding; const m = new R.T3.Mesh(new R.T3.PlaneGeometry(6.8, 3.03), new R.T3.MeshBasicMaterial({ map: tex, toneMapped: false })); R.root.add(m);
+    const d = my[who] = R.person(who, { at: [sg * 4.9, .2, -12], h: 23, state: Object.assign({ yaw: -sg * .06, outfit: 'run', bib: false, reach: {} }, who === 'j' ? { base: { top: '#1f1f25', dark: '#121216', leg: '#3a3a44', shoe: '#3a2c20' } } : { colors: { top: '#7a2136', dark: '#571425', leg: '#22222a', shoe: '#2a2a32' } }) }); d.board = m; const a = new R.T3.Vector3(), b = new R.T3.Vector3(); d.grab = { L: () => a.copy(m.position).add({ x: 3.55, y: -.3, z: .1 }), R: () => b.copy(m.position).add({ x: -3.55, y: -.3, z: .1 }) }; }
   my.sheet = document.createElement('canvas'); my.sheet.width = 600; my.sheet.height = 576; R.hang('sheet', my.sheet, { tip: 'The charges' }); R.frames.sheet.hot.tap = null;
   my.sky = R.hemi.color.clone();
 }
@@ -191,7 +192,18 @@ function frame3(dt) {
   if (T.lights > 0 && !G.RM) { const red = Math.sin(t * 9) > 0, k = Math.min(1, T.lights); R.hemi.color.copy(my.sky).lerp(new R.T3.Color(red ? 1 : .2, .2, red ? .2 : 1), k * .7); } else R.hemi.color.copy(my.sky);
   if (T.ph === 'free' && !my.freed) { my.freed = true; const p = R.world(R.at('duo')).add(new R.T3.Vector3(0, 1.2, .4)); R.fx.burst('confetti', p, 70, 1.2, { s: 1.4 }); R.fx.burst('heart', p, 8, .8); } if (T.ph !== 'free') my.freed = false;
   { const awake = T.awake > 0, m = R.mover('guard'); m.a.bob[1] = awake ? 9 : 1.6; m.a.bob[0] = awake ? .5 : .22; if (!awake && !G.RM) { my.zz -= dt; if (my.zz <= 0) { my.zz = 1.5; R.say(R.named.guard, 'z', 1.4, 'zz'); } } }
-  R.frame(dt);
+  pose3(R, my, t); R.frame(dt); if (my.shoot) { my.shoot = false; T.mug = print3(R); my.key = ''; }
+}
+const MOOD = { innocent: ['pout', 0, -.2, .05], side: ['smirk', .62, 0, 0], tongue: ['tongue', 0, 0, .16], laugh: ['joy', 0, -.12, .14], cell: ['pout', 0, .16, .06], oops: ['o', 0, 0, -.14], free: ['joy', 0, -.1, .1] };
+function pose3(R, my, t) {
+  const still = G.RM ? 0 : 1, mug = T.ph === 'mug' || T.ph === 'flash', key = mug ? faceOf().id : T.ph === 'free' || T.joy > 0 ? 'free' : T.wob > .3 ? 'oops' : 'cell', [expr, lx, ly, tilt] = MOOD[key];
+  for (const who of ['j', 'f']) { const d = my[who], st = d.state, sg = who === 'j' ? -1 : 1; st.expr = expr; st.look = [lx, ly]; st.tilt = -sg * tilt; st.cheer = T.ph === 'free'; st.roll = Math.sin(t * 1.4 + sg) * .02 * still * (T.arrested ? 1 + T.water : 1) + Math.sin(t * 18) * .06 * T.wob * still + (key === 'laugh' ? Math.sin(t * 13 + sg) * .025 * still : 0);
+    d.lift = d.lift == null ? (mug ? 1 : 0) : d.lift + ((mug ? 1 : 0) - d.lift) * .12; d.board.visible = d.lift > .02; d.board.position.set(sg * 4.9, lerp(5, 12.1, d.lift) + (key === 'laugh' ? Math.abs(Math.sin(t * 13 + sg)) * .12 * still : 0), -9.1); d.board.rotation.z = st.roll + sg * .03; st.reach.L = mug ? d.grab.L : null; st.reach.R = mug ? d.grab.R : null; }
+}
+/* the photograph is of what the camera saw: that part of the picture, just drawn */
+function print3(R) {
+  const src = G.k3.cv3, a = R.project([-10.5, 26, -11.6]), b = R.project([10.5, 10.2, -11.6]), k = src.width / G.W, c = document.createElement('canvas'); c.width = 440; c.height = 330; const g = c.getContext('2d'); g.fillStyle = '#cfd3d2'; g.fillRect(0, 0, 440, 330);
+  try { g.drawImage(src, a[0] * k, a[1] * k, (b[0] - a[0]) * k, (b[1] - a[1]) * k, 0, 0, 440, 330); } catch (err) { return mugSprite(); } return c;
 }
 function frame(dt) {
   if (!L || !SPR || !T) return; if (!R3 && !touched && G.room3 && G.room3.ready('jail')) { const o = { arrested: T.arrested }; G.scenes.jail.leave(); G.scenes.jail.enter(o); return; }

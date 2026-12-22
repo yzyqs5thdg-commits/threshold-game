@@ -135,7 +135,7 @@ function set3() {
     if (view) tone(660, .1, 'sine', .05); };
   if (my.made) return; my.made = true; my.hung = [];
   { const c = document.createElement('canvas'); c.width = 750; c.height = 450; const g = c.getContext('2d'); g.scale(2.5, 2.5); drawWindow(g, { x: 0, y: 0, w: 300, h: 180 }, G.R(809)); R.hang('window', c, { tap: () => R.tap('frame:window') }); }
-  for (const who of ['j', 'f']) { const at = R.at(who === 'j' ? 'pj' : 'pf'); my[who] = R.actor({ at: [at.x, at.y - 8 * U, at.z], w: PW * U, h: PH * U, cw: PW * 3, ch: PH * 3, turn: .3, draw: (g, w, h, t) => { const x = who === 'j' ? L.jx : L.fx, y = L.ty + 6; g.scale(3, 3); g.translate(PW / 2 - x, PH - 8 - y); person(g, x, who, t, T.state === 'lift'); } }); }
+  for (const who of ['j', 'f']) { const at = R.at(who === 'j' ? 'pj' : 'pf'), sg = who === 'j' ? -1 : 1; my[who] = R.person(who, { at: [at.x, 0, at.z - .4], h: 16.6, state: Object.assign({ sit: 1, seat: 3.6, yaw: -sg * .42, look: [sg * .22, 0], outfit: 'run', bib: false }, who === 'j' ? { base: { top: '#b3242e', dark: '#8a1720', leg: '#2a2a32', shoe: '#3a2c20' } } : { colors: { top: '#23232b', dark: '#131318', leg: '#22222a', shoe: '#2a2a32' } }) }); }
   { const at = R.at('dish'); my.dish = R.actor({ at: [at.x, at.y + 1.39 - 32 * U, at.z], w: DW * U, h: DH * U, cw: DW * 2.5, ch: DH * 2.5, shadow: false, turn: 1, draw: (g, w, h, t) => { g.scale(2.5, 2.5); g.translate(DW / 2, DH - 32); g.scale(1.25, 1.25); DISH[COURSES[T.i].id](g, t);
       if (T.state === 'lift' && !G.RM) for (let i = 0; i < 4; i++) { const k = (t * .5 + i / 4) % 1; g.fillStyle = `rgba(255,255,255,${.25 * (1 - k)})`; g.beginPath(); g.arc(-20 + i * 14 + Math.sin(t + i) * 4, -30 - k * 50, 6 + k * 8, 0, TAU); g.fill(); } } }); }
   R.mover('cloche').after = m => { const s = T.state, o = m.o; if (s === 'arrive') { const k = sm(T.t, .2, 1.3); o.position.y += (1 - k) * 5; o.scale.multiplyScalar(.35 + .65 * k); } else if (s === 'lift') { const l = sm(T.t, 0, .8); o.position.y += l * 8.1; o.scale.multiplyScalar(Math.max(.001, 1 - sm(l, .5, 1))); } };
@@ -153,6 +153,9 @@ function frame3(dt) {
   for (let i = 0; i < COURSES.length; i++) { const on = i < T.done; if (on && !my.hung[i]) { my.hung[i] = R.hang('c' + i, `media/tb_${COURSES[i].items[0].id}.jpg`, { tap: () => R.tap('frame:c' + i) }); if (my.hung[i] && !$('tbview').hidden) R.fx.burst('spark', my.hung[i].mesh.getWorldPosition(new R.T3.Vector3()), 10, .3); } if (my.hung[i]) my.hung[i].mesh.visible = on; }
   my.ring.visible = s === 'wait'; if (s === 'wait') { my.ring.position.set(at.x, at.y + 2.6, at.z); my.ring.quaternion.copy(R.camera.quaternion); my.ring.scale.setScalar(5.4 * (1 + .05 * pu)); my.ring.material.opacity = .5 + .4 * pu; }
   my.moth.mesh.position.set(Math.sin(t * .8) * 1.8, 17 + Math.sin(t * 2.1) * .5, 4 + Math.cos(t * .6) * 1.2); my.mothGlow.position.copy(my.moth.mesh.position); my.mothGlow.material.opacity = .42 + .1 * Math.sin(t * 6);
+  /* the cloche comes off, and they are delighted, each in her own way */
+  if (T.state !== my.was) { my.was = T.state; if (T.state === 'lift') { const n = T.i % 3; my.j.play(['giggle', 'heart', 'wave'][n]); setTimeout(() => { if (R3 === R) my.f.play(['dance', 'giggle', 'heart'][n]); }, 350); } }
+  for (const who of ['j', 'f']) { const st = my[who].state, sg = who === 'j' ? -1 : 1, on = T.state === 'lift'; st.expr = on ? 'joy' : 'smile'; st.look = on || T.state === 'wait' ? [sg * -.12, .2] : [-sg * (.18 + .1 * Math.sin(G.time * .6 + sg)), 0]; st.lean = on ? .14 : .05; }
   R.frame(dt);
 }
 function frame(dt) {

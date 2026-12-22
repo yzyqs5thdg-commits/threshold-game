@@ -105,16 +105,6 @@ function update(dt) {
    the chair and its gavel, what the two screens say, and on the wall a small frame for each resolution once it has been adopted. */
 let R3 = null;
 const PW = 200, PH = 250, PU = .058;
-function delegate3(g, who, t) {
-  const j = who === 'j', x = PW / 2, y = PH, d = j ? 1 : -1, k = G.people[who], raise = j ? (U.vote === 'favour' ? U.raise : 0) : U.raise, top = j ? (G.janaTop() ? G.janaTop().top : '#fdfbf4') : '#1c1c22';
-  if (raise > 0) { const hx = x - d * 64, hy = y - 96 - 86 * sm(raise) + Math.sin(t * 9) * 2 * raise * (G.RM ? 0 : 1); g.lineCap = 'round'; g.strokeStyle = j ? top : k.skin; g.lineWidth = 17; g.beginPath(); g.moveTo(x - d * 44, y - 46); g.lineTo(hx, hy + 22); g.stroke(); g.fillStyle = k.skin; g.beginPath(); g.arc(hx, hy + 8, 10.5, 0, TAU); g.fill(); }
-  g.fillStyle = top; g.beginPath(); g.moveTo(x - 56, y); g.quadraticCurveTo(x - 54, y - 62, x - 20, y - 66); g.lineTo(x + 20, y - 66); g.quadraticCurveTo(x + 54, y - 62, x + 56, y); g.closePath(); g.fill();
-  if (!j) { g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 1; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(x + i * 10, y - 62); g.lineTo(x + i * 11, y); g.stroke(); } }
-  g.fillStyle = k.skin; g.beginPath(); g.moveTo(x - 22, y - 66); g.quadraticCurveTo(x, y - 46, x + 22, y - 66); g.fill(); g.fillRect(x - 8, y - 86, 16, 22);
-  g.strokeStyle = '#2f62c0'; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 12, y - 68); g.lineTo(x + d * 3, y - 44); g.lineTo(x + 12, y - 68); g.stroke(); g.fillStyle = '#5f9fd8'; rr(g, x + d * 3 - 9, y - 46, 18, 23, 2); g.fill(); g.fillStyle = '#fdfbf4'; g.fillRect(x + d * 3 - 6, y - 42, 12, 9);
-  const expr = U.state === 'tally' ? (j && U.vote === 'against' ? 'smile' : 'joy') : 'smile';
-  G.headFront(g, who, { x, y: y - 114 + Math.sin(t * 1.6 + (j ? 0 : 1)) * 1.2 * (G.RM ? 0 : 1), r: 32, len: 78, expr, blink: !G.RM && ((t + (j ? 0 : 1.7)) % 3.6) < .12 });
-}
 function board3(s, title, big, col) {
   const key = title + '|' + big; if (s.key === key) return; s.key = key; const g = s.g, w = 420, h = 252;
   g.fillStyle = '#0b0c10'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#8fb4ff'; g.font = `800 30px ${UI}`; g.fillText(title, w / 2, h * .25);
@@ -127,7 +117,7 @@ function set3() {
     const m = /^frame:r(\d)$/.exec(name); if (m && +m[1] < U.done && U.state !== 'tally' && AGENDA[+m[1]].items.length) { view = { a: AGENDA[+m[1]], i: 0, again: true }; $('uview').hidden = false; show(); $('uclose').focus(); tone(660, .1, 'sine', .05); } };
   if (my.made) { for (const s of my.scr) s.key = ''; return; } my.made = true; my.hung = [];
   my.scr = [0, 1].map(i => { const c = document.createElement('canvas'); c.width = 420; c.height = 252; const s = { c, g: c.getContext('2d'), key: '' }; s.fr = R.hang('scr' + i, c, { tap: false }); return s; });
-  for (const who of ['j', 'f']) { const at = R.at(who === 'j' ? 'pj' : 'pf'); my[who] = R.actor({ at: [at.x, at.y, at.z], w: PW * PU, h: PH * PU, cw: PW * 3, ch: PH * 3, turn: .3, draw: (g, w, h, t) => { g.scale(3, 3); delegate3(g, who, t); } }); }
+  for (const who of ['j', 'f']) { const at = R.at(who === 'j' ? 'pj' : 'pf'), sg = who === 'j' ? -1 : 1; my[who] = R.person(who, { at: [at.x, 0, at.z - .3], h: 16, state: Object.assign({ sit: 1, seat: 3.4, yaw: -sg * .2, look: [0, 0], outfit: 'run', bib: false, badge: true }, who === 'j' ? { base: { top: '#fdfbf4', dark: '#e2dccc', leg: '#3a3a44', shoe: '#3a2c20' } } : { colors: { top: '#23232b', dark: '#131318', leg: '#22222a', shoe: '#2a2a32' } }) }); }
   R.mover('gavel').after = m => { m.o.rotation.x = .28 + 1.06 * U.gavel; };
   my.moth = R.actor({ at: [0, 13, -14], w: 2.6, h: 2.6, cw: 96, ch: 96, shadow: false, turn: 1, draw: (g, w, h, t) => { const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.translate(w / 2, h / 2); g.scale(1.9, 1.9); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill(); } }); my.moth.mesh.geometry.translate(0, -1.3, 0);
   { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
@@ -146,6 +136,8 @@ function frame3(dt) {
     if (my.hung[i]) my.hung[i].mesh.visible = true; }
   for (const k of ['favour', 'against', 'abstain']) R.mover('vote_' + k).hot.on = s === 'read';
   my.moth.mesh.position.set(Math.sin(t * .8) * 1.4, 13 + Math.sin(t * 2.1) * .45, -14 + Math.cos(t * .6) * .6); my.mothGlow.position.copy(my.moth.mesh.position); my.mothGlow.material.opacity = .42 + .1 * Math.sin(t * 6);
+  /* hands up for the vote: hers when she is in favour, her friend's every time */
+  for (const who of ['j', 'f']) { const st = my[who].state, sg = who === 'j' ? -1 : 1, up = sm(who === 'j' ? (U.vote === 'favour' ? U.raise : 0) : U.raise), a = up > .01 ? [.06 * up, .1 + 2.4 * up + Math.sin(t * 9 + sg) * .05 * up * (G.RM ? 0 : 1), -.9 + .75 * up, 0] : null; st.armR = who === 'j' ? a : null; st.armL = who === 'f' ? a : null; st.expr = up > .5 ? 'joy' : U.state === 'read' ? 'smile' : who === 'j' && U.vote === 'against' ? 'smirk' : 'smile'; st.look = up > .5 ? [-sg * .3, -.05] : [0, .06]; }
   R.frame(dt);
 }
 function frame(dt) {

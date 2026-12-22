@@ -241,14 +241,15 @@ function slot3(i) { if (i < 6) return R3.at('slot' + [0, 3, 1, 4, 2, 5][i]); con
 function set3() {
   const R = R3, my = R.my; R.tap = name => { if (name === 'serve') serve(); else if (name === 'leave') G.go('map'); else if (name === 'jukebox') { my.juke = 4.5; if (G.music && G.music.playing) { G.music.next(); tone(1568, .05, 'square', .02); tone(1175, .08, 'square', .02, .06); } else [392, 494, 587, 494, 659, 587, 494, 392, 440, 523, 659, 784].forEach((f, i) => tone(f, .22, 'triangle', .05, i * .2)); } else cycle(name); };
   my.clink = false; my.zoom = false; if (my.made) return; my.made = true; my.juke = 0;
-  my.duo = R.actor({ at: R.at('duo'), w: 27, h: 20.25, cw: 800, ch: 600, turn: .3, sayY: .8, draw: (g, w, h, t) => { pair(g, 0, 0, w, h, h, t); } });
+  /* the two of them behind the counter: they take their glasses off the coasters themselves, and lift them */
+  for (const who of ['j', 'f']) { const sg = who === 'j' ? -1 : 1, d = my[who] = R.person(who, { at: [sg * 5.7, -.6, 8.6], h: 25, state: Object.assign({ yaw: -sg * .16, outfit: 'run', bib: false, reach: {} }, who === 'j' ? { base: { top: '#1f1f25', dark: '#121216', leg: '#3a3a44', shoe: '#3a2c20' } } : { colors: { top: '#7a2136', dark: '#571425', leg: '#22222a', shoe: '#2a2a32' } }) }), hand = new R.T3.Vector3(); d.hold = () => hand.copy(my.sv[who].grp.position).add(my.v.set(sg * .55, 1.5, -.35)); }
   my.make = glass3(R); my.sv = { j: glass3(R), f: glass3(R) }; my.bottles = {}; for (const id in ING) my.bottles[id] = bottle3(R, id); my.acc = 0; my.fizz = 0;
   my.make.set(empty('diy'), .5); my.make.grp.position.copy(R.at('make')); my.make.grp.scale.setScalar(5.8); my.swap = R.hot(my.make.grp, { name: 'glass', tip: 'Change the glass', free: true, pad: 1.7 });
   { const a = R.at('slot0'), T3 = R.T3; my.steps = [-1, 1].map(sg => { const m = new T3.Mesh(new T3.BoxGeometry(10.6, 3.3, 2.6), R.paint('plank_7a4a2c')); m.position.set(sg * 18.6, a.y, a.z - 3); m.castShadow = m.receiveShadow = true; m.visible = false; R.root.add(m); return m; }); my.step = 0; my.top = a.y; }
   my.sky = R.hemi.color.clone(); my.v = new R.T3.Vector3();
 }
 function frame3(dt) {
-  const R = R3, my = R.my, t = G.time, make = R.at('make'), M = MENU[tab], u = toast(), held = u >= .45;
+  const R = R3, my = R.my, t = G.time, make = R.at('make'), M = MENU[tab], u = toast();
   /* the bottles for whatever is being made stand to either side; the one chosen lifts over the glass and pours */
   for (const id in my.bottles) { const B = my.bottles[id], i = M.pour.indexOf(id), on = i >= 0 && phase === 'make'; B.show = lerp(B.show, on ? 1 : 0, 1 - Math.exp(-dt * 9)); B.g.visible = B.show > .03; B.hot.on = on; if (!B.g.visible) continue;
     const home = slot3(Math.max(0, i)), sg = home.x < 0 ? -1 : 1, q = ING[id], k = pour && pour.id === id ? sm(clamp(pour.t / .2, 0, 1)) * (1 - sm(clamp((pour.t - .65) / .2, 0, 1))) : 0;
@@ -256,15 +257,17 @@ function frame3(dt) {
     if (q.squeeze) { B.g.position.set(lerp(home.x, make.x, k), home.y + k * 8.2, lerp(home.z, make.z, k)); B.g.userData.lemon.forEach(m => { m.visible = true; }); B.g.rotation.z = k * Math.PI * .96 * -sg; B.g.scale.y *= 1 - .12 * k * Math.abs(Math.sin(t * 16)); }
     else { B.g.position.set(lerp(home.x, make.x + sg * 5.9, k), home.y + k * 9.6, lerp(home.z, make.z, k)); B.g.rotation.z = sg * 1.98 * k; }
     if (k > .55 && !G.RM) { my.acc += dt * 90; const c = [q.col[0] / 255, q.col[1] / 255, q.col[2] / 255]; while (my.acc > 1) { my.acc -= 1; R.fx.spawn('pour', R.world(my.v.set(make.x + (Math.random() - .5) * .5, make.y + 6.4 + Math.random() * .8, make.z)), { c, s: .9 }); } } }
-  /* the glass being made; then each served drink slides across to its coaster, and is in their hands once the toast starts */
+  /* the glass being made; then each served drink slides across to its coaster, and they take hold of it; when the toast starts, up it goes */
   { const want = tab === 'diy' && phase === 'make' ? 1 : 0; my.step = lerp(my.step, want, 1 - Math.exp(-dt * 8)); for (const m of my.steps) { m.visible = my.step > .03; m.scale.y = Math.max(.03, my.step); m.position.y = my.top + 1.65 * my.step; } my.swap.on = !!want; }
   my.make.grp.visible = phase === 'make'; my.make.grp.position.copy(make); my.make.grp.scale.setScalar(5.8 * (1 + .05 * my.swap.h)); const mx = my.make.set(D, D.level);
   if (shakeT > 0 && !G.RM) { my.make.grp.position.x += Math.sin(t * 40) * .3; my.make.grp.position.y += Math.abs(Math.sin(t * 20)) * .5; if (D.level > .05) R.fx.spawn('bubble', R.world(my.v.set(make.x, make.y + 5.8 * (.2 + D.level * .5), make.z)), { r: .25, s: .4 }); }
   if (mx.fizz && D.level > .05 && phase === 'make' && !G.RM) { my.fizz += dt * 7; while (my.fizz > 1) { my.fizz -= 1; R.fx.spawn('bubble', R.world(my.v.set(make.x, make.y + 5.8 * (.2 + D.level * .5), make.z)), { r: .1, s: .4 }); } }
-  for (const who of ['j', 'f']) { const sv = served[who], X = my.sv[who]; X.grp.visible = !!sv && !held; if (!sv) continue; const k = sm(sv.u), to = R.at('serve_' + who); X.grp.position.lerpVectors(make, to, k); X.grp.scale.setScalar(lerp(5.8, 4.2, k)); X.set(sv.d, sv.frac); }
+  for (const who of ['j', 'f']) { const sv = served[who], X = my.sv[who]; X.grp.visible = !!sv; const d = my[who], st = d.state, sg = who === 'j' ? -1 : 1, lv = tipsy() * (G.RM ? 0 : 1), side = who === 'j' ? 'L' : 'R';
+    st.roll = (Math.sin(t * 1.3 + sg) * .1 + Math.sin(t * .7 + 1) * .06) * lv; st.tilt = -sg * .04 + Math.sin(t * .9 + sg) * .12 * lv; st.expr = u >= .9 ? 'joy' : glad && glad.who === who ? 'grin' : lv > .7 ? 'joy' : 'smile'; st.reach[side] = sv && sv.u >= .9 ? d.hold : null;
+    if (!sv) continue; const k = sm(sv.u), to = R.at('serve_' + who), up = sm(clamp(u * 1.15 - .15, 0, 1)); X.grp.position.lerpVectors(make, to, k).lerp(my.v.set(sg * (1.75 - .35 * clamp((pt0 - .8) * 6, 0, 1) * (u > 0 ? 1 : 0)), 16.1 + Math.sin(t * 2) * .1 * up, 12.4), up); X.grp.rotation.z = -sg * .2 * up; X.grp.scale.setScalar(lerp(5.8, 4.2, k)); X.set(sv.d, sv.frac); }
   /* the toast: lean in to watch, a clink of sparks, and back out for the next round */
   if (phase === 'toast' && !my.zoom) { my.zoom = true; R.focus([0, 17.5, 9], .66); } if (phase === 'make' && my.zoom) { my.zoom = false; my.clink = false; R.home(); }
-  if (phase === 'cheers' && pt0 >= .95 && !my.clink) { my.clink = true; const p = R.world([0, 16.4, 9.4]); R.fx.burst('spark', p, 22, .5); R.fx.burst('heart', p, 6, .7); }
+  if (phase === 'cheers' && pt0 >= .95 && !my.clink) { my.clink = true; const p = R.world([0, 21, 12.4]); R.fx.burst('spark', p, 22, .5); R.fx.burst('heart', p, 6, .7); }
   for (const q of parts) if (q.hic && !q.said) { q.said = true; R.say(R.world([q.hic < .5 ? -6.6 : 6.6, 25.5, 9.6]), 'hic!', 1.1); }
   my.juke = Math.max(0, my.juke - dt); for (const e of R.emit('jukebox', 'note')) e.on = my.juke > 0 ? 3 : 0;
   if (!$('zbust').hidden && !G.RM) R.hemi.color.setRGB(Math.sin(t * 9) > 0 ? 1 : .25, .2, Math.sin(t * 9) > 0 ? .25 : 1); else R.hemi.color.copy(my.sky);

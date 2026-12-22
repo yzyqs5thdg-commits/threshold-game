@@ -64,6 +64,10 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 }
 #title { background: rgba(28, 39, 72, .46); justify-content: flex-start; gap: 6px; text-align: center; transition: opacity 1.2s ease; padding-top: calc(11vh + env(safe-area-inset-top, 0px)); }
 #title h1 { font-family: var(--display); font-style: italic; font-weight: 600; font-size: clamp(44px, 9vw, 92px); line-height: 1; margin: 0; color: var(--title); text-shadow: 0 2px 18px rgba(28, 39, 72, .45); text-wrap: balance; }
+#title h1 { clip-path: inset(-30% -10% -30% -10%); transition: clip-path 1.3s cubic-bezier(.5, .1, .4, 1) .15s; } #title button { transition: opacity .8s ease .9s; }
+#title.wait h1 { clip-path: inset(-30% 110% -30% -10%); } #title.wait button { opacity: 0; }
+body.drawn #title { background: none; } body.drawn #title h1 { color: var(--ink); text-shadow: 0 0 22px #f8f2e4, 0 0 8px #f8f2e4; }      /* the opening leaves the island in pencil: the title is ink on the same paper */
+body.drawn #mapui { opacity: 0; pointer-events: none; } #mapui { transition: opacity .8s ease; }
 #title p { margin: 0; font-family: var(--display); font-size: clamp(17px, 2.6vw, 24px); color: var(--title); text-shadow: 0 1px 10px rgba(28, 39, 72, .6); }
 button {
   pointer-events: auto; font-family: var(--ui); font-weight: 700; font-size: 16px; letter-spacing: .02em;
@@ -1229,7 +1233,7 @@ function roadFrame(dt) {
 /* ------------------------------------------------------------------ input and UI */
 const titleEl = document.getElementById('title'), hint = document.getElementById('hint'), enter = document.getElementById('enter'), hudEl = document.getElementById('hud'), fade = document.getElementById('fade');
 const aim = e => { const r = cv.getBoundingClientRect(); target = camX + (e.clientX - r.left) / S; };
-function begin() { if (started) return; started = true; titleEl.classList.add('gone'); setTimeout(() => { titleEl.hidden = true; }, 1300); hint.style.opacity = 1; }
+function begin() { if (started) return; started = true; titleEl.classList.add('gone'); setTimeout(() => { titleEl.hidden = true; document.body.classList.remove('drawn'); }, 1300); hint.style.opacity = 1; if (G.arrive) G.arrive.go(); }
 const onRoad = () => scene === scenes.road && !switching;
 document.getElementById('begin').addEventListener('click', begin);
 cv.addEventListener('pointerdown', e => { if (!onRoad()) return; if (!started) { begin(); return; } down = true; aim(e); });
@@ -1268,7 +1272,7 @@ function start(data) {
   let first = 'map';
   if (data && data.x) { J.x = data.x; J.max = data.max || data.x; lightLamps(); begin(); moved = true; hint.classList.add('gone'); if (scenes[data.scene]) first = data.scene; }
   else if (scenes[location.hash.slice(1)]) { first = location.hash.slice(1); if (first !== 'map') begin(); }
-  show(first, {});
+  show(first, {}); if (first === 'map' && !started && G.film) G.film.play();
   requestAnimationFrame(loop);
 }
 const G = window.G = {
@@ -1328,4 +1332,5 @@ const G = window.G = {
 <script src="people3d.js"></script>
 <script src="rooms3d.js"></script>
 <script src="arrive.js"></script>
+<script src="film.js"></script>
 <script>window.G.boot();</script>

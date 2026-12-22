@@ -256,11 +256,10 @@ function frame(dt) {
    and the three cards as real cards that can be tapped, and lets each card change the evening: the light, the sky, the lamps. */
 let R3 = null, touched = false;
 const SU = .08, SW = 260, SH = 200, SEAT_Y = 7.14;
-function sitter3(g, who, t, o) { const keep = L; L = { seat: 146, sc: 1 }; try { sitter(g, who, SW / 2, t, o); } finally { L = keep; } }
 function place3() {
   const R = R3, my = R.my, tall = G.H > G.W * 1.05, sx = tall ? 10.4 : 16.5;
   my.lay = tall ? { tall, sx, fan: [1.62, 2.7, 15.1, 3, 5], slot: [8.3, 27.2, 7.4] } : { tall, sx, fan: [2.45, 4.1, 13.5, 3.6, 6], slot: [11.6, 25.6, 10] };
-  my.j.mesh.position.set(-sx, SEAT_Y - 54 * SU, 12.7); my.f.mesh.position.set(sx, SEAT_Y - 54 * SU, 12.7);
+  my.j.mesh.position.set(-sx, SEAT_Y, 12.4); my.f.mesh.position.set(sx, SEAT_Y, 12.4);
   if (tall) R.focus([0, 16.4, 12], .56, 0); else R.home(); R.snap(); paint3();
 }
 function paint3() {
@@ -281,8 +280,8 @@ function set3() {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, `rgba(${CARDS[i].glow},1)`); gr.addColorStop(.5, `rgba(${CARDS[i].glow},.35)`); gr.addColorStop(1, `rgba(${CARDS[i].glow},0)`); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     const halo = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, opacity: 0 })); R.root.add(halo);
     return { grp, back, face, halo, hot: R.hot(back, { name: 'pick' + i, tip: 'Turn it over', pad: 1 }) }; });
-  for (const who of ['j', 'f']) my[who] = R.actor({ at: [0, 0, 0], w: SW * SU, h: SH * SU, cw: SW * 3, ch: SH * 3, turn: .25, draw: (g, w, h, t) => { g.scale(3, 3); const shuf = T.phase === 'shuffle' ? 1 : 0, joy = T.joy > 0 || T.phase === 'answer';
-    sitter3(g, who, t, who === 'j' ? { expr: joy ? 'joy' : 'smile', reach: T.phase === 'pick' ? .5 : .1, lift: T.phase === 'pick' ? .3 : 0, tilt: T.phase === 'ask' ? -.05 : 0 } : { expr: joy ? 'joy' : 'smile', reach: shuf ? .8 + .2 * Math.sin(T.t * 14) : T.phase === 'pick' ? .6 : .2, lift: shuf ? .5 + .4 * Math.sin(T.t * 14 + 1) : 0 }); } });
+  /* the two of them on the step, legs folded, either side of the cloth */
+  for (const who of ['j', 'f']) { const sg = who === 'j' ? -1 : 1; my[who] = R.person(who, { at: [0, SEAT_Y, 12.7], h: 15.4, sayY: .7, state: { sit: 1, seat: .12, yaw: -sg * .85, look: [sg * .12, .08], outfit: 'coat', legL: [-1.5, 2.45], legR: [-1.42, 2.5], lean: .1 } }); }
   /* the evening itself: a sky the page can repaint, a sun behind the dome, stars */
   { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; my.sky = { c, g: c.getContext('2d'), tex }; R.scene.background = tex; }
   { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,214,130,1)'); gr.addColorStop(.25, 'rgba(255,196,96,.6)'); gr.addColorStop(1, 'rgba(255,196,96,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
@@ -316,6 +315,10 @@ function frame3(dt) {
     my.sunGlow.material.opacity = .6 * m.sun * (1 - .5 * m.star); my.stars.material.opacity = m.star * (.8 + .2 * Math.sin(t * 2.3) * still);
     const lamps = .12 + .88 * Math.max(m.mag, m.star * .5); if (Math.abs(lamps - my.lamps) > .02) { my.lamps = lamps; R.relight(lamps); }
     if (m.mag > .5 && !G.RM && Math.random() < dt * 7) R.fx.burst('spark', R.world([(Math.random() < .5 ? -1 : 1) * lay.sx + (Math.random() - .5) * 7, SEAT_Y + 1 + Math.random() * 9, 13 + Math.random() * 1.4]), 1, .2); }
+  /* Jana draws, her friend shuffles; and the answer makes them both glad */
+  { const j = my.j.state, f = my.f.state, joy = T.joy > 0 || ph === 'answer', w = T.t * 14; j.expr = f.expr = joy ? 'joy' : 'smile'; j.look = ph === 'ask' ? [-.1, -.04] : ph === 'pick' || ph === 'turn' ? [-.05, .1] : [-.12, .08];
+    j.armL = ph === 'pick' ? [-1.15 + Math.sin(t * 1.7) * .08 * still, .25, -.35, 0] : null; f.armR = ph === 'shuffle' ? [-.85 + Math.sin(w) * .16 * still, .1, -1.0 + Math.sin(w) * .3 * still, 0] : ph === 'pick' ? [-.9, .2, -.5, 0] : null; f.armL = ph === 'shuffle' ? [-.85 - Math.sin(w) * .16 * still, .1, -1.0 - Math.sin(w) * .3 * still, 0] : null;
+    if (ph !== my.ph0) { my.ph0 = ph; if (ph === 'answer') { my.j.play('heart'); my.f.play('giggle'); } } }
   R.frame(dt);
 }
 

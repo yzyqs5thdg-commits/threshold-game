@@ -61,10 +61,15 @@ function part(name, col, hair) {
   o.traverse(c => { if (!c.isMesh) return; if (hair && BANDS.has((c.material.name.split('_')[1] || '').slice(0, 6))) { c.material = hair; return; } const s = SLOT[c.material.name.split('_')[1]]; if (s) c.material = tint(c.material, col[s] || col.top || '#888888'); });
   return o;
 }
+/* a card on a ribbon, for the delegates */
+function lanyard() {
+  const b = new T3.Group(), rib = new T3.MeshStandardMaterial({ color: lin('#2f62c0'), roughness: .8 }), card = new T3.MeshStandardMaterial({ color: lin('#8fc0ea'), roughness: .5 }), white = new T3.MeshStandardMaterial({ color: lin('#fdfbf4'), roughness: .6 });
+  for (const s of [-1, 1]) { const m = new T3.Mesh(new T3.BoxGeometry(.13, 2.3, .05), rib); m.position.set(s * .42, 3.75, 1.33); m.rotation.set(-.1, 0, s * -.36); b.add(m); } const c = new T3.Mesh(new T3.BoxGeometry(.95, 1.2, .07), card), w = new T3.Mesh(new T3.BoxGeometry(.65, .5, .02), white); c.position.set(0, 2.15, 1.38); w.position.set(0, 2.25, 1.43); b.add(c, w); return b;
+}
 const chosen = () => (G.look.outfit === 'auto' ? null : G.wardrobe.outfit.find(q => q.id === G.look.outfit));
 function wear(who, st) {
   const sp = who === 'j' && !st.colors ? chosen() : null, fit = sp ? (sp.kind === 'coat' ? 'coat' : sp.kind === 'top' ? 'run' : 'skirt') : (st.outfit || 'coat'), c = sp ? sp.c : (st.colors || st.base || G.outfits[fit][who]);
-  return { sp, fit, c, key: [fit, sp ? sp.id : '', c.top, c.leg, who === 'j' ? G.look.hair + G.look.shades : '', st.medal ? 'm' : '', st.bib === false ? 'n' : '', st.hair || ''].join('|') };
+  return { sp, fit, c, key: [fit, sp ? sp.id : '', c.top, c.leg, who === 'j' ? G.look.hair + G.look.shades : '', st.medal ? 'm' : '', st.badge ? 'g' : '', st.bib === false ? 'n' : '', st.hair || ''].join('|') };
 }
 
 function Doll(R, who, o) {
@@ -109,7 +114,7 @@ Doll.prototype.dress = function () {
   else { if (sp) { if (sp.knit) { add(g.body, 'ribs', { trim: light(c.top, .16) }); add(g.body, 'hem'); } if (off) add(g.body, 'offband'); if (bare) add(g.body, 'straps'); if (sp.lace) add(g.body, 'lace'); if (sp.buttons) add(g.body, 'vbuttons'); if (sp.jacket) { add(g.body, 'jacket'); add(g.body, 'hem'); } }
     else if (st.bib !== false && fit === 'run') add(g.body, 'bib');
     if (!sp || !sp.jacket) { add(g.body, 'chain'); if (who === 'f') add(g.body, 'pendant'); } }
-  if (st.medal) add(g.body, 'medal');
+  if (st.medal) add(g.body, 'medal'); if (st.badge) { const b = lanyard(); g.body.add(b); g.wear.push(b); }
   d.mesh.traverse(m => { if (m.isMesh && m !== d.face) { m.castShadow = true; m.receiveShadow = true; } });
 };
 Doll.prototype.paint = function (expr, blink) {

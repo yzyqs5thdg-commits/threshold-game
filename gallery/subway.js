@@ -102,7 +102,6 @@ function moth3(g, w, h, t) {
   g.translate(w / 2, h / 2); g.scale(w / 98, h / 98); g.globalCompositeOperation = 'lighter'; glow(g, 0, 0, 46, '255,214,130', .34 + .08 * Math.sin(t * 6)); g.globalCompositeOperation = 'source-over';
   const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill();
 }
-function pair3(g, w, h, t) { const keep = L; L = { seat: 176, wide: false }; g.scale(w / 230, h / 290); try { seated(g, 64, 'f', t, 0); seated(g, 164, 'j', t, 1.3); } finally { L = keep; } }      /* seated() as it is, told where the seat is */
 function led3(g, text) { g.setTransform(2, 0, 0, 2, 0, 0); g.fillStyle = '#17161a'; g.fillRect(0, 0, 320, 32); g.fillStyle = '#ffb53c'; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 17; g.font = `800 ${fs}px ${UI}`; while (g.measureText(text).width > 300 && fs > 8) { fs--; g.font = `800 ${fs}px ${UI}`; } g.fillText(text, 160, 17); }
 function map3(g, wide) {                                                        /* the route map, 1120 by 56 */
   const n = ST.length, mx0 = 46, mx1 = 1074, my = wide ? 19 : 28, k = wide ? 1 : 2.2, m = C.move; g.setTransform(2, 0, 0, 2, 0, 0); g.fillStyle = '#c9ccd2'; g.fillRect(0, 0, 1120, 56);
@@ -142,7 +141,7 @@ function set3() {
   if (my.made) return; my.made = true; my.st = []; R.named.station.visible = false; R.named.deck.visible = false;
   my.led = document.createElement('canvas'); my.led.width = 640; my.led.height = 64; R.hang('led', my.led, { tap: false }); my.map = document.createElement('canvas'); my.map.width = 2240; my.map.height = 112; R.hang('map', my.map, { tap: false });
   const pr = R.at('pair'), mo = R.at('moth'), mp = R.at('map'), tun = R.at('tunnel');
-  my.duo = R.actor({ at: [pr.x, pr.y - .55, pr.z], w: 230 / 19.8, h: 290 / 19.8, cw: 460, ch: 580, turn: .2, draw: pair3 });
+  for (const who of ['f', 'j']) my[who] = R.person(who, { at: [pr.x + (who === 'j' ? 2.75 : -2.75), pr.y, pr.z - .9], h: 14.6, state: Object.assign({ sit: 1, seat: 5.25, yaw: who === 'j' ? -.22 : .22, look: [0, 0], outfit: 'run', bib: false }, who === 'j' ? { base: { top: '#fbf8f0', dark: '#e2dccc', leg: '#4a6694', shoe: '#f4f0e6' } } : { colors: { top: '#23232b', dark: '#131318', leg: '#46618e', shoe: '#8a5a38' } }) }); my.ease = 0;
   my.moth = R.actor({ at: [mo.x, mo.y - 6.45, mo.z], w: 12.9, h: 12.9, cw: 128, ch: 128, shadow: false, turn: 1, draw: moth3 }); my.moth.mesh.material.alphaTest = .01; my.moth.mesh.material.depthWrite = false; my.moth.mesh.renderOrder = 7;
   /* the route map takes taps: behind where the train is for the stop before, ahead of it for the next */
   my.zone = [-1, 1].map(d => { const m = new T3.Mesh(new T3.PlaneGeometry(10, 10), new T3.MeshBasicMaterial({ visible: false })); m.position.set(0, mp.y, mp.z + .5); R.root.add(m); return R.hot(m, { name: d < 0 ? 'prev' : 'next', tip: d < 0 ? 'Back a stop' : 'Next stop', free: true, pad: 1, tap: () => { if (!busy()) ride(C.at + d); } }); });
@@ -168,6 +167,8 @@ function frame3(dt) {
   R.mover('straps').on = C.speed; R.root.position.y = G.k3.GROUND + (G.RM ? 0 : Math.sin(t * 31) * .012 * C.speed);
   { const k = ST[m ? m.to : C.at].items.length, want = wide || k > 2 ? 'home' : k > 1 ? 'two' : 'near'; if (want !== my.cam) { my.cam = want; if (want === 'home') R.home(); else R.focus([want === 'two' ? 5.5 : -5.5, R.at('floor').y + 10.4, 0], want === 'two' ? .76 : .47); if (G.RM) R.snap(); } }
   { const mo = R.at('moth'), q = my.moth.mesh.position; q.x = mo.x + Math.sin(t * .8) * 1.2; q.y = mo.y - 6.45 + Math.sin(t * 2.1) * .8; }
+  /* the train rocks them; between stops Jana's head goes down on her friend's shoulder, and up again when the doors open */
+  { const m = C.move ? 1 : 0, w = G.RM ? 0 : 1, q = my.ease = lerp(my.ease, m, 1 - Math.exp(-dt * 2.2)), rock = Math.sin(G.time * 7.3) * .012 * q * w + Math.sin(G.time * 2.1) * .03 * q * w, j = my.j.state, f = my.f.state; j.roll = .17 * q + rock; j.tilt = .3 * q; j.look = [.12 - .1 * q, .06 * q]; j.expr = q > .6 ? 'joy' : 'smile'; f.roll = -.05 * q + rock; f.tilt = -.12 * q; f.look = [-.12, .04 * q]; }
   R.frame(dt);
 }
 function frame(dt) {
