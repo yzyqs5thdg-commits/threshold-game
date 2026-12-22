@@ -24,7 +24,7 @@ const HOURS = [
   { u: .7, top: '#5f66b4', mid: '#f29c9a', low: '#ffab7a', sun: '#ff9566', key: .78, sky: '#f4c8cc', gnd: '#a08890', fill: .6 },
   { u: .9, top: '#3a3f86', mid: '#b0709a', low: '#f0957a', sun: '#d07c9c', key: .42, sky: '#b4acdc', gnd: '#7a7090', fill: .62 },
   { u: 1, top: '#2a2f6a', mid: '#6a5a9a', low: '#c87a92', sun: '#9a8ed0', key: .34, sky: '#9a9eda', gnd: '#6a6888', fill: .64 }];
-let U = null, CH = null, R3 = null, active = false, route = null, phase = 'choose', kind = 'froyo', T = 0, said = 0, pair = null, line = 0, turnN = 0, stepKey = '';
+let U = null, CH = null, R3 = null, active = false, point = 'r', route = null, phase = 'choose', kind = 'froyo', T = 0, said = 0, pair = null, line = 0, turnN = 0, stepKey = '';
 const P = { x: 0, dir: 1, v: 0, ph: 0, go: false, fast: false };
 const count = () => { try { return +localStorage.getItem('walk.n') || 0; } catch (e) { return 0; } }, bump = () => { try { localStorage.setItem('walk.n', count() + 1); } catch (e) { /* it will be froyo again, then */ } };
 
@@ -142,7 +142,7 @@ function update(dt) {
 }
 function layout() { if (R3) { R3.my.cam = ''; const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 92 : 46, r: 0, b: 62 }; R3.size(); } }
 function frame(dt) {
-  if (!R3) { const g = G.cx, gr = g.createLinearGradient(0, 0, 0, G.cv.height); g.setTransform(1, 0, 0, 1, 0, 0); gr.addColorStop(0, '#86b4e6'); gr.addColorStop(.6, '#f8d8b8'); gr.addColorStop(1, '#ffb873'); g.fillStyle = gr; g.fillRect(0, 0, G.cv.width, G.cv.height);
+  if (!R3) { G.paper.draw('walk', route || point);
     if (route && G.room3) { const id = ROUTES[route].room; if (G.room3.ready(id)) open3(); else G.room3.want(id); } return; }
   update(Math.min(dt, .05)); R3.frame(dt);
 }
@@ -154,8 +154,8 @@ function choose(key) { if (G.music) G.music.set(key ? 'walk_' + ROUTES[key].room
 function build() {
   U = G.room3.ui('walk', { pills: ['where'], bar: [['go', 'Walk'], ['pace', 'Faster']], end: [['again', 'Walk again'], ['map', 'Back to the map', true]] });
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; };
-  CH = mk('div', 'over sheet'); CH.id = 'walkpick'; const paper = mk('div', 'paper'); paper.append(mk('h2', null, 'A walk at sunset'), mk('p', null, '116th Street down to 34th, talking about everything and anything. Which way tonight?'));
-  for (const k of ['r', 'b', 'a']) { const b = mk('button', null, ROUTES[k].name); b.addEventListener('click', () => choose(k)); paper.append(b); }
+  CH = mk('div', 'over sheet'); CH.id = 'walkpick'; const paper = mk('div', 'paper'); paper.append(mk('h2', null, 'A walk at sunset'), mk('p', null, '116th Street down to 34th, talking about everything and anything.'));
+  for (const k of ['r', 'b', 'a']) { const b = mk('button', null, ROUTES[k].name); b.addEventListener('click', () => choose(k)); for (const ev of ['pointerenter', 'focus']) b.addEventListener(ev, () => { point = k; }); paper.append(b); }
   CH.append(paper); U.root.append(CH);
   U.btn.go.addEventListener('click', () => { toggle(); }); U.btn.pace.addEventListener('click', () => { P.fast = !P.fast; hud(); tone(P.fast ? 784 : 523, .08, 'sine', .04); });
   U.end.again.addEventListener('click', () => choose(null)); U.end.map.addEventListener('click', () => G.go('map'));

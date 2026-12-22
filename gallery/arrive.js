@@ -35,7 +35,7 @@ function set(id) {
   else if (how.hand) { hand.on(how.hand[0], 0); start({ wait: true, span: how.hand.slice(1).map(q => q * been), at(k) { hand.k = k * k * (3 - 2 * k) * .999; }, end: plain }); }
 }
 /* the brush is there wherever there is a model to draw */
-const seen = () => { btn.hidden = !L.on || !((G.room3 && G.room3.cur) || (G.started && !k3.cv3.hidden)); };
+const seen = () => { btn.hidden = !L.on || !!document.querySelector('.over.sheet:not([hidden])') || !((G.room3 && G.room3.cur) || (G.started && !k3.cv3.hidden)); };
 /* the opening (film.js) leaves the island as a drawing, until she opens the map */
 const sketch = () => { hand.on('pencil', 0); start({ wait: true, span: [.1, 2.4], at(k) { hand.k = k * k * (3 - 2 * k) * .999; }, end: plain }); };
 /* …and the crossing begins to lift: let it happen */

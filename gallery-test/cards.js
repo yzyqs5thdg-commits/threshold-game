@@ -1,0 +1,7 @@
+/* The end cards with their drawings: node cards.js <out folder> <WxH> <place…>. Shows each card where it would appear. */
+'use strict';
+const { open } = require('./harness.js'), fs = require('fs'), path = require('path');
+const CARD = { kitchen: 'kwin', rooftop: 'rwin', chai: 'cdone', dumplings: 'ddone', medal: 'mcard', mexico: 'xend', bahamas: 'bend', frontdoor: 'fend', city: 'send', un: 'uend', table: 'tbend', garden: 'gend', bar: 'zend', jail: 'jlend', tarot: 'qend', walk: '#walkui', lib: '#libui', ring: '#rgui', reef: '#rfui', sneak: '#snui', lake: '#lkui' };
+(async () => { const [out, wh, ...ids] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true }); const X = await open({ size: wh.split('x').map(Number), still: true, touch: false }), p = X.page; await p.evaluate(() => { G.begin(); G.arrive.set = () => {}; });
+  for (const id of ids) { await X.go(id); await X.step(3, .1); const n = await p.evaluate(c => { const e = c[0] === '#' ? [...document.querySelectorAll(c + ' .over.sheet')].pop() : document.getElementById(c); e.hidden = false; const cr = document.querySelector('#walkpick,#libpick'); return e.querySelectorAll('.paper').length; }, CARD[id]); await p.waitForTimeout(3200); console.log(id, n, await p.evaluate(() => document.querySelectorAll('.doodle').length), X.errors.splice(0).join(' | ').slice(0, 200)); await p.screenshot({ path: path.join(out, id + '.png') }); }
+  await X.close(); })().catch(e => { console.log('FAIL', e.message); process.exit(1); });

@@ -185,7 +185,7 @@ function frame(dt) {
   if (pending && (fade > .99 || !R3)) { const id = ROOMS[pending]();
     if (G.room3.ready(id)) { if (R3) { R3.hush(); R3.close(); } T3 = G.k3.T3; chap = pending; R3 = G.room3.open(id, chap === 'study' ? LIBS[lib].label : LABEL[chap]); if (R3) { pending = null; SET[chap](); layout(); R3.snap(); fadeTo = 0; stepKey = ''; hud(); tone(523, .3, 'sine', .035); } }
     else G.room3.want(id); }
-  if (!R3) { const g = G.cx, gr = g.createLinearGradient(0, 0, 0, G.cv.height); g.setTransform(1, 0, 0, 1, 0, 0); gr.addColorStop(0, '#3a2c22'); gr.addColorStop(1, '#1c1510'); g.fillStyle = gr; g.fillRect(0, 0, G.cv.width, G.cv.height); return; }
+  if (!R3) { G.paper.draw('lib'); return; }
   const d = Math.min(dt, .05); UP[chap](d); hud(); R3.frame(dt);
 }
 function pick(key) {
@@ -197,7 +197,7 @@ function build() {
   const names = [['go', 'Studying…']]; BEERS.forEach((b, i) => names.push(['b' + i, b.name]));
   U = G.room3.ui('lib', { pills: ['where'], bar: names, end: [['again', 'Once more'], ['map', 'Back to the map', true]] });
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; };
-  CH = mk('div', 'over sheet'); CH.id = 'libpick'; const paper = mk('div', 'paper'); paper.append(mk('h2', null, 'Five minutes at the library'), mk('p', null, 'And then Arts and Crafts, obviously. Which library?'));
+  CH = mk('div', 'over sheet'); CH.id = 'libpick'; const paper = mk('div', 'paper'); paper.append(mk('h2', null, 'Five minutes at the library'), mk('p', null, 'And then Arts and Crafts, obviously.'));
   for (const k of ['butler', 'uris']) { const b = mk('button', null, LIBS[k].name); b.addEventListener('click', () => pick(k)); paper.append(b); } CH.append(paper); U.root.append(CH);
   FADE = mk('div'); FADE.id = 'libfade'; FADE.style.cssText = 'position:fixed;inset:0;background:#1c1510;opacity:0;pointer-events:none;z-index:3'; U.root.insertBefore(FADE, U.root.firstChild);
   BEERS.forEach((b, i) => { const e = U.btn['b' + i], sw = mk('span'); sw.style.cssText = `display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:.45em;vertical-align:-.05em;border:1.5px solid rgba(255,255,255,.7);background:${b.c}`; e.prepend(sw); e.addEventListener('click', () => choose(i)); });
