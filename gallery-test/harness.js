@@ -1,0 +1,36 @@
+/* Opens the gallery in a headless browser the way the artifact host does: index.html is a fragment, wrapped in a bare page.
+   The photographs are not in the repository, so requests for media/ come back 404; nothing here depends on them. */
+'use strict';
+const { chromium } = require('playwright'), fs = require('fs'), http = require('http'), path = require('path');
+const ROOT = path.join(__dirname, '..', 'gallery') + path.sep;
+const THREE = process.env.THREE_DIR || path.dirname(require.resolve('three/package.json'));
+const CDN = 'https://cdn.jsdelivr.net/npm/three@0.128.0/';
+const TYPES = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html' };
+
+exports.open = async ({ scene = 'map', size = [1280, 720], touch = false } = {}) => {
+  const page0 = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:14px system-ui}[hidden]{display:none!important}</style></head><body>' + fs.readFileSync(ROOT + 'index.html', 'utf8') + '</body></html>';
+  const server = http.createServer((q, r) => {
+    const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end(page0); }
+    const f = path.join(ROOT, u); if (!f.startsWith(ROOT) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); }
+    r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+  });
+  await new Promise(ok => server.listen(0, ok));
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const page = await (await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch })).newPage();
+  await page.route(CDN + '**', rt => rt.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(THREE, rt.request().url().slice(CDN.length))) }));
+  await page.route('https://fonts.googleapis.com/**', rt => rt.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  const errors = []; page.on('pageerror', e => errors.push(e.message + ' @ ' + ((e.stack || '').split('\n')[1] || '').trim().replace(/https?:\/\/localhost:\d+\//, '')));
+  await page.goto(`http://localhost:${server.address().port}/#${scene}`);
+
+  /* poll in the page until f is true; rendering is in software here, so everything is slow and nothing is timed tightly */
+  const until = async (f, arg, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(f, arg)) return true; await page.waitForTimeout(200); } return false; };
+  /* the engine's clock only advances while its frame loop is alive */
+  const ticking = async (ms = 6000) => { const t0 = await page.evaluate(() => G.time); return until(t => G.time > t + .1, t0, ms); };
+  const room = (id, ms) => until(id => !!(G.scenes[id].debug && G.scenes[id].debug.R3), id, ms);
+  const go = async id => { await page.evaluate(id => G.go(id), id); return until(id => location.hash === '#' + id, id, 8000); };
+  /* where a tappable thing in a 3D room is on screen */
+  const hot = (id, name, n = 0) => page.evaluate(([id, name, n]) => { const R = G.scenes[id].debug.R3, h = R && R.hots.filter(h => h.name === name)[n]; if (!h) return null;
+    const v = new R.T3.Vector3(); h.proxy.getWorldPosition(v); v.project(R.camera); const r = G.k3.cv3.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, on: h.on }; }, [id, name, n]);
+  const tap = (x, y) => touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  return { page, errors, until, ticking, room, go, hot, tap, close: async () => { await browser.close(); server.close(); } };
+};
