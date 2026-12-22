@@ -8,6 +8,7 @@ test('every place opens, and runs a few frames, without a script error', { timeo
   try {
     assert.ok(await X.dolls(), 'the dolls are loaded');
     const ids = await X.page.evaluate(() => Object.keys(G.scenes).filter(id => id !== 'map'));
+    if (process.env.PART) { const [i, n] = process.env.PART.split('/').map(Number); ids.splice(0, ids.length, ...ids.filter((_, k) => k % n === i)); }        /* PART=0/3, 1/3, 2/3: a third of them each, side by side */
     for (const id of ids) {
       const has3 = await X.page.evaluate(id => window.ROOMS.indexOf(id) >= 0 && !!G.room3.want(id), id);
       if (has3) await X.until(id => G.room3.ready(id), id, 60000);

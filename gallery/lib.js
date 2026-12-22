@@ -185,7 +185,7 @@ function frame(dt) {
   if (pending && (fade > .99 || !R3)) { const id = ROOMS[pending]();
     if (G.room3.ready(id)) { if (R3) { R3.hush(); R3.close(); } T3 = G.k3.T3; chap = pending; R3 = G.room3.open(id, chap === 'study' ? LIBS[lib].label : LABEL[chap]); if (R3) { pending = null; SET[chap](); layout(); R3.snap(); fadeTo = 0; stepKey = ''; hud(); tone(523, .3, 'sine', .035); } }
     else G.room3.want(id); }
-  if (!R3) { G.paper.draw('lib'); return; }
+  if (!R3) { G.cutpaper.draw('lib'); return; }
   const d = Math.min(dt, .05); UP[chap](d); hud(); R3.frame(dt);
 }
 function pick(key) {

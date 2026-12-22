@@ -98,5 +98,5 @@ function draw(name, pick) {
   const cv = G.cv, W = cv.width, H = cv.height, g = G.cx, u = size[name](W, H), key = name + W + 'x' + H; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   if (!S || S.key !== key) { S = DRAW[name][0](W, H, u); S.key = key; } DRAW[name][1](g, W, H, G.time, pick);
 }
-G.paper = { draw, drop: () => { S = null; } };
+G.cutpaper = { draw, drop: () => { S = null; } };
 })();

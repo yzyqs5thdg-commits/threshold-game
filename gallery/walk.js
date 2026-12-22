@@ -142,7 +142,7 @@ function update(dt) {
 }
 function layout() { if (R3) { R3.my.cam = ''; const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 92 : 46, r: 0, b: 62 }; R3.size(); } }
 function frame(dt) {
-  if (!R3) { G.paper.draw('walk', route || point);
+  if (!R3) { G.cutpaper.draw('walk', route || point);
     if (route && G.room3) { const id = ROUTES[route].room; if (G.room3.ready(id)) open3(); else G.room3.want(id); } return; }
   update(Math.min(dt, .05)); R3.frame(dt);
 }

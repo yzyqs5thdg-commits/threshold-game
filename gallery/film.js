@@ -29,7 +29,7 @@ function washes(list, s, W, H, ox, oy, r) {
     for (let k = 0; k < 5; k++) { g.beginPath(); for (let i = 0; i <= 60; i++) { const q = i / 60 * TAU, e = (1 - k * .055) * (1 + .09 * Math.sin(q * 3 + v + k) + .055 * Math.sin(q * 7 - v * 2 + k * 2) + .03 * Math.sin(q * 17 + v * 5 + k * 3)); g.lineTo(ox + (x + Math.cos(q) * a * e) * s, oy + (y + Math.sin(q) * b * e) * s); } g.closePath(); g.globalAlpha = .2; g.fillStyle = col; g.fill(); if (k < 2) { g.globalAlpha = .13; g.strokeStyle = col; g.lineWidth = 3 * s + 1; g.stroke(); } } }
   return c;
 }
-let on = false;
+let on = false, still = null;
 function play() {
   if (on || G.RM) return false; on = true;
   const cv = document.createElement('canvas'), g = cv.getContext('2d'), title = document.getElementById('title'), hud = document.getElementById('mapui'); cv.id = 'film'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'A line drawing that turns from the sea into an aeroplane, a city, supper, two glasses, a boat and two friends. Tap to skip it.');
@@ -47,11 +47,13 @@ function play() {
     const f = SHOTS[i].faces, a = f ? c01((m - .75) * 4) * (i < SHOTS.length - 1 ? 1 : 1) : 0; if (a > 0) { g.globalAlpha = a; g.lineWidth = s * 4.6; f.forEach(([x, y], n) => { const X = ox + x * s, Y = oy + y * s, w = Math.sin(t * 3 + n) * 2 * s; for (const d of [-1, 1]) { g.beginPath(); g.arc(X + d * 34 * s, Y + 8 * s + w, 14 * s, Math.PI * 1.12, Math.PI * 1.88); g.stroke(); g.fillStyle = 'rgba(224,90,110,.28)'; g.beginPath(); g.arc(X + d * 44 * s, Y + 30 * s + w, 13 * s, 0, TAU); g.fill(); } g.beginPath(); g.arc(X, Y + 30 * s + w, 17 * s, Math.PI * .1, Math.PI * .9); g.stroke(); }); g.globalAlpha = 1; }
   };
   const ready = () => !G.k3 || !G.k3.ok || !G.k3.mapReady || G.k3.mapReady();
+  /* the island behind is drawn a few times as soon as it has loaded, so that everything is ready; then it waits, and the line has the machine to itself */
+  let warm = 0; still = () => !gone && ready() && ++warm > 3;
   const finish = () => { if (gone) return; gone = true; if (G.scenes.map && location.hash.slice(1) !== '' && location.hash !== '#map') { cv.remove(); done(); return; } if (G.arrive && G.k3 && G.k3.ok && !G.started) G.arrive.sketch(); else document.body.classList.remove('drawn');
     /* let the pencil map be drawn once underneath before the paper goes */
     requestAnimationFrame(() => requestAnimationFrame(() => { cv.style.opacity = 0; cv.style.pointerEvents = 'none'; title.classList.remove('wait'); setTimeout(() => { cv.remove(); done(); }, 1050); })); };
   const done = () => { on = false; removeEventListener('resize', fit); };
-  const tick = now => { const dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now; t += dt * (quick ? 3 : 1); try { paint(); } catch (err) { console.error('the opening failed', err); gone = false; finish(); return; } if (t >= len) { over += dt; if (ready() || over > 9) { finish(); } } if (on && cv.isConnected && !(gone && cv.style.opacity === '0' && over > 1.2)) requestAnimationFrame(tick); };
+  const tick = now => { const dt = Math.min(.08, last ? (now - last) / 1000 : .016); last = now; t += dt * (quick ? 3 : 1); try { paint(); } catch (err) { console.error('the opening failed', err); gone = false; finish(); return; } if (t >= len) { over += dt; if (ready() || over > 9) { finish(); } } if (on && cv.isConnected && !(gone && cv.style.opacity === '0' && over > 1.2)) requestAnimationFrame(tick); };
   cv.addEventListener('pointerdown', () => { if (t < times[times.length - 1] - MORPH) { t = times[times.length - 1] - MORPH; } quick = true; });
   addEventListener('keydown', function k(e) { if (!on) { removeEventListener('keydown', k); return; } if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { t = Math.max(t, times[times.length - 1]); e.preventDefault(); } }); addEventListener('resize', fit); 
   /* the whole of it once; after that she has seen it, and only the end is drawn */
@@ -61,5 +63,5 @@ function play() {
 }
 /* put it away at once, and leave the map as it is */
 function stop() { if (!on) return; on = false; play.cv.remove(); document.getElementById('title').classList.remove('wait'); document.body.classList.remove('drawn'); }
-G.film = { play, stop, SHOTS };
+G.film = { play, stop, SHOTS, get hold() { return on && !!still && still(); } };
 })();

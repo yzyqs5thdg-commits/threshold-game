@@ -1079,7 +1079,7 @@ function drawCat(g, x, y, face) {
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - (loop.t || now)) / 1000); loop.t = now; time += dt;
-  if (!SP || !scene) return;
+  if (!SP || !scene || (G.wipe && G.wipe.hold) || (G.film && G.film.hold)) return;
   /* one place going wrong must not stop the frames for every place after it: say so once, and keep going */
   try { scene.frame(dt); } catch (e) { if (loop.bad !== scene) { loop.bad = scene; console.error(`${sceneName}: its frame failed`, e); } }
 }
