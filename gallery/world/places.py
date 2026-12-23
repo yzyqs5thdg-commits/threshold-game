@@ -142,8 +142,11 @@ def kitchen():
     for k in range(8): a = k * .9; w.ball(lf('#4f9a50'), math.cos(a) * 2.6, math.sin(a) * 2.6, 5, .28, .6, sub=1)
     for k in range(4): a = k * 1.7 + .4; w.ball(pl(RED), math.cos(a) * 1.5, math.sin(a) * 1.5, 5.3, .25, .5, sub=1)
     w.box(pl('#f6a83a'), -1.6, .8, 5.1, 1.5, 1.5, .25, rot=.4, bev=.08, seg=1)
-    for k in range(3): w.tube(pl('#f6d660'), [(.6 + k * .3, -.4, 5), (.9 + k * .25, -.2 + k * .2, 7), (1.2 + k * .15, 0, 9.6)], .16, 5)
-    for sy in (-.3, .3): w.tube(pk(WOODL), [(.6, sy * 1.6, 9.2), (5.6, sy * .6, 12.6)], .17, 5, joint=False)
+    for k in range(4): w.tube(pl('#f6d660'), [(-.3 + k * .4, -.4, 5), (0 + k * .3, -.2 + k * .15, 6.6), (.3 + k * .22, 0, 8.2)], .17, 5)
+    with w.at(.6, 0, 7.6, ry=.42):                                                           # a fork, with a twirl of noodles on it
+        for k in range(4): w.tube(mt(SILVER), [(-.72 + k * .48, 0, 0), (-.72 + k * .48, 0, 1.9)], .13, 5, joint=False)
+        w.tube(mt(SILVER), [(-.72, 0, 1.9), (-.5, 0, 2.5), (0, 0, 2.9), (.5, 0, 2.5), (.72, 0, 1.9)], .17, 5); w.tube(mt(SILVER), [(0, 0, 2.7), (0, 0, 7.4)], .2, 6, joint=False)
+        for k in range(3): w.torus(pl('#f6d660' if k % 2 else '#eebc3c'), 0, 0, .45 + k * .42, .82, .22, 12, 5)
     w.fx('steam', 0, 0, 7.5); w.fx('steam', -1.5, 1, 6.5)
     put(w, 'kitchen', 'bowl', (0, 2.5, 24.5), {'spin': [AX['z'], .32, 1.6], 'lift': ax3((0, 0, 2.2))})
 

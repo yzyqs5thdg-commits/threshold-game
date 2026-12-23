@@ -363,7 +363,7 @@ function placePair() {
   const tr = isle(cur) ? W.crossings[cur].track : null, bp = tr ? tr[tr.length - 1] : W.rest; X.boat.position.set(bp[0], W.sea - .9, -bp[1]); X.boat.rotation.set(0, tr ? Math.atan2(tr[tr.length - 1][1] - tr[tr.length - 2][1], tr[tr.length - 1][0] - tr[tr.length - 2][0]) : 0, 0); X.boat.userData.y = W.sea - .9;
 }
 function travel(id, scene) {
-  if (!ready || !active || trip || !places[id]) return; if (!G.started) G.begin();
+  if (!ready || !active || trip || !places[id]) return; if (!G.started) G.begin(); if (!G.scenes[scene || id]) { burst('spark', places[id].pos.clone().setY(places[id].top * .6), 16, 1.6); tone(1320, .2, 'sine', .05); return; }        /* a house with nobody home yet */
   if (id === cur) { arrive(id, scene); return; }
   const segs = route(cur, id); if (!segs.length) { arrive(id, scene); return; } let total = 0; for (const s of segs) { s.at = total; total += s.cost; }
   trip = { id, scene, segs, total, s: 0, dur: clamp(total / 105, .9, 5), done: false }; setHover(null); say(); if (G.room3) G.room3.want(scene || id); tone(660, .1, 'sine', .06); tone(880, .16, 'sine', .05, .1);
@@ -536,7 +536,7 @@ function frame3(dt) {
   FX.frame(dt, t, still, night, (W.sea + .6) * K);
   /* labels follow their places, and step aside for one another where they would overlap (the nearest keeps its spot) */
   const w = G.W, hh = G.H, shown = [], near = cam.d < home.d * .6;
-  for (const id in places) { const P = places[id], b = P.label; v3.set(P.pos.x, P.top + P.h * .25, P.pos.z).project(camera); const on = v3.z < 1 && G.started; b.style.display = on ? '' : 'none'; if (!on) continue;
+  for (const id in places) { const P = places[id], b = P.label; v3.set(P.pos.x, P.top + P.h * .25, P.pos.z).project(camera); const on = v3.z < 1 && G.started && !!G.scenes[id]; b.style.display = on ? '' : 'none'; if (!on) continue;
     const star = visited.has(id), txt = (star ? '★ ' : '') + P.short; P.gw = 0; if (b.textContent !== txt) { b.textContent = txt; P.lw = 0; } if (!P.lw) P.lw = b.offsetWidth || 90;
     P.sx = (v3.x + 1) / 2 * w; P.sy = (1 - v3.y) / 2 * hh; P.sz = hover === id || (trip && trip.id === id) ? -1 : v3.z; shown.push(P); b.classList.toggle('hot', hover === id || !!(trip && trip.id === id)); }
   for (const g of GAMES) { if (!g.label) continue; const P = places[g.at], on = P.label.style.display !== 'none'; g.label.style.display = on ? '' : 'none'; if (!on) continue; const hot = !!(trip && trip.scene === g.id), open = near || hot || hover === g.at;
