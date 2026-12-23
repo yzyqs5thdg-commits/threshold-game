@@ -96,3 +96,18 @@ test('the balloon: a lantern tapped, put away, the flame held to the top, and do
   assert.ok((await s()).ok); await p.mouse.click(...at); await step(16); let a = await s(); assert.equal(a.open, 0, 'the first picture'); assert.equal(a.seen, 1); await p.mouse.click(...at); assert.equal((await s()).open, null, 'put away');
   const b = await (await p.$('#blui .g3bar button, #blgui .g3bar button')).boundingBox(); await p.mouse.move(b.x + 20, b.y + 10); await p.mouse.down(); await step(60); a = await s(); assert.ok(a.h > .1, 'up it goes'); await d(() => { G.scenes.balloon.debug.S.h = .97; }); await step(30); await p.mouse.up(); assert.ok((await s()).top, 'the moon'); await p.click('#blui .g3bar button:nth-child(2), #blgui .g3bar button:nth-child(2)'); assert.ok((await s()).h < .05, 'from the start');
 }));
+
+test('Punta Cana: a photograph and a clip opened off the line, a toast, a coconut down, and night', T, () => play('puntacana', async ({ p, d, step }) => {
+  const at = i => d(i => { const x = G.scenes.puntacana.debug, [a, b, , h] = x.where(i); return x.V.px(a, b + 13 + h * .8); }, i), s = () => d(() => { const x = G.scenes.puntacana.debug; return { nut: x.nut.st, sip: x.sip.t, night: x.night }; }), src = q => p.getAttribute(q, 'src');
+  await p.mouse.click(...await at(2)); assert.match(await src('#pcimg'), /pc_toast\.jpg/); await p.click('#pcclose'); await p.mouse.click(...await at(5)); assert.match(await src('#pcvid'), /pc_swim\.mp4/); await p.keyboard.press('Escape'); assert.equal(await p.isVisible('#pcview'), false);
+  const [f, n] = await d(() => { const { L, V } = G.scenes.puntacana.debug, q = L.palm[L.nutty]; return [V.px(L.f[0], L.f[1] - 60), V.px(q[0] + q[3], Math.max(q[1] - q[4] + 20, V.top + 90))]; }); await p.mouse.click(...f); await step(4); assert.ok((await s()).sip < 1, 'a toast'); await d(() => G.scenes.puntacana.debug.tap.nut()); await step(40); assert.equal((await s()).nut, 2, 'on the sand, with a straw in it');
+  await p.click('#pcui .g3bar button, #pcgui .g3bar button'); await step(80); assert.ok((await s()).night > .9, 'night');
+}));
+
+test('the Bahamas: sail to a stop by tapping, drop anchor, look through its postcards, collect the shell, and finish at the marina', T, () => play('bahamas', async ({ p, d, step }) => {
+  const B = () => d(() => { const x = G.scenes.bahamas.debug; return { x: x.B.x, got: x.got.size, T: x.T }; });
+  await step(20); const x0 = (await B()).x; await p.mouse.click(960, 520); await step(60); assert.ok((await B()).x > x0 + 60, 'she sails');
+  const n = await d(() => G.scenes.bahamas.debug.STOPS.length); assert.equal(n, 7);
+  for (let i = 0; i < n; i++) { await d(i => { const x = G.scenes.bahamas.debug; x.B.x = x.STOPS[i].x; x.B.v = 0; x.go(null); }, i); await step(4); assert.ok(await p.isVisible('#banchor'), 'anchor at ' + i); await p.click('#banchor'); assert.ok(await p.isVisible('#bview')); for (let k = 0; k < 6 && await p.isVisible('#bnext') && await p.isEnabled('#bnext'); k++) await p.click('#bnext'); await p.click('#bclose'); await step(4); }
+  assert.equal((await B()).got, 7); await p.waitForSelector('#bend', { state: 'visible', timeout: 4000 }); await p.click('#bstay'); assert.equal(await p.isVisible('#bend'), false);
+}));

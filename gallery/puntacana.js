@@ -1,161 +1,105 @@
-/* Punta Cana: the beach in front of the hotel. Nothing to win here either: two lines of photographs and clips hang between
-   two palms, pegged up like washing, and tapping one opens it. The sea comes up the sand and goes back; the palms move in the
-   wind; the coconuts, the beach ball and the crab can be tapped; and a button turns day into night (the palms lit from below,
-   the moon coming up over the water) and back.
-   The sand, the palms and everything standing on the beach are modelled in world/rooms/puntacana.py. The sea and the sky are
-   made here: the sea is a sheet that is told how high the sand is, so it knows where its own edge is and where to break.
-   A 3D-only place: where 3D is not available it says so. */
+/* puntacana.js — the beach at Punta Cana, painted after the photographs: turquoise water coming up pale sand, coconut palms, thatched shades with loungers under them.
+   Nothing to win: the photographs and clips hang between two palms, pegged up like washing, and tapping one opens it. The coconuts, the ball, the crab and the two of
+   them can be tapped; and a button turns day into night, with the moon coming up over the water, and back. */
 (() => {
 'use strict';
-const G = window.G; if (!G) return;
-const { lerp, clamp, tone } = G, $ = id => document.getElementById(id);
+const G = window.G, S0 = G && G.stage, A = G && G.park, X = G && G.dream, K = G && G.cast, T = G && G.toon, B = G && G.girl, Y = G && G.body, H = G && G.shore; if (!S0 || !H || !Y) return;
+const { P, fill, rnd } = K, { box, dot, glow, lerp, star, gouache } = T, { el, inside, rr } = X, { sh, pen, INK } = A, { clamp, sm } = S0, { sin, cos, max, min, abs, PI, floor } = Math, TAU = PI * 2, { tone } = G;
 const ITEMS = [
-  { id: 'friends', alt: 'Five friends on the hotel lawn at night, among the lit palms' }, { id: 'moon', alt: 'The moon coming up over the sea' }, { id: 'toast', alt: 'Two glasses of champagne in the hotel lobby' },
-  { id: 'beach', clip: true, alt: 'The beach, and the sea coming in' }, { id: 'coconut', alt: 'A green coconut with a straw, held up in front of the beach' }, { id: 'swim', clip: true, wide: true, alt: 'The two of them swimming' },
-  { id: 'room', alt: 'In the hotel room, with a towel for a hat' }, { id: 'dusk', clip: true, alt: 'The sea at dusk' }];
-let U = null, R3 = null, active = false, night = 0, nightGoal = 0, V = null;
-const SUN = [-.42, .76, -.5], MOON = [.005, .0735, -1];                              /* where the sun and the moon are, as [across, up, towards the viewer] */
+  { id: 'friends', a: .75, alt: 'Five friends on the hotel lawn at night, among the lit palms' }, { id: 'moon', a: .75, alt: 'The moon coming up over the sea' }, { id: 'toast', a: .75, alt: 'Two glasses of champagne in the hotel lobby' },
+  { id: 'beach', a: .5625, clip: true, alt: 'The beach, and the sea coming in' }, { id: 'coconut', a: .75, alt: 'A green coconut with a straw, held up in front of the beach' }, { id: 'swim', a: 1.777, clip: true, wide: true, alt: 'The two of them swimming' },
+  { id: 'room', a: .75, alt: 'In the hotel room, with a towel for a hat' }, { id: 'dusk', a: .5625, clip: true, alt: 'The sea at dusk' }];
+const V = S0.view(1240, 800, 1500); let U = null, W = null, L = null, active = false, night = 0, goal = 0, bits = [];
+const ball = { y: 0, vy: 0, a: 0 }, crab = { x: 0, d: 1, run: 0 }, nut = { y: 0, vy: 0, st: 0 }, sip = { t: 9 }, col = (a, b, u) => { const c = i => Math.round(lerp(parseInt(a.substr(i, 2), 16), parseInt(b.substr(i, 2), 16), u)); return `rgb(${c(1)},${c(3)},${c(5)})`; };
+const setStep = () => { if (!U) return; U.btn.night.textContent = goal ? 'Day' : 'Night'; U.btn.night.setAttribute('aria-pressed', !!goal); U.step.textContent = 'Tap a photo.'; };
 
-const SEA_V = `uniform float uTime; uniform sampler2D uShore; uniform vec4 uBox; uniform vec2 uLoHi; varying vec3 vW, vM; varying float vCrest, vStill;
-float sandH(vec2 p) { vec2 uv = (p - uBox.xy) * uBox.zw; float h = mix(uLoHi.x, uLoHi.y, texture2D(uShore, clamp(uv, 0., 1.)).r); return mix(h, -9., smoothstep(.85, 1.25, uv.y)); }
-void main() { vec2 p = vec2(position.x, -position.z); float still = -sandH(p), near = smoothstep(9., 0., still);
-  float lvl = (.5 * sin(uTime * .8 + p.x * .011) + .22 * sin(uTime * 1.5 + p.x * .029 + 2.)) * near, amp = clamp(still * .22, 0., .75);
-  float w1 = sin(p.y * .085 + uTime * .8 + .5 * sin(p.x * .013)), w2 = sin(p.y * .19 + uTime * 1.25 - p.x * .021 + 1.);
-  float h = lvl + amp * (w1 * .8 + w2 * .35) * smoothstep(1100., 250., p.y); vCrest = w1; vStill = still; vM = vec3(p.x, h, p.y);
-  vec4 w = modelMatrix * vec4(position.x, h, position.z, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const SEA_F = `uniform float uTime, uChop, uRefl; uniform sampler2D uShore, uGrain; uniform vec4 uBox; uniform vec2 uLoHi; uniform vec3 uSun, uSunC, uTop, uHor, uShallow, uMid, uDeep, uFoam, uHaze; varying vec3 vW, vM; varying float vCrest, vStill;
-float sandH(vec2 p) { vec2 uv = (p - uBox.xy) * uBox.zw; float h = mix(uLoHi.x, uLoHi.y, texture2D(uShore, clamp(uv, 0., 1.)).r); return mix(h, -9., smoothstep(.85, 1.25, uv.y)); }
-void main() { vec2 p = vM.xz; float depth = vM.y - sandH(p); if (depth < -.03) discard;
-  vec3 v = normalize(cameraPosition - vW); float dist = length(cameraPosition - vW), fine = smoothstep(60., 8., dist);
-  vec2 a = texture2D(uGrain, p * .011 + uTime * vec2(.005, .011)).rg - .5, b = texture2D(uGrain, p * .034 + uTime * vec2(-.009, .014)).rg - .5, c = texture2D(uGrain, p * .1 + uTime * vec2(.02, .024)).rg - .5;
-  vec2 t = (a + b * .7 + c * .45 * fine) * uChop * smoothstep(0., 1.2, depth); vec3 n = normalize(vec3(t.x, 1., -t.y));
-  float cs = max(dot(n, v), 0.), F = min(.02 + .98 * pow(1. - cs, 5.), .62); vec3 r = reflect(-v, n); r.y = abs(r.y);
-  vec3 sky = mix(uHor, uTop, pow(r.y, .5)); float s = max(dot(r, uSun), 0.); vec3 glit = uSunC * (pow(s, 420.) * 7. + pow(s, 36.) * .3);
-  float far = smoothstep(70., 900., p.y), blot = texture2D(uGrain, p * .0035 + .37).a;
-  vec3 body = mix(uShallow, uMid, 1. - exp(-depth * .26)); body = mix(body, uDeep, far) * (.82 + .36 * blot);
-  float alpha = max(mix(.2, .94, 1. - exp(-depth * .42)), far); vec3 col = mix(body, sky, F * uRefl) + glit;
-  float l1 = texture2D(uGrain, p * .05 + uTime * vec2(.004, .03)).b, l2 = texture2D(uGrain, p * .13 - uTime * vec2(.01, -.02)).b, lace = smoothstep(.42, .62, l1) * (.55 + .45 * smoothstep(.3, .7, l2));
-  float rim = smoothstep(.5, .06, depth) * (.7 + .3 * l2), wash = smoothstep(2.6, .5, depth) * lace * .85;
-  float brk = smoothstep(.5, .96, vCrest) * smoothstep(.9, 2.2, vStill) * smoothstep(7.5, 3.6, vStill) * (.45 + .55 * lace), streak = smoothstep(.2, 1., vCrest) * smoothstep(3., 6., vStill) * smoothstep(40., 12., vStill) * smoothstep(.62, .78, l1) * .14;
-  float foam = clamp(max(max(rim, wash), max(brk, streak)), 0., 1.); col = mix(col, uFoam, foam); alpha = max(alpha, foam * .96) * smoothstep(-.03, .16, depth);
-  col = mix(col, uHaze, smoothstep(110., 520., dist) * .8); gl_FragColor = vec4(col, alpha);
-  #include <tonemapping_fragment>
-  #include <encodings_fragment>
-}`;
-const SKY_F = `uniform float uTime, uStars, uCov; uniform sampler2D uGrain; uniform vec3 uSun, uSunC, uTop, uHor, uHaze, uCloud, uCloudD, uMoon, uMoonC; varying vec3 vD;
-void main() { vec3 d = normalize(vD); float h = max(d.y, 0.); vec3 col = mix(uHor, uTop, pow(h, .48)); col = mix(col, uHaze, exp(-h * 11.) * .75);
-  float sd = max(dot(d, uSun), 0.); col += uSunC * (pow(sd, 1400.) * 5. + pow(sd, 60.) * .3 + pow(sd, 7.) * .1);
-  float md = dot(d, uMoon); col += uMoonC * (pow(max(md, 0.), 500.) * .5 + pow(max(md, 0.), 26.) * .14);
-  vec3 sp = d * 110., cell = floor(sp); float hs = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453); vec3 f = fract(sp) - .5;
-  col += vec3(.9, .93, 1.) * step(.986, hs) * smoothstep(.22, .0, length(f)) * (.55 + .45 * sin(uTime * 2. + hs * 60.)) * uStars * smoothstep(.02, .2, d.y);
-  vec2 cp = d.xz / (d.y + .09) * .26 + uTime * vec2(.0022, .0005); float cn = texture2D(uGrain, cp).a * .62 + texture2D(uGrain, cp * 2.6 + vec2(.31, .12)).a * .27 + texture2D(uGrain, cp * 7.).b * .11;
-  float cov = smoothstep(uCov, uCov + .17, cn) * smoothstep(.012, .085, d.y) * smoothstep(.72, .22, d.y); col = mix(col, mix(uCloud, uCloudD, smoothstep(uCov + .08, uCov + .42, cn)), cov * .92);
-  float disc = smoothstep(.99938, .99952, md); vec2 mp = d.xy * 60.; float mare = texture2D(uGrain, mp * .05).a; col = mix(col, uMoonC * (1.02 + .4 * mare), disc * uStars);
-  gl_FragColor = vec4(col, 1.);
-  #include <tonemapping_fragment>
-  #include <encodings_fragment>
-}`;
-const SWAY = `{ float pr = length(position.xz), pp = modelMatrix[3].x * 7. + modelMatrix[3].z * 3.; float gust = sin(uTime * .9 + pp) * .55 + sin(uTime * 1.7 + pp * 1.3 + pr * .05) * .3 + .25;
-  transformed.x += gust * pr * pr * .0019; transformed.z += sin(uTime * 1.3 + pp + 1.7) * pr * pr * .0009;
-  transformed.y += sin(uTime * 2.3 + pr * .22 + atan(position.z, position.x) * 3. + pp) * pr * .011 + sin(uTime * 5.3 + position.x * 1.3 + position.z * 1.7) * .07 * smoothstep(5., 20., pr); }`;
-
-/* what changes between day (first of each pair) and night */
-const SKYC = { uTop: ['#1f6fd0', '#060a1c'], uHor: ['#a4d2ee', '#1c2848'], uHaze: ['#dcedf2', '#2a3458'], uCloud: ['#ffffff', '#3a4468'], uCloudD: ['#c8d6e2', '#161c34'], uSunC: ['#fff2d0', '#000000'], uMoonC: ['#000000', '#ffdcae'] };
-const SEAC = { uTop: ['#3b86d2', '#0a1026'], uHor: ['#cfe6f0', '#2a3558'], uShallow: ['#6fe6d6', '#1c4a58'], uMid: ['#12b4cc', '#0e3048'], uDeep: ['#0a6fb4', '#081c38'], uFoam: ['#ffffff', '#9aa8cc'], uHaze: ['#cfe4ee', '#222c4e'], uSunC: ['#fff4d8', '#ffd9a6'] };
-const LIT = { sky: ['#e6f2ff', '#3a4a86'], ground: ['#d9c6a0', '#1e1c2c'], sun: ['#fff2d6', '#a9bcff'] };
-
-function setStep() { if (!U) return; U.btn.night.textContent = nightGoal ? 'Day' : 'Night'; U.btn.night.setAttribute('aria-pressed', !!nightGoal); U.step.textContent = !R3 ? (G.k3 && G.k3.ok ? 'On the way to the beach…' : 'This place needs 3D, which is not available here.') : G.W < 560 ? 'Tap a photo to look closer. Drag to look around.' : 'Tap a photo to look closer. Drag to look around; the coconuts, the ball and the crab can be tapped too.'; }
-
-function set3() {
-  const R = R3, T3 = R.T3, my = R.my, C = G.k3.C, K = R.K, d = R.data;
-  R.tap = name => { if (!V.root.hidden) return; const m = R.mover(name === 'coconut' ? 'coconut' : name);
-    if (name === 'coconut') { tone(330, .12, 'sine', .05); tone(262, .16, 'sine', .05, .12); tone(220, .2, 'sine', .04, .26); }
-    else if (name === 'ball') { if (m) m.boost = 7; tone(196, .12, 'triangle', .07); tone(392, .2, 'sine', .05, .05); }
-    else if (name === 'crab') { tone(1175, .05, 'square', .02); tone(1397, .05, 'square', .02, .07); tone(1175, .05, 'square', .02, .14); } };
-  if (my.made) { R.home(); R.snap(); return; } my.made = true;
-  R.camera.far = 640; R.look = { bloom: .28, th: .88, vig: .2, ao: .6, aor: .34 };
-  for (const o of R.scene.children) if (o.isMesh && o.material && o.material.isShadowMaterial) o.visible = false;      /* the stage's own floor is not wanted on a beach */
-  ITEMS.forEach((c, i) => R.hang(c.id, `media/pc_${c.id}.jpg`, { tap: () => watch(i), tip: c.clip ? 'Watch' : 'Look closer', play: !!c.clip }));
-  my.j = R.person('j', { at: R.at('j'), h: 17, turn: .3, state: { dir: -1, outfit: 'skirt' } }); my.f = R.person('f', { at: R.at('f'), h: 16.4, turn: .3, state: { dir: 1, outfit: 'skirt' } });
-
-  /* the sand: darker and smoother where the sea has just been */
-  my.wetAt = { value: .9 };
-  R.named.sand.traverse(o => { if (!o.isMesh) return; o.castShadow = false; const m = o.material, prev = m.onBeforeCompile; m.onBeforeCompile = sh => { prev(sh); sh.uniforms.pcWet = my.wetAt;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float pcWet;').replace('#include <roughnessmap_fragment>', `{ float pcH = (vWp.y - ${G.k3.GROUND.toFixed(4)}) / ${K.toFixed(4)}, pcK = 1. - smoothstep(pcWet - .35, pcWet + 1.1, pcH); diffuseColor.rgb *= mix(1., .6, pcK); lkR = mix(lkR, .22, pcK * pcK); }\n#include <roughnessmap_fragment>`); }; m.needsUpdate = true; });
-
-  /* the palms' crowns move in the wind, and so do their shadows */
-  const TIME = G.k3.TIME, seen = new Set();
-  for (const name in R.named) { if (!/^crown\d/.test(name)) continue; R.named[name].traverse(o => { if (!o.isMesh) return;
-    const dm = new T3.MeshDepthMaterial({ depthPacking: T3.RGBADepthPacking, side: T3.DoubleSide }); dm.onBeforeCompile = sh => { sh.uniforms.uTime = TIME; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY); }; o.customDepthMaterial = dm;
-    for (const m of [].concat(o.material)) { if (seen.has(m)) continue; seen.add(m); const prev = m.onBeforeCompile; m.onBeforeCompile = sh => { prev(sh); sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY); }; m.needsUpdate = true; } }); }
-
-  /* the sky: a dome round the viewer, with the sun or the moon in it, a few clouds low down, and stars */
-  const GRAIN = G.k3.GRAIN, col = () => ({ value: new T3.Color() }), dir = a => new T3.Vector3().fromArray(a).normalize();
-  my.skyU = { uTime: TIME, uGrain: GRAIN, uStars: { value: 0 }, uCov: { value: .57 }, uSun: { value: dir(SUN) }, uMoon: { value: dir(MOON) } }; for (const k in SKYC) my.skyU[k] = col();
-  my.sky = new T3.Mesh(new T3.SphereGeometry(560, 40, 20), new T3.ShaderMaterial({ side: T3.BackSide, depthWrite: false, depthTest: false, uniforms: my.skyU, fragmentShader: SKY_F,
-    vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }' })); my.sky.renderOrder = -9; my.sky.frustumCulled = false; R.scene.add(my.sky);
-
-  /* the sea: finely divided near the shore, where it has to rise and fall, and in long strides out to the horizon */
-  const S = d.shore, tex = new T3.DataTexture(new Uint8Array(S.h), S.nx, S.ny, T3.LuminanceFormat); tex.minFilter = tex.magFilter = T3.LinearFilter; tex.needsUpdate = true;
-  const xs = [], ys = []; for (let i = 0; i <= 150; i++) { const u = i / 75 - 1; xs.push(Math.sign(u) * Math.pow(Math.abs(u), 2.1) * 3200); } for (let j = 0; j <= 84; j++) ys.push(24 + j * 1.75); for (let j = 1; j <= 46; j++) ys.push(171 + 1.75 * j + Math.pow(j / 46, 3.2) * 5600);
-  const pos = new Float32Array(xs.length * ys.length * 3), idx = []; ys.forEach((y, j) => xs.forEach((x, i) => { const k = (j * xs.length + i) * 3; pos[k] = x; pos[k + 1] = 0; pos[k + 2] = -y; }));
-  for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) { const a = j * xs.length + i, b = a + 1, c = a + xs.length, e = c + 1; idx.push(a, b, e, a, e, c); }
-  const geo = new T3.BufferGeometry(); geo.setAttribute('position', new T3.BufferAttribute(pos, 3)); geo.setIndex(idx);
-  my.seaU = { uTime: TIME, uGrain: GRAIN, uShore: { value: tex }, uBox: { value: new T3.Vector4(S.x0, S.y0, 1 / (S.x1 - S.x0), 1 / (S.y1 - S.y0)) }, uLoHi: { value: new T3.Vector2(S.lo, S.hi) }, uChop: { value: 1.1 }, uRefl: { value: 1 }, uSun: { value: dir(SUN) } }; for (const k in SEAC) my.seaU[k] = col();
-  my.sea = new T3.Mesh(geo, new T3.ShaderMaterial({ transparent: true, depthWrite: false, side: T3.DoubleSide, uniforms: my.seaU, vertexShader: SEA_V, fragmentShader: SEA_F })); my.sea.renderOrder = 1; my.sea.frustumCulled = false; R.root.add(my.sea);
-
-  /* evening: a warm lamp at the foot of each near palm */
-  my.lamps = []; for (let i = 0; i < 4; i++) { const at = R.at('lamp' + i); if (!at) continue; const p = new T3.PointLight(C('#ffb060'), 0, 7.5, 1.6); p.position.copy(R.world([at.x, at.y + 5, at.z])); R.scene.add(p); my.lamps.push(p); }
-  my.far = [...R.mats].filter(m => /^lit_/.test(m.name)); my.len = R.sun.position.length(); my.fill = R.hemi.intensity; my.key = R.sun.intensity; my.c = new T3.Color(); my.c2 = new T3.Color(); my.v = new T3.Vector3(); my.m = new T3.Vector3(); my.applied = -1;
-  my.pics = ITEMS.map(c => R.frames[c.id]).filter(Boolean);
+/* ---- the sky by day and by night, down to the sea; a point of land with palms on it */
+function skyPic(g, w, h, n) { const t = -h / 2, hz = L.hz, q = g.createLinearGradient(0, t, 0, hz); (n ? ['#0c1444', '#1f2f74', '#5a5a9c', '#f0b878'] : ['#2f86e0', '#6ab4f2', '#b8e2fa', '#fff0dc']).forEach((c, i) => q.addColorStop([0, .5, .84, 1][i], c)); g.fillStyle = q; g.fillRect(-w / 2, t, w, hz - t + 4); const r = rnd(4);
+  if (n) { for (let i = 0; i < 170; i++) { const x = -w / 2 + r() * w, y = t + r() * (hz - t) * .84, k = r(); if (k > .93) fill(g, star(x, y, 7, .3, 4), '#fff6d8'); else dot(g, x, y, 1 + k * 1.7, '#fff6e0'); } const [mx, my] = L.moon; for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + .1; g.fillStyle = 'rgba(255,220,140,.1)'; g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + cos(a - .05) * 420, my + sin(a - .05) * 420); g.lineTo(mx + cos(a + .05) * 420, my + sin(a + .05) * 420); g.fill(); } glow(g, mx, my, 230, 'rgba(255,210,120,.95)'); sh(g, el(mx, my, 40, 40), '#fff2c0', 3); fill(g, el(mx + 12, my + 10, 9, 7), '#f7d890'); fill(g, el(mx - 14, my - 8, 6, 5), '#f7d890'); }
+  else { const [sx, sy] = L.sun; glow(g, sx, sy, 260, 'rgba(255,246,200,.9)'); sh(g, el(sx, sy, 42, 42), '#fff6c8', 3); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; pen(g, `M${sx + cos(a) * 56} ${sy + sin(a) * 56} L${sx + cos(a) * (70 + i % 2 * 10)} ${sy + sin(a) * (70 + i % 2 * 10)}`, 5, '#fff0b0'); } }
+  const c = n ? ['#4a4c8c', '#2f3470'] : ['#fff', '#cfe4f8']; for (const [x, y, k, s] of [[-.4, -70, .9, 3], [-.12, -36, .6, 5], [.16, -88, 1.1, 7], [.42, -40, .7, 9], [-.28, -150, .7, 11], [.34, -190, .8, 13]]) H.cumulus(g, x * w, hz + y * 1.2 - 6, k, s, c[0], c[1]);
+  /* the point */ const x0 = w * .2; sh(g, `M${x0} ${hz + 3} Q${x0 + 90} ${hz - 14} ${x0 + 200} ${hz - 16} Q${x0 + 330} ${hz - 24} ${w / 2 + 10} ${hz - 28} V${hz + 12} Q${x0 + 200} ${hz + 10} ${x0} ${hz + 3} Z`, n ? '#2a3a5c' : '#5aa884', 2.6); for (let i = 0; i < 17; i++) { const x = x0 + 60 + i * (w / 2 - x0 - 50) / 16, y = hz - 12 - i * .8, b = 26 + r() * 20, d = (r() - .5) * 14; pen(g, `M${x} ${y} q${d * .3} ${-b * .6} ${d} ${-b}`, 3, n ? '#1c2448' : '#8a6a5c'); for (let k = 0; k < 6; k++) { const a = -PI * (k + .2) / 5.4; pen(g, `M${x + d} ${y - b} q${cos(a) * 9} ${sin(a) * 8 - 3} ${cos(a) * 17} ${sin(a) * 9 + 5}`, 3.4, n ? '#24405c' : '#3a8c6c'); } } if (n) for (let i = 0; i < 12; i++) dot(g, x0 + 80 + i * 24 + r() * 14, hz - 8 - r() * 8, 2.6, '#ffd88a'); }
+/* the sand, and what stands on it */
+function sandPic(g, w, h) { const y0 = L.shore(0) - 60, b = h / 2, q = g.createLinearGradient(0, y0, 0, b); q.addColorStop(0, '#e8c898'); q.addColorStop(.3, '#fbe6bc'); q.addColorStop(1, '#f7d8a4'); g.fillStyle = q; g.fillRect(-w / 2, y0 - 60, w, b - y0 + 70); const r = rnd(9);
+  /* where the sea has just been */ let d = `M${-w / 2} ${y0 - 80}`, e = ''; for (let x = -w / 2; x <= w / 2 + 20; x += 20) e += `L${x} ${L.shore(x) + 30 + sin(x / 60) * 5}`; fill(g, P(d + e + `V${y0 - 80} Z`), '#dcb488'); pen(g, 'M' + e.slice(1), 2.6, 'rgba(170,110,90,.45)');
+  /* weed and shells along the tide-line, as it is there */ for (let i = 0; i < 70; i++) { const x = -w / 2 + r() * w, y = L.shore(x) + 46 + r() * 20 + (r() > .8 ? 24 * r() : 0); pen(g, `M${x} ${y} q${4 + r() * 6} ${-6 + r() * 4} ${9 + r() * 10} ${r() * 4}`, 2.4 + r() * 2, r() > .4 ? '#a8745c' : '#8a5a54'); } for (let i = 0; i < 12; i++) { const x = -w / 2 + r() * w, y = L.shore(x) + 50 + r() * 60; sh(g, `M${x - 7} ${y} Q${x} ${y - 13} ${x + 7} ${y} Q${x} ${y + 4} ${x - 7} ${y} Z`, ['#fff', '#ffc8c0', '#ffe0b8'][i % 3], 2); }
+  for (let i = 0; i < 150; i++) { const x = -w / 2 + r() * w, y = L.shore(x) + 70 + r() * (b - L.shore(x)); if (r() > .5) dot(g, x, y, 1.4 + r() * 1.6, 'rgba(180,120,90,.5)'); else pen(g, `M${x} ${y} q14 -5 30 0`, 2.4, 'rgba(210,150,110,.42)'); }
+  for (let i = 0; i < 11; i++) { const x = L.steps[0] + i * 34, y = L.steps[1] + sin(i * .6) * 12 + (i % 2) * 13; g.save(); g.translate(x, y); g.rotate(.2); fill(g, el(0, 0, 10, 5), 'rgba(170,110,90,.5)'); for (let k = 0; k < 4; k++) fill(g, el(11 + (k % 2), -5 + k * 3, 2, 1.6), 'rgba(170,110,90,.5)'); g.restore(); }
+  for (const [x, y, s] of L.palm) { g.fillStyle = 'rgba(150,90,110,.13)'; g.save(); g.translate(x + 120, y + 26); for (let i = 0; i < 7; i++) { g.save(); g.rotate(-1.4 + i * .5); g.beginPath(); g.ellipse(70 * s, 0, 74 * s, 8 * s, 0, 0, TAU); g.fill(); g.restore(); } g.restore(); g.beginPath(); g.moveTo(x - 10, y); g.lineTo(x + 124, y + 30); g.lineTo(x + 120, y + 20); g.lineTo(x + 16, y - 8); g.fill(); }
+  H.starfish(g, L.fish[0], L.fish[1], 1); /* a castle somebody has made */ { const [x, y] = L.castle; g.save(); g.translate(x, y); fill(g, el(0, 4, 74, 13), 'rgba(170,110,90,.4)'); for (const [a, c, v] of [[-40, 24, 40], [40, 24, 40], [0, 32, 66]]) { sh(g, `M${a - c * .8} 2 L${a - c * .62} ${-v} H${a + c * .62} L${a + c * .8} 2 Z`, '#f0c888', 3); for (const m of [-1, 0, 1]) sh(g, box(a + m * c * .46 - 5, -v - 9, 10, 11, 0, 1), '#f0c888', 2.6); } sh(g, 'M-9 2 V-16 Q0 -28 9 -16 V2 Z', '#b07a5c', 2.6); pen(g, 'M0 -74 V-108', 3.4); sh(g, 'M1 -108 L24 -100 L1 -92 Z', '#ff5a8c', 2.6); for (const [m, c] of [[-24, '#fff'], [22, '#ffb8c0'], [-46, '#ffb8c0']]) dot(g, m, -12, 4, c); g.restore(); }
 }
-/* everything that depends on the hour */
-function hour(n) {
-  const R = R3, my = R.my, C = G.k3.C, mix = (u, pair) => u.value.copy(C(pair[0])).lerp(my.c2.copy(C(pair[1])), n), e = n * n * (3 - 2 * n);
-  for (const k in SKYC) mix(my.skyU[k], SKYC[k]); for (const k in SEAC) mix(my.seaU[k], SEAC[k]);
-  my.skyU.uStars.value = e; my.skyU.uCov.value = lerp(.57, .6, n); my.seaU.uChop.value = lerp(1.1, .9, n); my.seaU.uRefl.value = lerp(.7, .8, n);
-  my.v.fromArray(SUN).normalize().lerp(my.m.fromArray(MOON).normalize(), e).normalize(); my.seaU.uSun.value.copy(my.v);
-  R.sun.position.copy(my.v).multiplyScalar(my.len); R.sun.position.y += G.k3.GROUND; R.sun.color.copy(C(LIT.sun[0])).lerp(my.c2.copy(C(LIT.sun[1])), n); R.sun.intensity = my.key * lerp(1, .34, e);
-  R.hemi.color.copy(C(LIT.sky[0])).lerp(my.c2.copy(C(LIT.sky[1])), n); R.hemi.groundColor.copy(C(LIT.ground[0])).lerp(my.c2.copy(C(LIT.ground[1])), n); R.hemi.intensity = my.fill * lerp(1, .5, e);
-  R.relight(e); for (const m of my.far) { m.emissiveIntensity = lerp(.92, .1, e); } for (const p of my.lamps) p.intensity = e * 1.5;
-  for (const f of my.pics) if (f.tex) f.mesh.material.color.copy(C('#f4f4f4')).lerp(my.c2.copy(C('#c9c4c8')), e);
-  R.look.bloom = lerp(.28, .5, e); R.look.th = lerp(.88, .8, e); my.wetAt.value = .9;
+const shadePic = g => {/* shades and loungers */ for (const [x, y, k, two] of L.shade) { g.save(); g.translate(x, y); g.scale(k, k); g.fillStyle = 'rgba(150,90,110,.24)'; g.fill(el(30, 14, 190, 24)); if (two) { g.save(); g.translate(-96, 26); H.lounger(g, '#fff4e4', '#8a5048', '#ff8a7c'); g.restore(); g.save(); g.translate(106, 34); H.lounger(g, '#fff4e4', '#8a5048', '#ff8a7c'); g.restore(); } H.palapa(g, 170, 214, x | 0); g.restore(); } };
+const palmPic = (g, i) => { const [, , s, dx, h] = L.palm[i]; g.translate(0, 0); H.trunk(g, dx, h, 25 * s); };
+
+/* ---- the sea, over the edge of the sand and back */
+function sea(g, t, n) { const l = V.left - 8, r = V.right + 8, still = G.RM ? 0 : t, wash = 15 * sin(still * .7) + 6 * sin(still * 1.3), S1 = x => L.shore(x) + wash + sin(x * .021 + still * .5) * 7 + sin(x * .05 - still * .8) * 3, q = g.createLinearGradient(0, L.hz, 0, L.shore(0) + 30); [['#1f78c8', '#0f2458'], ['#22b0d4', '#1a3a78'], ['#5ae0d4', '#2a5a88'], ['#c4f7e6', '#5a7ea0']].forEach((c, i) => q.addColorStop([0, .34, .74, 1][i], col(c[0], c[1], n))); let d = ''; for (let x = l; x <= r + 14; x += 14) d += `${d ? 'L' : 'M'}${x.toFixed(1)} ${S1(x).toFixed(1)}`; const p = P(d + `V${L.hz} H${l} Z`); g.fillStyle = q; g.fill(p); g.save(); g.clip(p);
+  pen(g, `M${l} ${L.hz} H${r}`, 3, n > .5 ? 'rgba(20,24,70,.7)' : 'rgba(30,70,130,.6)'); const c = n > .5 ? '#c8d4f8' : '#fff'; for (let i = 0; i < 46; i++) { const q = rnd(i + 90), y = lerp(L.hz + 10, L.shore(0) - 10, q() ** 1.4), k = (y - L.hz) / (L.shore(0) - L.hz), x = l + ((q() * (r - l) + sin(still * .5 + i) * 20) % (r - l)), w = 14 + k * 40; g.globalAlpha = .3 + .5 * abs(sin(still * .8 + i)); pen(g, `M${x} ${y} q${w * .25} ${-2 - k * 5} ${w * .5} 0 q${w * .25} ${2 + k * 4} ${w * .5} 0`, 1.6 + k * 2, i % 3 ? c : (n > .5 ? '#6a8ac8' : '#1f9cc4')); } g.globalAlpha = 1;
+  /* the light on it */ const [mx] = n > .5 ? L.moon : L.sun; for (let i = 0; i < 22; i++) { const u = i / 22, y = lerp(L.hz + 5, L.shore(mx) - 14, u), w = (8 + u * 46) * (.55 + .45 * sin(still * 2.3 + i * 2.1)); g.globalAlpha = (n > .5 ? .85 : .7) * (1 - u * .5); pen(g, `M${mx - w + sin(still + i * 1.7) * 9} ${y} h${w * 2}`, 2.4 + u * 2.6, n > .5 ? '#ffdc94' : '#fff8d8'); } g.globalAlpha = 1; H.waves(g, l, r, L.hz + 26, S1, still, c, 4); g.restore(); pen(g, d, 15, n > .5 ? 'rgba(200,214,250,.9)' : '#fff'); g.save(); g.translate(0, 9); pen(g, d, 2.6, 'rgba(160,100,90,.4)'); g.restore(); g.save(); g.translate(0, -17); g.setLineDash([40, 26, 14, 34]); pen(g, d, 5, n > .5 ? 'rgba(200,214,250,.7)' : 'rgba(255,255,255,.85)'); g.setLineDash([]); g.restore(); }
+
+/* ---- the washing: a line between the palms, with pictures on it */
+function line(y0) { const [a, b] = L.line; return x => { const u = (x - a) / (b - a); return y0 + sin(u * PI) * L.sag + lerp(L.tilt, 0, u); }; }
+function where(i, t) { const [r, x] = L.pegs[i], c = ITEMS[i], h = c.a > 1 ? L.ph * .72 : L.ph, w = h * c.a; return [x, line(L.rows[r])(x), w, h, (G.RM ? 0 : sin(t * 1.1 + i * 1.3) * .035 + sin(t * 2.3 + i) * .012)]; }
+function washing(g, t, n) { for (const y of L.rows) { const f = line(y), [a, b] = L.line; let d = ''; for (let i = 0; i <= 20; i++) { const x = lerp(a, b, i / 20); d += `${i ? 'L' : 'M'}${x} ${f(x)}`; } pen(g, d, 5); pen(g, d, 2.4, '#fff4d8'); const m = floor((b - a) / 46); for (let i = 1; i < m; i++) { const x = lerp(a, b, i / m), v = f(x) + 7; if (n > .02) glow(g, x, v, 26, 'rgba(255,200,110,.85)', n); sh(g, el(x, v, 4.6, 6), n > .5 ? '#fff0b0' : ['#ff7a9c', '#ffd23c', '#5ad0c8'][i % 3], 2); } }
+  ITEMS.forEach((c, i) => { const [x, y, w, h, a] = where(i, t); g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgba(40,30,80,.22)'; g.fillRect(-w / 2 - 3, 12, w + 16, h + 26); sh(g, rr(-w / 2 - 8, 5, w + 16, h + 28, 3), '#fffaf0', 3); if (c.img.complete && c.img.naturalWidth) { g.imageSmoothingQuality = 'high'; g.drawImage(c.img, -w / 2, 13, w, h); } else { g.fillStyle = '#e8dccc'; g.fillRect(-w / 2, 13, w, h); } pen(g, rr(-w / 2, 13, w, h, 1), 1.8); if (c.clip) { sh(g, el(0, 13 + h / 2, 17, 17), 'rgba(255,250,240,.94)', 2.6); fill(g, P(`M-5 ${5 + h / 2} l14 8 l-14 8 Z`), '#ff5a7c'); } for (const s of w > 100 ? [-1, 1] : [0]) sh(g, box(s * w * .3 - 5, -8, 10, 24, 0, 1), ['#ff7a9c', '#ffd23c', '#5ad0c8', '#a88af0'][(i + s + 4) % 4], 2.4); g.restore(); }); }
+
+/* ---- the two of them on their towels, with a coconut each */
+function coco(g, x, y, k, t) { g.save(); g.translate(x, y); g.scale(k, k); pen(g, 'M8 -40 L34 -104 L52 -110', 11); pen(g, 'M8 -40 L34 -104 L52 -110', 6, '#ff7a9c'); sh(g, 'M-56 -20 C-66 34 -34 62 0 62 C34 62 66 34 56 -20 Q28 -44 0 -44 Q-28 -44 -56 -20 Z', '#6cb04c', 5); inside(g, P('M-56 -20 C-66 34 -34 62 0 62 C34 62 66 34 56 -20 Q28 -44 0 -44 Q-28 -44 -56 -20 Z'), () => { fill(g, el(40, 30, 50, 60), 'rgba(30,90,60,.35)'); pen(g, 'M-40 0 q-2 24 10 38', 7, 'rgba(255,255,255,.5)'); }); sh(g, 'M-50 -22 Q-30 -4 0 -4 Q30 -4 50 -22 Q28 -46 0 -46 Q-28 -46 -50 -22 Z', '#f7e4c0', 4.4); sh(g, el(0, -28, 21, 9), '#fffdf4', 3.4); g.restore(); }
+function pair(g, t) { const u = sip.t < 2.4 ? sm(sip.t, 0, .35) * (1 - sm(sip.t, 1.5, 2.2)) : 0; for (const who of ['f', 'j']) { const [x, y] = L[who], d = who === 'f' ? 1 : -1, own = G.closet && G.closet.worn && G.closet.worn(who), [w, h] = own || [B.FITS.skirt[who], {}], top = w.top || w.dress || {}, k = L.k; g.save(); g.translate(x, y); g.save(); g.scale(k, k); g.fillStyle = who === 'f' ? '#5ac8c0' : '#ff8ab0'; const q = P('M-300 14 L-250 -46 H262 L318 14 Q0 34 -300 14 Z'); fill(g, q, who === 'f' ? '#5ac8c0' : '#ff8ab0'); inside(g, q, () => { for (let i = -7; i < 8; i++) fill(g, P(`M${i * 46 - 12} -50 h16 L${i * 54 + 6} 40 h-20 Z`), '#fff4e0'); }); pen(g, q, 5); g.translate(0, -556); const cx = lerp(d * 112, d * 172, u), cy = lerp(368, 214, u), a = {}; a[d] = [[d * 94, 224], [d * lerp(178, 196, u), lerp(338, 300, u)], [cx + d * 44, cy + 18]]; a[-d] = u > .02 ? [[-d * 94, 224], [-d * 150, 340], [-d * 96, 430]] : [[-d * 94, 224], [-d * 158, 344], [-d * 206, 500]];
+    Y.sit(g, who, Object.assign({ long: 1.1 }, S0.mood(u > .3 ? 'joy' : sin(t * .3 + (d > 0 ? 0 : 2)) > .5 ? 'grin' : 'smile', t, who, d * .4), h, { sway: sin(t * 1.3 + d) * 12, tilt: d * .03 + sin(t * 1.1 + d) * .02, arms: a, hands: { [d]: 'fist', [-d]: 'flat' }, over: g => { coco(g, cx, cy, 1.08, t); if (who === 'f') { /* fingers round it */ } } }), { top: { neck: top.neck || 'cami', f: top.f || '#fff', hem: 440, sl: top.sl }, low: (w.low && w.low.f) || (w.dress && w.dress.f) || '#fff', neck: w.neck, ear: w.ear, hat: w.hat, eyes: w.eyes }); g.restore(); g.restore(); } }
+
+function draw(g) {
+  const t = G.time, still = G.RM ? 0 : t, w = V.right - V.left + 4, h = V.bottom - V.top + 4, n = sm(night), pic = (name, x, y, W0, H0, f) => { for (const [k, a] of [[0, 1], [1, n]]) if (a > .004 && !(k === 0 && n > .996)) { g.globalAlpha = a; g.drawImage(V.sheet(name + k, W0, H0, q => k ? f(q, 1) : f(q, 0)), x, y, W0, H0); } g.globalAlpha = 1; };
+  const dusk = (q, k, f) => { f(q); if (k) { q.save(); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(46,34,128,.52)'; q.fillRect(-3000, -3000, 6000, 6000); q.restore(); } };
+  pic('sky', V.left - 2, -h / 2, w, h, (q, k) => skyPic(q, w, h, k)); H.sail(g, V.left + ((still * 9 + w * .3) % (w + 200)) - 100, L.hz + 9, .62); H.sail(g, V.right - ((still * 5 + w * .7) % (w + 200)) + 100, L.hz + 4, .4, '#ffc84c'); if (n < .6) for (let i = 0; i < 4; i++) H.gull(g, V.left + ((still * (26 + i * 5) + i * 240) % (w + 160)) - 80, L.gull + sin(still * .7 + i * 2) * 16 + i * 26, .8 - i * .1, still + i);
+  pic('sand', V.left - 2, -h / 2, w, h, (q, k) => dusk(q, k, p => sandPic(p, w, h))); sea(g, t, n);
+  pic('shade', V.left - 2, V.top - 2, w, h, (q, k) => dusk(q, k, p => { p.translate(0, -(V.top + V.bottom) / 2); shadePic(p); }));
+  if (n > .02) for (const [x, y, s, dx, e] of L.palm) { glow(g, x + 14, y - 26, 170 * s, 'rgba(255,190,90,.75)', n); glow(g, x + dx, y - e + 40, 190 * s, 'rgba(190,240,120,.35)', n); }
+  L.palm.forEach(([x, y, s, dx, e], i) => { if (i < L.back) return; const a = sin(still * .9 + i * 2) * .018 + sin(still * 1.7 + i) * .008; pic('trunk' + i, x - 260, y - e - 40, 520, e + 90, (q, k) => dusk(q, k, p => { p.translate(0, (e + 90) / 2 - 50); palmPic(p, i); })); g.save(); g.translate(x + dx, y - e); g.rotate(a); pic('crown' + i, -200 * s, -200 * s, 400 * s, 400 * s, (q, k) => { H.crown(q, s, i * 5 + 3, i === L.nutty ? 0 : 4); if (k) { q.globalCompositeOperation = 'source-atop'; const v = q.createLinearGradient(0, -140, 0, 120); v.addColorStop(0, 'rgba(26,26,96,.78)'); v.addColorStop(1, 'rgba(80,70,60,.25)'); q.fillStyle = v; q.fillRect(-300, -300, 600, 600); } }); if (i === L.nutty) for (let j = 0; j < 4; j++) if (j !== 3 || !nut.st) H.nut(g, (j - 1.5) * 19, 20 + (j % 2) * 9, .72, '#7ab04a'); g.restore(); });
+  washing(g, t, n);
+  /* the coconut that comes down */ if (nut.st) { const [x] = L.palm[L.nutty], q = L.palm[L.nutty], px = q[0] + q[3] + 92, gy = q[1] + 34; if (nut.st === 2) coco(g, px, gy - 26, .5, t); else H.nut(g, px, gy - 20 + nut.y, 1, '#7ab04a'); }
+  pair(g, t); { const [x, y] = L.ball; g.fillStyle = 'rgba(150,90,110,.3)'; g.fill(el(x + 6, y, 32 / (1 - ball.y / 260), 7)); g.save(); g.translate(x, y - 30 + ball.y); g.rotate(ball.a); const c = el(0, 0, 31, 31); fill(g, c, '#fff'); inside(g, c, () => { ['#ff5a7c', '#ffd23c', '#3fb8d8'].forEach((k, i) => { g.save(); g.rotate(i * TAU / 3); fill(g, P('M0 0 Q24 -10 16 -44 H-20 Q-6 -16 0 0 Z'), k); g.restore(); }); fill(g, el(12, 14, 30, 30), 'rgba(90,40,110,.16)'); }); pen(g, c, 3.4); dot(g, 0, 0, 5, '#fff'); g.restore(); }
+  { const [x0, y] = L.crab, x = x0 + crab.x, f = still * (crab.run > 0 ? 26 : 7), u = crab.run > 0 ? 1 : 0; g.save(); g.translate(x, y - abs(sin(f)) * 2); for (const d of [-1, 1]) { for (let i = 0; i < 3; i++) pen(g, `M${d * 17} ${-7 + i * 3} q${d * 11} ${-7 + sin(f + i * 2) * 4} ${d * (17 + i * 2)} ${8 + i * 2}`, 3.6, '#e8583c'); pen(g, `M${d * 17} -13 Q${d * 32} ${-17 - u * 8} ${d * 29} ${-27 - u * 16}`, 6); pen(g, `M${d * 17} -13 Q${d * 32} ${-17 - u * 8} ${d * 29} ${-27 - u * 16}`, 3.4, '#ff7a5c'); g.save(); g.translate(d * 29, -33 - u * 16); g.rotate(d * .3); sh(g, 'M-9 6 Q-13 -11 0 -13 L-1 -4 L5 -13 Q15 -8 9 6 Z', '#ff7a5c', 2.8); g.restore(); pen(g, `M${d * 7} -20 v-10`, 3); dot(g, d * 7, -32, 4.6, INK); dot(g, d * 7, -32, 3.2, '#fff'); dot(g, d * 7 + crab.d, -32, 1.7, INK); } sh(g, 'M-23 -8 Q-21 -25 0 -25 Q21 -25 23 -8 Q12 3 0 3 Q-12 3 -23 -8 Z', '#ff7a5c', 3); pen(g, 'M-6 -8 q6 5 12 0', 2.4); for (const m of [-12, 12]) dot(g, m, -11, 2.8, '#ffb0a0'); g.restore(); }
+  for (const b of bits) { g.save(); g.globalAlpha = clamp((b.l - b.t) * 3, 0, 1); g.translate(b.x, b.y); g.rotate(b.a); if (b.h) { sh(g, X.heart(0, 0, b.r), '#ff6a9c', 2.4); } else sh(g, el(0, 0, b.r, b.r * .8), '#f7dca8', 2); g.restore(); }
 }
 function update(dt) {
-  const R = R3, my = R.my; night = Math.abs(nightGoal - night) < .002 ? nightGoal : lerp(night, nightGoal, 1 - Math.exp(-dt * 1.6));
-  if (night !== my.applied || my.pics.some(f => f.tex && !f.tinted)) { hour(night); my.applied = night; for (const f of my.pics) if (f.tex) f.tinted = true; }
-  my.sky.position.copy(R.camera.position);
+  night = abs(goal - night) < .002 ? goal : lerp(night, goal, 1 - Math.exp(-dt * 1.8)); sip.t += dt; ball.vy += 1500 * dt; ball.y += ball.vy * dt; if (ball.y > 0) { ball.y = 0; if (ball.vy > 90) tone(170, .06, 'triangle', .02); ball.vy = ball.vy > 90 ? -ball.vy * .62 : 0; } ball.a += (ball.y < 0 ? 5 : 0) * dt;
+  if (nut.st === 1) { nut.vy += 1700 * dt; nut.y += nut.vy * dt; if (nut.y > 0) { nut.y = 0; if (nut.vy > 160) { tone(130, .1, 'triangle', .07); nut.vy *= -.36; spray(L.palm[L.nutty][0] + L.palm[L.nutty][3] + 92, L.palm[L.nutty][1] + 34, 8); } else { nut.st = 2; tone(660, .1, 'sine', .05); tone(990, .16, 'sine', .04, .08); } } }
+  crab.run = max(0, crab.run - dt); crab.x += crab.d * (crab.run > 0 ? 170 : G.RM ? 0 : 13) * dt; if (abs(crab.x) > L.crab[2]) { crab.x = Math.sign(crab.x) * L.crab[2]; crab.d *= -1; } for (const b of bits) { b.t += dt; b.vy += b.h ? -20 * dt : 700 * dt; b.x += b.vx * dt; b.y += b.vy * dt; } bits = bits.filter(b => b.t < b.l);
 }
-function layout() { setStep(); if (R3) { const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 92 : 46, r: 0, b: 62 }; R3.size(); } }
-function frame(dt) {
-  if (!R3) { const g = G.cx; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#6fc4d8'; g.fillRect(0, 0, G.cv.width, G.cv.height); if (G.room3 && G.room3.ready('puntacana')) open3(); return; }
-  update(Math.min(dt, .05)); R3.frame(dt);
+const spray = (x, y, n, h) => { if (!G.RM) for (let i = 0; i < n; i++) bits.push({ x, y, vx: (Math.random() - .5) * (h ? 90 : 240), vy: h ? -60 - Math.random() * 60 : -80 - Math.random() * 180, r: h ? 13 : 3 + Math.random() * 4, a: (Math.random() - .5) * .6, t: 0, l: h ? 1.5 : .7, h }); };
+const tap = { nut() { if (nut.st) { nut.st = 0; tone(440, .1, 'sine', .04); return; } nut.st = 1; nut.y = -L.palm[L.nutty][4] + 40; nut.vy = 0; tone(700, .5, 'sine', .03, 0, .5); }, ball() { ball.vy = -760; tone(196, .12, 'triangle', .07); tone(392, .2, 'sine', .05, .05); }, crab() { crab.run = 1.6; crab.d *= -1; [1175, 1397, 1175].forEach((f, i) => tone(f, .05, 'square', .02, i * .07)); }, pair() { if (sip.t < 1.2) return; sip.t = 0; setTimeout(() => { if (!active) return; tone(180, .08, 'triangle', .08); tone(1320, .12, 'sine', .03, .02); const [a, b] = [L.f, L.j]; spray((a[0] + b[0]) / 2, a[1] - 150 * L.k / .42, 4, 1); }, 340); } };
+
+function layout() {
+  setStep(); const tall = G.H > G.W * 1.05; V.fit(0, 0, G.W, G.H, tall ? 700 : 1240, tall ? 1180 : 790); const r = V.right, l = V.left, b = V.bottom;
+  if (tall) { L = { tall, hz: 60, shore: x => 236 + x * .05 + sin(x / 90) * 6, moon: [96, 6], sun: [210, -500], gull: -560, palm: [[-306, 330, .9, -26, 860], [308, 344, .86, 22, 820]], back: 0, nutty: 0, shade: [[238, 352, .8, 0], [-246, 330, .6, 0]], line: [-316, 312], rows: [-440, -214, 12], sag: 16, tilt: 0, ph: 158, pegs: [[0, -200], [0, -32], [0, 140], [1, -212], [1, -68], [1, 150], [2, -140], [2, 60]], f: [-128, 492], j: [142, 500], k: .42, ball: [-286, 440], crab: [40, 560, 160], fish: [-280, 520], castle: [-214, 640], steps: [-300, 540] }; }
+  else L = { tall, hz: -40, shore: x => 128 + x * .06 + sin(x / 90) * 6, moon: [r - 210, -96], sun: [r - 190, -300], gull: -330, palm: [[max(l + 74, -600), 218, 1, -10, 520], [236, 262, 1, 14, 560], [r - 40, 250, .86, 26, 470]], back: 0, nutty: 0, shade: [[r - 172, 236, .92, 1], [l + 60, 190, .5, 0]], line: [max(l + 70, -604), 240], rows: [-262, -52], sag: 22, tilt: 0, ph: 142, pegs: [], f: [-112 + 380, 372], j: [-112 + 612, 380], k: .42, ball: [max(l + 200, -430), 318], crab: [-120, 352, 130], fish: [90, 330], castle: [max(l + 370, -230), 286], steps: [-60, 300] };
+  if (!tall) { const [a, c] = L.line; [[0, .14], [0, .34], [0, .55], [0, .75], [1, .15], [1, .4], [1, .65], [1, .84]].forEach(([q, u]) => L.pegs.push([q, lerp(a, c, u)])); const m = min(0, r - 640); L.f[0] = min(268, r - 380); L.j[0] = min(500, r - 148); }
 }
-function open3() { R3 = G.room3 ? G.room3.open('puntacana', 'The beach at Punta Cana: pale sand, clear turquoise water coming up the shore, and coconut palms. Between two palms hang eight photographs and clips on two lines; a thatched sunshade with two loungers stands to one side. Jana and Meher are standing on the sand.') : null; if (R3) { set3(); R3.my.applied = -1; layout(); tone(523, .5, 'sine', .04); tone(659, .6, 'sine', .035, .14); } setStep(); }
+V.taps(() => active && W && W.root.hidden, () => { const t = G.time, out = ITEMS.map((c, i) => { const [x, y, w, h] = where(i, t); return [x - w / 2 - 12, y - 6, w + 24, h + 46, () => watch(i)]; }), q = L.palm[L.nutty]; for (const who of ['f', 'j']) out.push([L[who][0] - 110, L[who][1] - 310, 220, 330, tap.pair]); out.push([L.ball[0] - 44, L.ball[1] - 84, 88, 100, tap.ball], [L.crab[0] + crab.x - 46, L.crab[1] - 56, 92, 74, tap.crab], [q[0] + q[3] - 60, q[1] - q[4] - 20, 120, 80, tap.nut]); if (nut.st === 2) out.push([q[0] + q[3] + 50, q[1] - 40, 84, 90, tap.nut]); return out; });
 
 /* ------------------------------------------------------------------ looking at a photo or a clip */
 function watch(i) {
-  if (!V.root.hidden) return; const c = ITEMS[i]; V.cap.textContent = ''; V.root.hidden = false; V.vid.hidden = !c.clip; V.pic.hidden = !!c.clip;
-  if (c.clip) { V.vid.classList.toggle('wide', !!c.wide); V.vid.muted = !G.sound; V.vid.loop = true; V.vid.poster = `media/pc_${c.id}.jpg`; V.vid.setAttribute('aria-label', c.alt); V.vid.src = `media/pc_${c.id}.mp4`; const p = V.vid.play(); if (p && p.catch) p.catch(() => { /* she can press play herself */ }); }
-  else { V.pic.classList.toggle('wide', !!c.wide); V.pic.alt = c.alt; V.pic.src = `media/pc_${c.id}.jpg`; }
-  tone(880, .08, 'sine', .04); V.close.focus();
+  if (!W.root.hidden) return; const c = ITEMS[i]; W.cap.textContent = ''; W.root.hidden = false; W.vid.hidden = !c.clip; W.pic.hidden = !!c.clip;
+  if (c.clip) { W.vid.classList.toggle('wide', !!c.wide); W.vid.muted = !G.sound; W.vid.loop = true; W.vid.poster = `media/pc_${c.id}.jpg`; W.vid.setAttribute('aria-label', c.alt); W.vid.src = `media/pc_${c.id}.mp4`; const p = W.vid.play(); if (p && p.catch) p.catch(() => { /* she can press play herself */ }); }
+  else { W.pic.classList.toggle('wide', !!c.wide); W.pic.alt = c.alt; W.pic.src = `media/pc_${c.id}.jpg`; }
+  tone(880, .08, 'sine', .04); W.close.focus();
 }
-function closeView() { if (!V || V.root.hidden) return; V.vid.pause(); V.vid.removeAttribute('src'); V.vid.load(); V.pic.removeAttribute('src'); V.root.hidden = true; }
+function closeView() { if (!W || W.root.hidden) return; W.vid.pause(); W.vid.removeAttribute('src'); W.vid.load(); W.pic.removeAttribute('src'); W.root.hidden = true; }
 function build() {
-  U = G.stage.ui('pc', { bar: [['night', 'Night']], end: [] }); U.bar.style.alignContent = 'flex-end'; U.bar.style.justifyContent = 'flex-end';
+  U = S0.ui('pc', { bar: [['night', 'Night']], end: [] }); U.bar.style.alignContent = 'flex-end'; U.bar.style.justifyContent = 'flex-end'; for (const c of ITEMS) { c.img = new Image(); c.img.src = `media/pc_${c.id}.jpg`; }
   const mk = (tag, id) => { const e = document.createElement(tag); e.id = id; return e; };
-  V = { root: mk('div', 'pcview'), vid: mk('video', 'pcvid'), pic: mk('img', 'pcimg'), cap: mk('p', 'pccap'), close: mk('button', 'pcclose') }; V.root.className = 'over sheet'; V.root.hidden = true;
-  V.vid.playsInline = true; V.vid.setAttribute('playsinline', ''); V.vid.controls = true; V.vid.preload = 'none'; V.pic.alt = ''; V.pic.hidden = true; V.close.type = 'button'; V.close.textContent = 'Close'; V.root.append(V.vid, V.pic, V.cap, V.close); U.root.append(V.root);
-  V.close.addEventListener('click', closeView); V.root.addEventListener('click', e => { if (e.target === V.root) closeView(); });
-  V.vid.addEventListener('error', () => { if (!V.root.hidden && V.vid.getAttribute('src')) V.cap.textContent = "This clip isn't loaded here."; });
-  V.pic.addEventListener('error', () => { if (!V.root.hidden && V.pic.getAttribute('src')) V.cap.textContent = "This photo isn't loaded here."; });
-  U.btn.night.addEventListener('click', () => { nightGoal = nightGoal ? 0 : 1; setStep(); tone(nightGoal ? 392 : 523, .3, 'sine', .05); tone(nightGoal ? 294 : 784, .5, 'sine', .04, .12); });
+  W = { root: mk('div', 'pcview'), vid: mk('video', 'pcvid'), pic: mk('img', 'pcimg'), cap: mk('p', 'pccap'), close: mk('button', 'pcclose') }; W.root.className = 'over sheet'; W.root.hidden = true;
+  W.vid.playsInline = true; W.vid.setAttribute('playsinline', ''); W.vid.controls = true; W.vid.preload = 'none'; W.pic.alt = ''; W.pic.hidden = true; W.close.type = 'button'; W.close.textContent = 'Close'; W.root.append(W.vid, W.pic, W.cap, W.close); U.root.append(W.root);
+  W.close.addEventListener('click', closeView); W.root.addEventListener('click', e => { if (e.target === W.root) closeView(); });
+  W.vid.addEventListener('error', () => { if (!W.root.hidden && W.vid.getAttribute('src')) W.cap.textContent = "This clip isn't loaded here."; });
+  W.pic.addEventListener('error', () => { if (!W.root.hidden && W.pic.getAttribute('src')) W.cap.textContent = "This photo isn't loaded here."; });
+  U.btn.night.addEventListener('click', () => { goal = goal ? 0 : 1; setStep(); tone(goal ? 392 : 523, .3, 'sine', .05); tone(goal ? 294 : 784, .5, 'sine', .04, .12); });
   addEventListener('keydown', e => { if (active && e.key === 'Escape') closeView(); });
 }
 G.scenes.puntacana = {
-  frame, resize: layout,
-  enter() { active = true; if (!U && G.room3) build(); if (!U) { setTimeout(() => G.go('map'), 0); return; } U.show(); open3(); },
-  leave() { active = false; closeView(); if (U) U.hide(); if (R3) { R3.close(); R3 = null; } },
-  debug: { get R3() { return R3; }, get night() { return night; }, set night(v) { nightGoal = v ? 1 : 0; if (v === 1 || v === 0) night = v; setStep(); }, watch, closeView, ITEMS }
+  resize: layout, frame(dt) { update(min(dt, .05)); draw(V.on(G.cx)); G.cx.setTransform(1, 0, 0, 1, 0, 0); },
+  enter() { active = true; if (!U) build(); U.show(); layout(); nut.st = 0; tone(523, .5, 'sine', .04); tone(659, .6, 'sine', .035, .14); G.cv.setAttribute('aria-label', 'The beach at Punta Cana: pale sand, turquoise water and coconut palms. Between two palms hang eight photographs and clips on lines. Meher and Jana sit on their towels with a coconut each.'); },
+  leave() { active = false; closeView(); U.hide(); V.clear(); },
+  debug: { V, get L() { return L; }, get night() { return night; }, set night(v) { goal = v ? 1 : 0; if (v === 1 || v === 0) night = v; setStep(); }, watch, closeView, ITEMS, where: i => where(i, G.time), nut, ball, crab, sip, tap }
 };
 })();
