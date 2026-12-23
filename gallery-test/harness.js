@@ -3,9 +3,7 @@
 'use strict';
 const { chromium } = require('playwright'), fs = require('fs'), http = require('http'), path = require('path');
 const ROOT = path.resolve(process.env.GALLERY_DIR || path.join(__dirname, '..', 'gallery')) + path.sep;      /* GALLERY_DIR: another copy of the gallery, say an older checkout */
-const THREE = process.env.THREE_DIR || path.dirname(require.resolve('three/package.json'));
 const MEDIA = process.env.MEDIA_DIR && path.resolve(process.env.MEDIA_DIR) + path.sep;                        /* MEDIA_DIR: a folder of the photographs, if you have them */
-const CDN = 'https://cdn.jsdelivr.net/npm/three@0.128.0/';
 const TYPES = { '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html' };
 
 /* still: the page's own frame loop is held, and only step() moves it. Software rendering is slow, so a page that is not drawing all the time is many times quicker to work with. */
@@ -19,7 +17,6 @@ exports.open = async ({ scene = 'map', size = [800, 450], touch = false, still =
   await new Promise(ok => server.listen(0, ok));
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await (await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch, deviceScaleFactor: dpr, reducedMotion: calm ? 'reduce' : 'no-preference' })).newPage();
-  await page.route(CDN + '**', rt => rt.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(THREE, rt.request().url().slice(CDN.length))) }));
   await page.route('https://fonts.googleapis.com/**', rt => rt.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   /* script errors, thrown or reported (the frame loop reports a place whose frame fails, and carries on); a missing photograph is neither */
   if (still) await page.addInitScript(() => { let q = [], t = 0; window.requestAnimationFrame = f => { q.push(f); return q.length; }; window.__step = (n, dt) => { for (let i = 0; i < n; i++) { t += dt * 1000; const a = q; q = []; for (const f of a) f(t); } }; });
@@ -34,15 +31,11 @@ exports.open = async ({ scene = 'map', size = [800, 450], touch = false, still =
   const until = async (f, arg, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(f, arg)) return true; await page.waitForTimeout(200); } return false; };
   /* the engine's clock only advances while its frame loop is alive */
   const ticking = async (ms = 6000) => { const t0 = await page.evaluate(() => G.time); return until(t => G.time > t + .1, t0, ms); };
-  const room = (id, ms) => until(id => !!(G.scenes[id].debug && G.scenes[id].debug.R3), id, ms);
   const go = async id => { await page.evaluate(([id, still]) => { if (still) G.wipe = null; G.go(id); }, [id, still]);      /* with frames held, there is nobody to play the crossing */
     return await until(id => location.hash === '#' + id, id, 45000) &&          /* leaving the map takes 13 to 18 s when it is drawn in software: this asks whether we get there, not how fast */
       until(() => !G.wipe || !G.wipe.busy, null, 45000); };
-  /* where a tappable thing in a 3D room is on screen */
-  const hot = (id, name, n = 0) => page.evaluate(([id, name, n]) => { const R = G.scenes[id].debug.R3, h = R && R.hots.filter(h => h.name === name)[n]; if (!h) return null;
-    const v = new R.T3.Vector3(); h.proxy.getWorldPosition(v); v.project(R.camera); const r = G.k3.cv3.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, on: h.on }; }, [id, name, n]);
   const tap = (x, y) => touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
   /* run a place's frames by hand, so that a test does not wait on the speed of software rendering */
   const frames = (id, n, dt = .05) => page.evaluate(([id, n, dt]) => { for (let i = 0; i < n; i++) G.scenes[id].frame(dt); }, [id, n, dt]);
-  return { page, errors, until, ticking, room, go, hot, tap, frames, step, close: async () => { await browser.close(); server.close(); } };
+  return { page, errors, until, ticking, go, tap, frames, step, close: async () => { await browser.close(); server.close(); } };
 };

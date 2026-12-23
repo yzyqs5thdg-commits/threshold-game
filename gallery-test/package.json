@@ -1,7 +1,6 @@
 {
   "name": "gallery-test",
   "private": true,
-  "description": "Browser tests for the gallery. Playwright drives a headless Chromium; three.js is served from node_modules because the page asks a CDN for it.",
-  "scripts": { "test": "node --test --test-concurrency=1 rooms.test.js", "test:places": "node --test places.test.js" },
-  "devDependencies": { "three": "0.128.0" }
+  "description": "Browser tests for the gallery. Playwright drives a headless Chromium.",
+  "scripts": { "test": "node --test --test-concurrency=1 rooms.test.js", "test:places": "node --test places.test.js" }
 }

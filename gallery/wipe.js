@@ -283,14 +283,14 @@ function draw(ctx, w, fn, W, H, s, k, t, out) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = speck(); ctx.fillRect(0, 0, W * s, H * s); ctx.globalCompositeOperation = 'source-over';
 }
 let busy = false, slow = 0, covering = false;                                        /* slow: how many of the last frames came late */
-function run(id, swap, ready) {
+function run(id, swap) {
   const w = WIPES[id] || WIPES.road, W = G.W, H = G.H, s = min(1.5, window.devicePixelRatio || 1); busy = covering = true; slow = 0; cv.width = Math.ceil(W * s); cv.height = Math.ceil(H * s); cv.hidden = false; cv.style.pointerEvents = ''; let fn, t = 0, k = 0, last = 0, stage = 0, held = 0;
   const end = () => { covering = false; cv.hidden = true; cv.width = cv.height = 1; busy = false; }, go = () => { try { swap(); } finally { stage = 1; covering = false; } };
   try { fn = w.make(W, H, R(17 + id.length * 7)); if (w.note) w.note(); } catch (err) { console.error(id + ': its crossing failed', err); end(); swap(); return; }
   const tick = now => { const gap = last ? (now - last) / 1000 : .016, dt = min(.1, gap); if (gap > .045) slow++; last = now; t += dt; let again = true;
     try { if (stage === 0) { k = min(1, k + dt / w.in); draw(g, w, fn, W, H, s, k, t, false); if (k >= 1) stage = .5; }
       else if (stage === .5) { requestAnimationFrame(tick); again = false; go(); return; }                /* nothing can be seen now: change the scenery */
-      else if (stage === 1) { held += dt; draw(g, w, fn, W, H, s, 1, t, false); if (held > .12 && (held > 5 || !ready || ready())) { stage = 2; k = 0; cv.style.pointerEvents = 'none'; if (run.opened) run.opened(id); } }
+      else if (stage === 1) { held += dt; draw(g, w, fn, W, H, s, 1, t, false); if (held > .12) { stage = 2; k = 0; cv.style.pointerEvents = 'none'; } }
       else { k = min(1, k + dt / w.out); draw(g, w, fn, W, H, s, k, t, true); if (k >= 1) { end(); again = false; } } }
     catch (err) { console.error(id + ': its crossing failed', err); if (stage < 1) { stage = 1; end(); swap(); } else end(); return; }
     if (again) requestAnimationFrame(tick); };

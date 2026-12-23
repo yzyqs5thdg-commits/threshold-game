@@ -74,7 +74,7 @@ function travel(id) {
   const h = BY[id]; if (!on || !h) return; if (!G.started) G.begin(); if (trip) { if (trip.id === id) trip.s = trip.len; return; }
   if (id === 'film') { me.film.pop = 1; tone(660, .15, 'triangle', .05); tone(990, .25, 'triangle', .05, .1); if (G.film) { G.film.play({ again: 1 }); if (G.film.ui) G.film.ui.start(); } return; }
   const pts = route(cur, id); let len = 0; for (let i = 1; i < pts.length; i++) { len += hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); pts[i].at = len; } pts[0].at = 0;
-  trip = { id, pts, len, s: 0, v: len / clamp(len / 620, .5, 4.200), end: close(h), t: 0, wait: 0 }; if (cur === id) trip.s = len; hover = focus = null; me[id].pop = 1; if (G.room3) G.room3.want(sceneOf(id)); say(); tone(660, .1, 'sine', .06); tone(880, .16, 'sine', .05, .1); puff(h.x, h.by - h.h * .6, 14);
+  trip = { id, pts, len, s: 0, v: len / clamp(len / 620, .5, 4.200), end: close(h), t: 0, wait: 0 }; if (cur === id) trip.s = len; hover = focus = null; me[id].pop = 1; say(); tone(660, .1, 'sine', .06); tone(880, .16, 'sine', .05, .1); puff(h.x, h.by - h.h * .6, 14);
 }
 const puff = (x, y, n, k) => { if (!G.RM) for (let i = 0; i < n; i++) { const a = random() * TAU, v = 80 + random() * 220; bits.push({ x, y, vx: cos(a) * v, vy: sin(a) * v - 90, a, w: random() * 8 - 4, t: 0, d: .9 + random() * .5, k: k || 's' }); } };
 function step(dt) {

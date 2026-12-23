@@ -24,7 +24,7 @@ html, body { height: 100%; }
 body { background: var(--night); color: var(--title); font-family: var(--ui); overflow: hidden; }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
 #scene3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
-/* the newer games build their own page furniture (G.room3.ui in rooms3d.js) from these */
+/* the newer games build their own page furniture (ui in stage.js) from these */
 .over.g3hud { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 10px; padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px; }
 .g3hud .krow { flex: 0 1 auto; align-items: center; } .g3hud .step { flex: 0 1 auto; min-width: 5em; }
 .over.g3bar { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: flex-end; align-content: flex-end; gap: 10px; padding-block: 12px calc(18px + env(safe-area-inset-bottom, 0px)); }
@@ -44,7 +44,6 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 /* over a room's 3D set: a tip that follows the pointer, speech bubbles, and unseen buttons for the keyboard */
 #r3over { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #r3tip { position: absolute; left: 0; top: 0; padding: 4px 11px; border-radius: 999px; background: var(--paper); color: var(--ink); font-weight: 700; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 10px rgba(28, 39, 72, .35); }
-@media (max-width: 640px) and (orientation: portrait) { #brush { left: auto !important; right: 12px; top: calc(118px + env(safe-area-inset-top, 0px)) !important; margin-top: 0 !important; } }
 .r3say.zz { background: none; box-shadow: none; color: #f4f1e6; font-size: 18px; font-weight: 800; padding: 0; }
 .r3say { position: absolute; left: 0; top: 0; padding: 6px 13px; border-radius: 16px; background: #fbf3df; color: var(--ink); font-weight: 700; font-size: 14px; max-width: 16em; text-align: center; box-shadow: 0 3px 12px rgba(28, 39, 72, .3); will-change: transform, opacity; }
 #r3keys button { position: absolute; left: 8px; top: 8px; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; pointer-events: auto; }
@@ -1188,7 +1187,7 @@ function roadFrame(dt) {
 /* ------------------------------------------------------------------ input and UI */
 const titleEl = document.getElementById('title'), hint = document.getElementById('hint'), enter = document.getElementById('enter'), hudEl = document.getElementById('hud'), fade = document.getElementById('fade');
 const aim = e => { const r = cv.getBoundingClientRect(); target = camX + (e.clientX - r.left) / S; };
-function begin() { if (started) return; started = true; titleEl.classList.add('gone'); setTimeout(() => { titleEl.hidden = true; }, 1300); hint.style.opacity = 1; if (G.arrive) G.arrive.go(); }
+function begin() { if (started) return; started = true; titleEl.classList.add('gone'); setTimeout(() => { titleEl.hidden = true; }, 1300); hint.style.opacity = 1; }
 const onRoad = () => scene === scenes.road && !switching;
 document.getElementById('begin').addEventListener('click', begin);
 cv.addEventListener('pointerdown', e => { if (!onRoad()) return; if (!started) { begin(); return; } down = true; aim(e); });
@@ -1215,10 +1214,10 @@ const scenes = {
 function show(name, opts) { if (scene) scene.leave(); else { hudEl.hidden = true; titleEl.hidden = true; } scene = scenes[name]; sceneName = name; scene.enter(opts || {}); if (G.music) G.music.scene(name); try { location.hash = name; } catch (e) { /* the hash is a convenience */ } }
 function go(name, opts) {
   if (switching || !scenes[name] || scene === scenes[name]) return;
-  switching = true; const swap = () => { try { show(name, opts); if (G.arrive) G.arrive.set(name); } finally { fade.classList.remove('on'); switching = false; } };        /* whatever the place does on the way in, the page is never left covered up and deaf */
+  switching = true; const swap = () => { try { show(name, opts); } finally { fade.classList.remove('on'); switching = false; } };        /* whatever the place does on the way in, the page is never left covered up and deaf */
   /* every place has a crossing of its own (wipe.js); a plain fade for anyone who has asked for less movement */
-  if (G.wipe && !RM) { if (G.room3) G.room3.want(name); G.wipe.run(name, swap, () => !G.room3 || !G.room3.coming(name)); return; }
-  fade.classList.add('on'); setTimeout(() => { swap(); if (G.arrive) G.arrive.go(); }, 640);
+  if (G.wipe && !RM) { G.wipe.run(name, swap); return; }
+  fade.classList.add('on'); setTimeout(swap, 640);
 }
 
 function start(data) {
@@ -1247,17 +1246,8 @@ const G = window.G = {
 })();
 </script>
 <script src="people.js"></script>
-<script src="paper.js"></script>
 <script src="wipe.js"></script>
 <script src="music.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="k3.js"></script>
-<script src="look.js"></script>
-<script src="world/rooms.js"></script>
-<script src="people3d.js"></script>
-<script src="rooms3d.js"></script>
-<script src="arrive.js"></script>
 <script src="toon-cast.js"></script>
 <script src="toon.js"></script>
 <script src="toon-body.js"></script>

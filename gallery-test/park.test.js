@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert'); const { open } = require('./harness.js');
 const press = (p, name) => p.evaluate(name => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === name && b.offsetParent !== null); if (!b) return false; b.click(); return true; }, name);
 const start = async (o = {}) => {
-  const X = await open(Object.assign({ scene: 'park', size: [760, 480], still: true }, o)), p = X.page, my = (f, a) => p.evaluate(f, a); await my(() => { G.begin(); G.arrive.set = () => {}; }); await X.step(6, .05);
+  const X = await open(Object.assign({ scene: 'park', size: [760, 480], still: true }, o)), p = X.page, my = (f, a) => p.evaluate(f, a); await my(() => { G.begin(); }); await X.step(6, .05);
   const px = (x, y) => my(([x, y]) => { const m = G.scenes.park.my; return [G.W / 2 + x * m.s, G.H / 2 + y * m.s]; }, [x, y]), tap = async (x, y) => { const [a, b] = await px(x, y); await p.mouse.click(a, b); };
   return { X, p, my, px, tap, S: k => my(k => G.scenes.park.my.S[k], k), won: k => my(k => G.park.won.includes(k), k),
     async play(k) { assert.ok(!await my(() => G.scenes.park.my.in)); await my(k => G.park.play(k), k); await X.step(24, .05); assert.equal(await my(() => G.scenes.park.my.in), k); }, async out(k) { assert.ok(await my(k => G.park.won.includes(k), k), k + ' is won'); await X.step(50, .05); assert.ok(await press(p, 'Back to the park'), 'the way back'); await X.step(24, .05); assert.ok(!await my(() => G.scenes.park.my.in)); } };

@@ -4,7 +4,7 @@ const T = { timeout: 170000 };
 const play = async (scene, f, opts) => {
   const X = await open({ scene, size: [1000, 640], still: true }), p = X.page;
   const at = (x, y) => p.evaluate(([s, x, y]) => G.scenes[s].debug.V.px(x, y), [scene, x, y]), tap = async (x, y) => { await p.mouse.click(...await at(x, y)); }, d = (f, a) => p.evaluate(f, a), step = n => X.step(n, .05);
-  try { await d(o => { G.begin(); G.arrive.set = () => {}; if (o) { const s = G.scenes[o.id]; s.leave(); s.enter(o.opts); } }, opts ? { id: scene, opts } : null); await step(6); await f({ X, p, d, tap, step }); assert.deepEqual(X.errors, [], 'no script errors'); } finally { await X.close(); }
+  try { await d(o => { G.begin(); if (o) { const s = G.scenes[o.id]; s.leave(); s.enter(o.opts); } }, opts ? { id: scene, opts } : null); await step(6); await f({ X, p, d, tap, step }); assert.deepEqual(X.errors, [], 'no script errors'); } finally { await X.close(); }
 };
 
 test('the jail: a face, the mugshot, six pairs, and out', T, () => play('jail', async ({ p, d, tap, step }) => {

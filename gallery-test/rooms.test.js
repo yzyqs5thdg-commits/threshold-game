@@ -43,7 +43,7 @@ test('rooftop straight after the photo booth', T, async () => {
 test('the bar: bottles, the bell, two drinks, a toast; and one too many ends at the jail', T, async () => {
   const X = await open({ scene: 'bar', size: [1000, 640], still: true }), p = X.page, d = f => p.evaluate(f);
   try {
-    await d(() => { G.begin(); G.arrive.set = () => {}; }); await X.step(8, .05); const tap = async (x, y) => { const [a, b] = await p.evaluate(([x, y]) => { const L = G.scenes.bar.debug.L; return [x * L.s + L.cx, y * L.s + L.cy]; }, [x, y]); await p.mouse.click(a, b); };
+    await d(() => { G.begin(); }); await X.step(8, .05); const tap = async (x, y) => { const [a, b] = await p.evaluate(([x, y]) => { const L = G.scenes.bar.debug.L; return [x * L.s + L.cx, y * L.s + L.cy]; }, [x, y]); await p.mouse.click(a, b); };
     for (let r = 0; r < 2; r++) { await tap(-150, 280); await X.step(20, .05); await tap(-150, 280); await X.step(20, .05); assert.equal(await d(() => G.scenes.bar.debug.D.total), 2, 'two pours from the bottle'); await tap(0, 162); await X.step(4, .05); assert.ok(await p.evaluate(w => !!G.scenes.bar.debug.served[w], r ? 'f' : 'j'), 'the bell serves it'); }
     await X.step(120, .05); assert.ok(await p.isVisible('#zend'), 'cheers, and the coaster is found');
     for (let k = 0; k < 2; k++) { await p.click(k ? '#zmore' : '#zmore').catch(() => {}); for (let r = 0; r < 2; r++) { for (let i = 0; i < 3; i++) { await d(() => G.scenes.bar.debug.add('mezcal')); await X.step(20, .05); } await d(() => G.scenes.bar.debug.serve()); await X.step(8, .05); } await X.step(120, .05); if (await p.isVisible('#zbust')) break; }

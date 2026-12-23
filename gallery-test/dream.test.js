@@ -2,7 +2,7 @@
 const test = require('node:test'), assert = require('node:assert'); const { open } = require('./harness.js');
 const press = (p, name) => p.evaluate(name => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === name && b.offsetParent !== null); if (!b) return false; b.click(); return true; }, name);
 const start = async (extra) => {
-  const X = await open({ scene: 'dream', size: [760, 480], still: true }), p = X.page, my = (f, a) => p.evaluate(f, a); await p.evaluate(() => { G.begin(); G.arrive.set = () => {}; }); await X.step(20, .05); if (extra) { await my(extra); await X.step(2, .05); }
+  const X = await open({ scene: 'dream', size: [760, 480], still: true }), p = X.page, my = (f, a) => p.evaluate(f, a); await p.evaluate(() => { G.begin(); }); await X.step(20, .05); if (extra) { await my(extra); await X.step(2, .05); }
   const at = (id, x, y) => my(([id, x, y]) => { const m = G.scenes.dream.my, [a, b] = m.L.at[id], c = m.cam; return [((a + x - c.x) * c.z) * m.s + G.W / 2, ((b + y - c.y) * c.z) * m.s + G.H / 2]; }, [id, x, y]);
   return { X, p, my, at, S: (id, k) => my(([id, k]) => G.dream.S[id][k], [id, k]), won: k => my(k => G.dream.won.includes(k), k),
     async tap(id, x, y) { const [a, b] = await at(id, x, y); await p.mouse.click(a, b); }, async go(id) { if (await my(() => !!G.scenes.dream.my.in)) { assert.ok(await press(p, 'Whole house')); await X.step(24, .05); } const [a, b] = await at(id, 0, 0); await p.mouse.click(a, b); await X.step(30, .05); assert.equal(await my(() => G.scenes.dream.my.in), id); } };
