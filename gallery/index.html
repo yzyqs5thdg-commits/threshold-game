@@ -95,8 +95,6 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 #clo .clofoot button { flex: 1; height: 46px; display: grid; place-items: center; background: #ffd3e6; border-color: transparent; }
 #clo .clofoot button[aria-pressed="true"] { background: #fff; border-color: #3a0f2c; }
 #clo #clocam { background: #ff3f8e; border-color: #3a0f2c; } #clo #closur { background: #c88af0; border-color: #3a0f2c; }
-.trbar a.spot { pointer-events: auto; display: inline-grid; place-items: center; text-decoration: none; font-weight: 700; border-radius: 99px; padding: .62em 1.2em; background: #1f7a48; color: #fff; }
-.trbar a.spot:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .trbar { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 14px; pointer-events: none; } .trbar button { pointer-events: auto; }
 @media (max-width: 460px) { :is(.trui.winter, #dreamtui) .trbar { gap: 6px; flex-wrap: nowrap; padding: 0 8px; } :is(.trui.winter, #dreamtui) .trbar button { padding: .7em .95em; font-size: 14.5px; white-space: nowrap; } }
 #tskip { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: rgba(20, 10, 24, .55); color: #fff3dc; box-shadow: none; font-size: 15px; padding: 9px 18px; border-radius: 99px; }

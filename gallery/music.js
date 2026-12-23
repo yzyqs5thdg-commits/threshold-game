@@ -258,7 +258,7 @@ Band.prototype.barAt = function (t0) {
 };
 
 /* ------------------------------------------------------------------ playing it */
-const LEVEL = .32; let band = null, wantId = null, override = null, alt = 0, timer = 0, duck = 1, primed = false;
+const LEVEL = .32; let band = null, wantId = null, override = null, record = null, alt = 0, timer = 0, duck = 1, primed = false;
 function impulse(ctx, sec, decay) { const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); } return b; }
 function graph(ctx) {
   const out = ctx.createGain(), comp = ctx.createDynamicsCompressor(), warm = ctx.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = 9000; comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = .01; comp.release.value = .25;
@@ -267,11 +267,11 @@ function graph(ctx) {
 }
 let live = null;
 function init() { if (live) return true; const ctx = G.audio && G.audio(); if (!ctx) return false; AC = ctx; const g = graph(ctx); live = { ctx, out: g.out, verb: g.verb, noise: g.noise }; OUT = g.out; VERB = g.verb; NOISE = g.noise; OUT.gain.value = 0; return true; }
-const on = () => G.sound && !document.hidden && primed;
+const on = () => G.sound && !document.hidden && primed, loudness = id => (/^rec/.test(id) ? 2.1 : 1);        /* a record is there to be listened to; the rest is background */
 function level() { if (!live) return; const t = AC.currentTime; OUT.gain.cancelScheduledValues(t); OUT.gain.setValueAtTime(OUT.gain.value, t); OUT.gain.linearRampToValueAtTime(on() ? LEVEL * duck : 0, t + (on() ? 1.2 : .35)); }
 function tick() {
-  if (!live || !on()) return; const t = AC.currentTime, id = override || wantId;
-  if (!band || band.id !== id || band.alt !== alt) { if (band) band.stop(t); band = id && TUNES[id] ? new Band(id, alt) : null; if (band) { band.alt = alt; band.next = t + .15; band.bus.gain.setValueAtTime(0, t); band.bus.gain.linearRampToValueAtTime(1, t + 1.4); } }
+  if (!live || !on()) return; const t = AC.currentTime, id = override || record || wantId;
+  if (!band || band.id !== id || band.alt !== alt) { if (band) band.stop(t); band = id && TUNES[id] ? new Band(id, alt) : null; if (band) { band.alt = alt; band.next = t + .15; band.bus.gain.setValueAtTime(0, t); band.bus.gain.linearRampToValueAtTime(loudness(id), t + 1.4); } }
   if (!band) return; if (band.next < t - .2) band.next = t + .1;                                                   /* it fell behind (the tab slept): pick up from now */
   let guard = 0; while (band.next < t + .35 && guard++ < 4) band.next += band.barAt(band.next);
 }
@@ -286,12 +286,13 @@ for (const ev of ['play', 'pause', 'ended', 'volumechange', 'emptied']) document
 G.music = {
   scene(name) { wantId = name; override = null; alt = 0; if (on()) tick(); },
   set(id) { override = id || null; if (on()) tick(); },                                                            /* a place with more than one tune (the walk's routes) */
+  keep(id) { record = id || null; if (on()) tick(); }, get kept() { return record; },                                /* a record left on: it goes on playing from place to place, until a place has something of its own to play */
   next() { alt = (alt + 1) % 4; if (on()) tick(); },                                                              /* the bar's jukebox: another tune in the same style */
   sync, TUNES, get playing() { return band ? band.id + (band.alt ? '#' + band.alt : '') : null; },
   /* for checking: play `secs` of a place's tune into a silent context and say how loud it got */
   render(id, secs, a, only) {
     const O = window.OfflineAudioContext || window.webkitOfflineAudioContext, ctx = new O(2, Math.ceil(44100 * secs), 44100), keep = [AC, OUT, VERB, NOISE], g = graph(ctx);
-    AC = ctx; OUT = g.out; VERB = g.verb; NOISE = g.noise; OUT.gain.value = LEVEL; const b = new Band(id, a || 0); b.bus.gain.value = 1; if (only) for (const k in b.ch) if (k !== only) b.ch[k].gain.value = 0; let t = .05, bars = 0; while (t < secs - .1) { t += b.barAt(t); bars++; }
+    AC = ctx; OUT = g.out; VERB = g.verb; NOISE = g.noise; OUT.gain.value = LEVEL; const b = new Band(id, a || 0); b.bus.gain.value = loudness(id); if (only) for (const k in b.ch) if (k !== only) b.ch[k].gain.value = 0; let t = .05, bars = 0; while (t < secs - .1) { t += b.barAt(t); bars++; }
     [AC, OUT, VERB, NOISE] = keep;
     return ctx.startRendering().then(buf => { let peak = 0, sum = 0; const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) { const x = Math.abs(d[i]); if (x > peak) peak = x; sum += x * x; } return { id, bars, peak: +peak.toFixed(3), rms: +Math.sqrt(sum / d.length).toFixed(4), nan: d.some(Number.isNaN) }; });
   } };

@@ -1,15 +1,15 @@
 /* vinyl.js — the listening room, drawn the way a bored friend draws in the margin of a notebook: flat colour, and every line gone over twice. Pick a sleeve off the ledge,
-   put the record on, drop the needle. The sleeves are drawings of my own and the records play tunes of my own in each one's mood (music.js: rec1, rec2, rec3); the button
-   under them opens the real album. What is outside the window depends on what is on. */
+   put the record on, drop the needle. The sleeves are drawings of my own and the records play tunes of my own in each one's mood (music.js: rec1, rec2, rec3); 'Keep it playing' leaves
+   the record on wherever you go next. What is outside the window depends on what is on. */
 (() => {
 'use strict';
 const G = window.G; if (!G || !G.toonRoom || !G.body) return;
 const { lerp, clamp, sm, TAU } = G, K = G.cast, T0 = G.toon, B = G.body, FX = G.fx, { dot, glow, star, on2, back } = T0, { sin, cos, max, min, abs, PI, floor, hypot, atan2 } = Math;
 const P = d => K.P(d), INK = '#1b161d', E = (x, y, rx, ry, a = 0) => { const p = new Path2D(); p.ellipse(x, y, rx, ry, a, 0, TAU); return p; };
 const RECS = [
-  { id: 'rec1', name: 'Cigarettes After Sex', by: 'Cigarettes After Sex', url: 'https://open.spotify.com/search/Cigarettes%20After%20Sex', label: '#d8d4da', bpm: 66, tint: '#8f97b4', a: .5 },
-  { id: 'rec2', name: 'Piano Man', by: 'Billy Joel', url: 'https://open.spotify.com/album/77ErLrVvYETIlQJHAwhfIH', label: '#c8382c', bpm: 156, tint: '#ffb45a', a: .42 },
-  { id: 'rec3', name: 'Hotel California', by: 'Eagles', url: 'https://open.spotify.com/album/2widuo17g5CEC66IbzveRu', label: '#f0a03c', bpm: 74, tint: '#ff8a5c', a: .42 } ];
+  { id: 'rec1', name: 'Cigarettes After Sex', by: 'Cigarettes After Sex', label: '#d8d4da', bpm: 66, tint: '#8f97b4', a: .5 },
+  { id: 'rec2', name: 'Piano Man', by: 'Billy Joel', label: '#c8382c', bpm: 156, tint: '#ffb45a', a: .42 },
+  { id: 'rec3', name: 'Hotel California', by: 'Eagles', label: '#f0a03c', bpm: 74, tint: '#ff8a5c', a: .42 } ];
 
 /* ---- the pencil: a shape filled flat, its edge gone over two or three times, never quite in the same place */
 let R = K.rnd(1); const j = n => (R() - .5) * 2 * n;
@@ -84,15 +84,15 @@ function deck(g, m, q) {
 
 /* ---- what happens */
 let hum = null, pops = 0; const quiet = () => { if (hum) { hum.stop(); hum = null; } }, crackle = () => { quiet(); hum = FX.loop('highpass', 3400, .4, { rate: .7 }); hum.set(.012, .3); };
-const bar = m => { m.bar.querySelectorAll('a').forEach(a => a.remove()); if (m.ph === 'room' && m.on >= 0) { m.buttons([]); const a = document.createElement('a'); a.href = RECS[m.on].url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Play the real one'; a.className = 'spot'; m.bar.append(a); const b = document.createElement('button'); b.type = 'button'; b.className = 'alt'; b.textContent = 'Lift the needle'; b.addEventListener('click', () => stop(m)); m.bar.append(b); } else if (m.ph === 'room') m.buttons([]); else m.buttons([['Put it back', () => { stop(m); m.ph = 'room'; m.rec = -1; bar(m); }, true]]); };
-function stop(m) { if (m.on >= 0) { FX.noise(.12, .14, 'bandpass', 700, { to: 2600 }); m.on = -1; if (G.music) G.music.set(null); quiet(); } bar(m); }
+const bar = m => { if (m.ph === 'room' && m.on >= 0) { const kept = !!(G.music && G.music.kept); m.buttons([[kept ? 'Playing everywhere' : 'Keep it playing', () => { G.music.keep(kept ? null : RECS[m.on].id); m.say(kept ? 'It plays in here only.' : 'It will go on playing wherever you go.'); bar(m); }], ['Lift the needle', () => stop(m), true]]); m.bar.firstChild.setAttribute('aria-pressed', kept); } else if (m.ph === 'room') m.buttons([]); else m.buttons([['Put it back', () => { stop(m); m.ph = 'room'; m.rec = -1; bar(m); }, true]]); };
+function stop(m) { if (m.on >= 0) { FX.noise(.12, .14, 'bandpass', 700, { to: 2600 }); m.on = -1; if (G.music) { G.music.keep(null); G.music.set(null); } quiet(); } bar(m); }
 function choose(m, i) { stop(m); m.rec = i; m.out = 0; m.arm = 0; m.ph = 'deck'; m.held = false; FX.noise(.3, .12, 'bandpass', 1600, { to: 800, a: .08 }); m.say(RECS[i].name + ', ' + RECS[i].by + '. Move the needle onto the record.'); bar(m); }
 function drop(m) { m.held = false; m.arm = max(IN, m.arm); m.on = m.rec; m.ph = 'play'; m.pt = 0; FX.tone(90, .16, .3, { to: 50 }); FX.noise(.09, .22, 'lowpass', 900); FX.noise(.7, .05, 'highpass', 3000, { when: .1 }); crackle(); if (G.music) setTimeout(() => { if (m.on === m.rec && m.on >= 0) G.music.set(RECS[m.on].id); }, 900); m.say(RECS[m.on].name + ' is on.'); bar(m); }
 const deckAt = (m, L) => L.wide ? { x: 180, y: -10, s: min(1.18, m.h / 700), sl: [-560, -10, 1.6] } : { x: 0, y: 150, s: 1, sl: [-60, -400, 1.45] };
 
 G.toonRoom('vinyl', {
   label: 'The listening room at night. Jana is on the pink bed and Meher on the rug. Three records stand on a ledge above the record player.',
-  enter(m) { my = m; Object.assign(m, { ph: 'room', rec: -1, on: -1, out: 0, arm: 0, ang: 0, sp: 0, held: false, cam: 0, mood: 0, was: -1, purr: 0, clink: 0, hov: -1, pt: 0, k: -1 }); bar(m); m.ui.classList.add('dark'); }, leave() { quiet(); if (G.music) G.music.set(null); if (my) my.on = -1; }, sound(m) { if (m.on >= 0) crackle(); },
+  enter(m) { my = m; Object.assign(m, { ph: 'room', rec: -1, on: -1, out: 0, arm: 0, ang: 0, sp: 0, held: false, cam: 0, mood: 0, was: -1, purr: 0, clink: 0, hov: -1, pt: 0, k: -1 }); const k = G.music ? RECS.findIndex(r => r.id === G.music.kept) : -1; if (k >= 0) { Object.assign(m, { rec: k, on: k, k, out: 1, arm: IN, mood: 1, sp: 1 }); crackle(); } bar(m); m.ui.classList.add('dark'); }, leave() { quiet(); if (G.music) G.music.set(null); if (my) my.on = -1; }, sound(m) { if (m.on >= 0) crackle(); },
   at(x, y, m) { const L = lay(m), [lx, ly, dx, s] = L.ledge; for (let i = 0; i < 3; i++) if (abs(x - lx - i * dx) < s * .54 && y > ly - s * 1.12 && y < ly + 24) return 'rec' + i; if (abs(x - L.cat[0]) < 110 && abs(y - L.cat[1]) < 84) return 'cat'; if (abs(x - L.pl[0]) < 124 && y > L.pl[1] - 140 && y < L.pl[1] + 10) return 'player'; for (const [n, p] of [['j', L.j], ['f', L.f]]) if (abs(x - p[0]) < 150 && y < p[1] + 10 && y > p[1] - 700 * p[2]) return n; return ''; },
   down(x, y, m) { const L = lay(m); if (m.ph === 'room') { const a = this.at(x, y, m); if (a.slice(0, 3) === 'rec') choose(m, +a[3]); else if (a === 'cat') { m.purr = 1; FX.tone(620, .34, .06, { to: 440, type: 'triangle', a: .05 }); FX.noise(1.2, .05, 'lowpass', 160, { a: .3, when: .3 }); } else if (a === 'player') { if (m.on >= 0) { m.ph = 'play'; m.pt = -99; bar(m); } else choose(m, floor(Math.random() * 3)); } else if (a) { m.clink = 1; FX.bell(1760, .06, 1.4, .24); FX.bell(2090, .04, 1.2, .26); } return; }
     const d = deckAt(m, L), X = (x - d.x) / d.s, Y = (y - d.y) / d.s, [tx, ty] = tipOf(m.arm); if (m.ph === 'play') { if (hypot(X - tx, Y - ty) < 90) { stop(m); m.ph = 'needle'; m.held = true; } else { m.ph = 'room'; bar(m); } } else if (m.ph === 'needle' && (hypot(X - tx, Y - ty) < 100 || abs(X - DK.px) < 60 && Y < ty)) { m.held = true; m.drag = 0; FX.tone(1400, .03, .05); } else if (m.ph === 'needle' && hypot(X - DK.cx, Y - DK.cy) < DK.r) m.auto = 1; },
