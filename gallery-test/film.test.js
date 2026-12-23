@@ -28,3 +28,13 @@ test('a crossing is played through for real, and the place is there after it', a
     assert.deepEqual(X.errors, []);
   } finally { await X.close(); }
 });
+/* played for real, with the sound taking a moment to wake, as it does outside a test */
+test('the picture never jumps back to wait for the sound, and what the first scene is made of is ready before it moves', { timeout: 60000 }, async () => {
+  const X = await open({ size: [640, 400], film: true }), p = X.page;
+  try {
+    await p.evaluate(() => { const wake = AudioContext.prototype.resume, st = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state'); let awake = false; Object.defineProperty(AudioContext.prototype, 'state', { get() { return awake ? st.get.call(this) : 'suspended'; } }); AudioContext.prototype.resume = function () { return wake.call(this).then(() => new Promise(ok => setTimeout(() => { awake = true; ok(); }, 300))); };
+      window.seen = []; const look = () => { const u = G.film.ui; if (u && u.on) window.seen.push(u.t); requestAnimationFrame(look); }; requestAnimationFrame(look); });
+    await p.waitForTimeout(800); await tap(p, 'tplay'); assert.ok(await X.until(() => G.film.ui.t > 3, null, 30000), 'it plays');
+    const back = await p.evaluate(() => window.seen.filter((t, i, a) => i && t < a[i - 1] - 1e-6).length); assert.equal(back, 0, 'times it went backwards'); assert.deepEqual(X.errors, []);
+  } finally { await X.close(); }
+});
