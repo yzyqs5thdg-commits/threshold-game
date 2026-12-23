@@ -197,7 +197,7 @@ function pace() {
   gaps.push(gap); took += gap; if (gaps.length < 90 && !(took > 3500 && gaps.length > 5)) return false; const long = gaps.filter(v => v > 200).length, mid = long > 2 ? took / gaps.length : gaps.slice().sort((a, b) => a - b)[gaps.length >> 1], end = FINE.length - (mid > 60 ? 1 : 2); gaps.length = 0; took = 0; if (mid > 120) weak = true; if (mid < 31 || level >= end) return false; level = Math.min(end, level + (mid > 90 ? 2 : 1)); rest = now + 1500; if (k3.level) k3.level(level); return true;
 }
 function render(scene, camera, o) {
-  if (pace()) { if (G.room3 && G.room3.cur) G.room3.cur.size(); else if (G.scenes.map.resize) G.scenes.map.resize(); }
+  if (pace() && G.room3 && G.room3.cur) G.room3.cur.size();
   if (bad) { plainly(r, scene, camera); return; }
   const drawn = hand.mode && hand.k < 1, now = G.time || 0;
   if (drawn && hand.hold && hand.scene === scene && r.domElement.width === W && r.domElement.height === H && now >= hand.at && now - hand.at < hand.hold) return;      /* a drawing is made a dozen times a second, not sixty, and stays up in between */

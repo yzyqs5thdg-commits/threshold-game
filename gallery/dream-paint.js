@@ -1,4 +1,4 @@
-/* dream-paint.js — the dream castle, as painted scenery: nine rooms with their fronts off, the walls and roofs that hold them up, and the hill it all stands on.
+/* dream-paint.js — Jana's Dream House, as painted scenery: nine rooms with their fronts off, the walls and roofs that hold them up, and the hill it all stands on.
    Every room is painted once by day and once more for the party (n = 1), when the same paint is taken down into the dark and the lamps are laid on top.
      G.dream.paint[id](g, n)   a room, measured from its middle: 800 across, HI[id] or 640 high, the floor meeting the wall 130 above the bottom
      G.dream.shell / hill      what is round it */

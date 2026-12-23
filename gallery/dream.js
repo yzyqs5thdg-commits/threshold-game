@@ -1,4 +1,4 @@
-/* dream.js — the dream castle: a pink castle on its hill with the front off, so every room can be seen at once. Tap a room and we go up to it and play what is in it;
+/* dream.js — Jana's Dream House: a pink castle on its hill with the front off, so every room can be seen at once. Tap a room and we go up to it and play what is in it;
    each game puts a jewel in the crown over the roof. And there is a switch: the lights go out, the paint runs, and it is a club till morning.
    Two plans of the same house: four rooms across for a wide screen, two across for a tall one. Rooms are 800 across (dream-paint.js); y = 0 is the lawn. */
 (() => {
@@ -71,7 +71,7 @@ const planOf = m => (m.w > m.h * 1.02 ? PLAN.wide : PLAN.tall);
 const homeOf = m => { const L = m.L, z = min(m.w * .99 / (L.half * 2), m.h * .9 / (L.foot - L.top)); return { x: 0, y: (L.top + L.foot) / 2 + (m.h * .012) / z, z }; };
 const nearOf = (m, id) => { const [x, y] = m.L.at[id], [a, b, w, h] = room[id].near || [0, 0, 812, high(id) + 14], z = min(m.w / w, m.h * (m.w > m.h ? .83 : .78) / h); return { x: x + a, y: y + b + (m.h * .012) / z, z }; };
 function goto(m, c, jump) { m.to = c; if (jump) m.cam = Object.assign({}, c); }
-function bar(m) { if (m.turn) return m.buttons([]); if (m.in) return m.buttons([...(room[m.in].bar ? room[m.in].bar(S[m.in], m) : []), ['Whole castle', () => leave(m), 1]]); m.buttons([[m.night ? 'Good morning' : 'Start the house party', () => turn(m)]]); }
+function bar(m) { if (m.turn) return m.buttons([]); if (m.in) return m.buttons([...(room[m.in].bar ? room[m.in].bar(S[m.in], m) : []), ['Whole house', () => leave(m), 1]]); m.buttons([[m.night ? 'Good morning' : 'Start the house party', () => turn(m)]]); }
 function hint(m, s) { if (!m.hintEl) { m.hintEl = document.createElement('p'); m.hintEl.className = 'drhint'; m.ui.append(m.hintEl); } m.hintEl.textContent = s || ''; m.hintEl.classList.toggle('on', !!s); m.hintT = s ? 3.6 : 0; }
 function open(m, id) { if (m.turn || m.in === id) return; if (m.in && room[m.in].stop) room[m.in].stop(S[m.in], m, m.night); m.in = m.at = id; m.keys = 0; m.pick = id; room[id].start(S[id], m, m.night); goto(m, nearOf(m, id)); bar(m); band.hear(id === 'ball' || id === 'music' ? 2 : 1); const s = room[id].hint[m.night ? 1 : 0]; hint(m, s); m.say(s); FX.noise(.4, .07, 'bandpass', 500, { to: 1500, a: .12 }); FX.tone(330, .2, .04, { to: 520 }); }
 function leave(m) { if (!m.in) return; if (room[m.in].stop) room[m.in].stop(S[m.in], m, m.night); m.in = null; goto(m, homeOf(m)); hint(m, ''); bar(m); band.hear(0); FX.noise(.4, .06, 'bandpass', 1500, { to: 500, a: .12 }); }
@@ -93,7 +93,7 @@ const splash = (u, R, s) => { const p = new Path2D(), k = u * R * 1.300; for (le
 const css = document.createElement('style'); css.textContent = '.drhint { position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -8px); margin: 0; padding: .5em 1.1em; border-radius: 99px; background: rgba(255, 250, 240, .95); color: #3a1430; font-weight: 700; white-space: nowrap; opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; z-index: 3; } .drhint.on { opacity: 1; transform: translate(-50%, 0); } @media (prefers-reduced-motion: reduce) { .drhint { transition: none; } }'; document.head.append(css);
 
 G.toonRoom('dream', {
-  label: 'A pink castle with its front open. Choose a room to play in it.',
+  label: 'Jana’s Dream House, with its front open. Choose a room to play in it.',
   enter(m) {
     m0 = m; Object.assign(m, { L: planOf(m), in: null, at: 'hall', night: 0, turn: null, bits: [], fly: null, guests: [], fire: [], happy: 0, pick: null, flash: 0, sky: 0, shown: {}, ended: false, hintT: 0, bar: () => bar(m), boom: () => { m.flash = 1; if (m.in) burst(m, m.in, 0, -100, 34, PARTY, 520); FX.noise(.9, .16, 'highpass', 2600); for (let i = 0; i < 3; i++) m.fire.push({ x: (Math.random() - .5) * m.L.W * 1.6, y: m.L.top + 200 + Math.random() * 700, t: -i * .25, c: PARTY[floor(Math.random() * 5)] }); }, win: id => win(m, id), burst: (x, y, n, c, v) => burst(m, m.in || m.at, x, y, n, c, v) });
     m.crowd = id => { if (!m.n) return; for (const [i, [k, a, x, y, z, off]] of (CROWD[id] || []).entries()) { if (off && m.in === id) continue; const [kk, aa] = id === 'ball' && m.guests[i] ? m.guests[i] : [k, a], b = floor(band.beat + (i % 2 ? .5 : 0)); X.guest(m, m.g, kk, aa, x, y - abs(sin((band.beat + (i % 2 ? .5 : 0)) * PI)) * 9, z, (b + i) % 2, (b >> 2) % 2 ? 1 : -1, ((b % 2) - .5) * .05); } };
@@ -133,8 +133,10 @@ G.toonRoom('dream', {
   }
 });
 function finish(m) {
-  if (!m.end) { const e = m.end = document.createElement('div'); e.className = 'over sheet'; e.hidden = true; e.innerHTML = '<div class="paper"><h2>Ten jewels, one crown</h2><p class="keep">Keepsake found: the key to the castle</p><button type="button">Stay in the castle</button><button type="button" class="alt">Back to the map</button></div>'; const [a, b] = e.querySelectorAll('button'); a.addEventListener('click', () => { e.hidden = true; }); b.addEventListener('click', () => G.go('map')); m.ui.append(e); }
+  if (!m.end) { const e = m.end = document.createElement('div'); e.className = 'over sheet'; e.hidden = true; e.innerHTML = '<div class="paper"><h2>Ten jewels, one crown</h2><p class="keep">Keepsake found: the key to the Dream House</p><button type="button">Stay in the Dream House</button><button type="button" class="alt">Back to the map</button></div>'; const [a, b] = e.querySelectorAll('button'); a.addEventListener('click', () => { e.hidden = true; }); b.addEventListener('click', () => G.go('map')); m.ui.append(e); }
   m.end.hidden = false; m.end.querySelector('button').focus(); m.say('The crown has all ten of its jewels.');
 }
+/* the front of the house on a quiet day, for the map */
+X.facade = g => { const L = PLAN.wide; shell(g, L, 0); for (const id of IDS) { g.save(); g.translate(...L.at[id]); g.save(); g.beginPath(); g.rect(-403, -high(id) / 2 - 3, 806, high(id) + 6); g.clip(); X.paint[id](g, 0); g.restore(); X.cut(g, high(id), 0); g.restore(); } };
 Object.assign(X, { GEM, open: id => open(m0, id), leave: () => leave(m0), turn: () => turn(m0), S, won });
 })();

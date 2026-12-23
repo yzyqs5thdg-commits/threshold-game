@@ -1,5 +1,5 @@
 <title>Jana's Gallery</title>
-<meta name="claude:search" content="An animated island map to click around, made as a gift for Jana. Each building opens a small place or mini-game: a pink dream castle full of games that turns into a house party, a snowy December in New York with cocoa and ice skating, a big dress-up closet, tarot, a noodle kitchen, a record player, a dumpling balloon, snow globes, a hand-painted Central Park with ten games and four seasons, beaches and a photo booth. Cartoon and 3D art, with photos and music. Like a cosy point-and-click game or interactive scrapbook.">
+<meta name="claude:search" content="A hand-painted New York to click around, made as a gift for Jana. Each building opens a small place or mini-game: a pink dream house full of games that turns into a house party, a snowy December in New York with cocoa and ice skating, a big dress-up closet, tarot, a noodle kitchen, a record player, a dumpling balloon, snow globes, a hand-painted Central Park with ten games and four seasons, beaches and a photo booth. Hand-painted cartoon art, with photos and music. Like a cosy point-and-click game or interactive scrapbook.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400;1,9..144,600&family=Nunito:wght@500;700&display=swap">
 <style>
@@ -24,10 +24,6 @@ html, body { height: 100%; }
 body { background: var(--night); color: var(--title); font-family: var(--ui); overflow: hidden; }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
 #scene3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
-#m3labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-.m3l { position: absolute; left: 0; top: 0; pointer-events: auto; font-size: 12px; padding: 3px 9px; white-space: nowrap; box-shadow: 0 2px 8px rgba(28, 39, 72, .3); will-change: transform; transition: background-color .15s; }
-.m3l.hot { background: #fff6d8; outline: 2px solid #f2b45c; z-index: 2; }
-@media (max-width: 600px) { .m3l { font-size: 11px; padding: 2px 8px; } }
 /* the newer games build their own page furniture (G.room3.ui in rooms3d.js) from these */
 .over.g3hud { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 10px; padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px; }
 .g3hud .krow { flex: 0 1 auto; align-items: center; } .g3hud .step { flex: 0 1 auto; min-width: 5em; }
@@ -45,11 +41,6 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 .g3foot button { background: var(--wine); color: var(--paper); box-shadow: none; flex: 1 1 auto; font-size: .95em; padding: .6em .9em; } .g3foot button.alt { background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; font-weight: 500; flex: 0 0 auto; } .g3foot button:disabled { opacity: .45; cursor: default; } .g3foot button[hidden] { display: none; }
 .g3meter { display: grid; grid-template-columns: 5.2em 1fr; align-items: center; gap: 8px; font-size: .86em; font-weight: 700; margin: 7px 0; }
 .g3meter i { display: block; height: .7em; border-radius: 999px; background: rgba(44, 42, 61, .14); overflow: hidden; } .g3meter i b { display: block; height: 100%; border-radius: 999px; background: var(--ok); transition: width .3s ease; }
-/* a place that also has a game wears a small pink play button beside its name; the game's name opens out when the map is close, or the place is pointed at */
-.m3l.game { background: #ffe1ec; color: #7a1f45; font-size: 11.5px; padding: 0; width: 22px; height: 22px; display: grid; grid-auto-flow: column; place-items: center; }
-.m3l.game span { display: none; }
-.m3l.game.open { width: auto; padding: 0 9px 0 8px; gap: 5px; z-index: 2; } .m3l.game.open span { display: inline; }
-.m3l.game::before { content: ""; width: 0; height: 0; border-left: 7px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; margin-left: 2px; } .m3l.game.open::before { margin-left: 0; }
 /* over a room's 3D set: a tip that follows the pointer, speech bubbles, and unseen buttons for the keyboard */
 #r3over { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #r3tip { position: absolute; left: 0; top: 0; padding: 4px 11px; border-radius: 999px; background: var(--paper); color: var(--ink); font-weight: 700; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 10px rgba(28, 39, 72, .35); }
@@ -516,7 +507,7 @@ button[id$="leave"], button.out { font-size: 0; padding: 8px 14px; } button[id$=
 
 <div id="mapui" hidden>
   <div class="over" id="maphud">
-    <p class="pill step" id="mapstep" aria-live="polite">Tap a place on the map to go there.</p>
+    <p class="pill step" id="mapstep" aria-live="polite">Tap a place to go there.</p>
     <div class="krow"><button class="small" id="mapward" type="button">Wardrobe</button><button class="small" id="mapsound" type="button" aria-pressed="true">Sound on</button></div>
   </div>
   <div id="mapsky" hidden>
@@ -1275,12 +1266,9 @@ const G = window.G = {
 <script src="lib.js"></script>
 <script src="wipe.js"></script>
 <script src="music.js"></script>
-<script src="map.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="world/world-data.js"></script>
-<script src="map3d.js"></script>
-<script src="mapcity.js"></script>
+<script src="k3.js"></script>
 <script src="look.js"></script>
 <script src="world/rooms.js"></script>
 <script src="people3d.js"></script>
@@ -1308,6 +1296,8 @@ const G = window.G = {
 <script src="park-play.js"></script>
 <script src="park.js"></script>
 <script src="stage.js"></script>
+<script src="city-paint.js"></script>
+<script src="city.js"></script>
 <script src="rooftop.js"></script>
 <script src="bar.js"></script>
 <script src="jail.js"></script>

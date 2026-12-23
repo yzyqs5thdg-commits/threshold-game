@@ -1,7 +1,7 @@
-"""The handful of shapes everything on the map is modelled from, and the small props made out of them.
+"""The handful of shapes everything in the modelled rooms is made from, and the small props made out of them.
 
 A material's name says how the page should paint it: 'brick_a85a44' is brick in that colour, 'glass_…' is a window that
-lights up at night, 'bulb_…' twinkles, and so on (map3d.js reads the part before the underscore). Everything is in the
+lights up at night, 'bulb_…' twinkles, and so on (k3.js reads the part before the underscore). Everything is in the
 model's millimetres; the front of a place faces -y and z is up."""
 import math, os, random
 from contextlib import contextmanager
