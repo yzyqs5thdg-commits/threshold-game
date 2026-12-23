@@ -71,6 +71,29 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 #film { position: fixed; inset: 0; z-index: 7; background: #140a18; transition: opacity 1s ease; } #film canvas { width: 100%; height: 100%; display: block; }
 #tplay { position: absolute; left: 50%; top: 50%; width: clamp(92px, 17vmin, 150px); aspect-ratio: 1; margin: 0; padding: 0; translate: -50% -50%; border-radius: 50%; background: #f0508c; border: 5px solid #fff3dc; box-shadow: 0 6px 0 #a3205a, 0 12px 34px rgba(20, 5, 30, .5); cursor: pointer; animation: tbeat 1.2s ease-in-out infinite; } #tplay svg { width: 74%; height: 74%; display: block; margin: 13%; } #tplay path { fill: #fff; stroke: #fff; stroke-width: 9; stroke-linejoin: round; } #tplay:hover { background: #ff6aa2; } @keyframes tbeat { 50% { scale: 1.07; } } #film.on #tplay { display: none; }
 .trui .trhud { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 10px; padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px; }
+#clo { position: fixed; z-index: 4; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(64px + env(safe-area-inset-top, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(33em, 46vw); display: flex; flex-direction: column; min-height: 0; background: #ffe3f0; border: 3px solid #3a0f2c; border-radius: 22px; box-shadow: 0 0 0 5px #ff5fa2, 0 18px 50px rgba(120, 10, 70, .45); overflow: hidden; color: #7a0f4a; }
+#clo[hidden] { display: none; }
+@media (max-aspect-ratio: 1/1) { #clo { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); top: auto; width: auto; height: 44%; } }
+#clo button { padding: 0; background: #fff; color: #7a0f4a; box-shadow: none; border: 2.5px solid #ffaad0; border-radius: 14px; min-width: 0; }
+#clo canvas { display: block; pointer-events: none; }
+.clotabs { display: flex; gap: 5px; overflow-x: auto; padding: 9px 10px; background: #ff7ab4; border-bottom: 3px solid #3a0f2c; flex: none; scrollbar-width: none; }
+.clotabs::-webkit-scrollbar { display: none; }
+#clo .clotabs button { flex: 1 0 42px; height: 44px; display: grid; place-items: center; border-color: transparent; background: #ffd3e6; }
+#clo .clotabs button[aria-selected="true"] { background: #fff; border-color: #3a0f2c; }
+.closub { display: flex; gap: 6px; flex: none; overflow-x: auto; padding: 9px 10px 0; scrollbar-width: none; }
+.closub:empty { display: none; }
+#clo .closub button { padding: .5em .85em; font-size: .84em; font-weight: 700; border-radius: 99px; white-space: nowrap; flex: none; min-height: 36px; }
+#clo .closub button[aria-pressed="true"] { background: #ff3f8e; color: #fff; border-color: #3a0f2c; }
+.clogrid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; grid-auto-rows: max-content; padding: 10px; align-content: start; scrollbar-color: #ff7ab4 transparent; }
+.clogrid p { grid-column: 1 / -1; margin: 10px 4px; font-weight: 700; }
+#clo .clogrid button { position: relative; display: grid; place-items: center; overflow: hidden; }
+.clogrid canvas { width: 94%; height: auto; aspect-ratio: 1; margin: 3px auto; }
+#clo .clogrid button[aria-pressed="true"] { border-color: #ff3f8e; background: #fff0f7; box-shadow: 0 0 0 2.5px #ff3f8e; }
+.clogrid .real::after { content: '\2665'; position: absolute; right: 6px; top: 2px; color: #ff3f8e; font-size: 17px; }
+.clofoot { display: flex; gap: 8px; padding: 8px 10px; border-top: 3px solid #3a0f2c; background: #ff7ab4; flex: none; }
+#clo .clofoot button { flex: 1; height: 46px; display: grid; place-items: center; background: #ffd3e6; border-color: transparent; }
+#clo .clofoot button[aria-pressed="true"] { background: #fff; border-color: #3a0f2c; }
+#clo #clocam { background: #ff3f8e; border-color: #3a0f2c; } #clo #closur { background: #c88af0; border-color: #3a0f2c; }
 .trbar { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 14px; pointer-events: none; } .trbar button { pointer-events: auto; }
 #tskip { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: rgba(20, 10, 24, .55); color: #fff3dc; box-shadow: none; font-size: 15px; padding: 9px 18px; border-radius: 99px; }
 #mapui { transition: opacity .8s ease; }
@@ -128,13 +151,13 @@ button[id$="leave"], button.out { font-size: 0; padding: 8px 14px; } button[id$=
 #maphud .step { flex: 0 1 auto; }
 #tomap { align-self: flex-end; }
 #whud { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 10px; padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px; }
-#wpanel, #ppanel, #zpanel { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(64px + env(safe-area-inset-top, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(24em, 42vw); background: var(--paper); color: var(--ink); border-radius: 16px; box-shadow: 0 18px 50px rgba(28, 39, 72, .4); display: flex; flex-direction: column; min-height: 0; }
-@media (max-aspect-ratio: 1/1) { #wpanel, #ppanel, #zpanel { left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); top: auto; width: auto; height: 46%; } }
-#wtabs, #ptabs, #ztabs { display: flex; gap: 6px; padding: 12px 12px 0; }
-#wtabs button, #ptabs button, #ztabs button { flex: 1; background: none; box-shadow: none; color: var(--ink); border: 1.5px solid var(--ink-soft); padding: .55em .4em; font-size: .9em; }
-#wtabs button[aria-pressed="true"], #ptabs button[aria-pressed="true"], #ztabs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-#wbody, #pbody, #zbody { overflow-y: auto; padding: 4px 14px 16px; min-height: 0; }
-#wbody h3, #pbody h3, #zbody h3 { font-family: var(--display); font-style: italic; font-weight: 600; font-size: 1.15em; margin: 14px 0 8px; }
+#ppanel, #zpanel { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(64px + env(safe-area-inset-top, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(24em, 42vw); background: var(--paper); color: var(--ink); border-radius: 16px; box-shadow: 0 18px 50px rgba(28, 39, 72, .4); display: flex; flex-direction: column; min-height: 0; }
+@media (max-aspect-ratio: 1/1) { #ppanel, #zpanel { left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); top: auto; width: auto; height: 46%; } }
+#ptabs, #ztabs { display: flex; gap: 6px; padding: 12px 12px 0; }
+#ptabs button, #ztabs button { flex: 1; background: none; box-shadow: none; color: var(--ink); border: 1.5px solid var(--ink-soft); padding: .55em .4em; font-size: .9em; }
+#ptabs button[aria-pressed="true"], #ztabs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+#pbody, #zbody { overflow-y: auto; padding: 4px 14px 16px; min-height: 0; }
+#pbody h3, #zbody h3 { font-family: var(--display); font-style: italic; font-weight: 600; font-size: 1.15em; margin: 14px 0 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .chip { display: inline-flex; align-items: center; gap: 8px; background: none; box-shadow: none; color: var(--ink); border: 1.5px solid var(--ink-soft); padding: .5em .9em; font-size: .86em; text-align: left; }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -625,17 +648,6 @@ button[id$="leave"], button.out { font-size: 0; padding: 8px 14px; } button[id$=
       <button id="pmore" type="button">Take another strip</button>
       <button class="alt" id="pback" type="button">Back to the wall</button>
     </div>
-  </div>
-</div>
-
-<div id="wui" hidden>
-  <div class="over" id="whud">
-    <p class="pill step">The wardrobe. Everything in here is yours.</p>
-    <button class="small" id="wdone" type="button">Back to the map</button>
-  </div>
-  <div id="wpanel">
-    <div id="wtabs"><button type="button" data-tab="outfit">Outfits</button><button type="button" data-tab="hair">Hair</button><button type="button" data-tab="make">Make-up</button></div>
-    <div id="wbody"></div>
   </div>
 </div>
 
@@ -1292,7 +1304,6 @@ const G = window.G = {
 <script src="un.js"></script>
 <script src="table.js"></script>
 <script src="garden.js"></script>
-<script src="wardrobe.js"></script>
 <script src="booth.js"></script>
 <script src="bar.js"></script>
 <script src="jail.js"></script>
@@ -1326,5 +1337,6 @@ const G = window.G = {
 <script src="toon-room.js"></script>
 <script src="tarot.js"></script>
 <script src="maggi.js"></script>
+<script src="closet.js"></script>
 <script src="doodle.js"></script>
 <script>window.G.boot();</script>
