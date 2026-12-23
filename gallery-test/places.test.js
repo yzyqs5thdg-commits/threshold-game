@@ -6,7 +6,6 @@ const test = require('node:test'), assert = require('node:assert'), { open } = r
 test('every place opens, and runs a few frames, without a script error', { timeout: 900000 }, async () => {
   const X = await open({ scene: 'map' }), bad = [];
   try {
-    assert.ok(await X.dolls(), 'the dolls are loaded');
     const ids = await X.page.evaluate(() => Object.keys(G.scenes).filter(id => id !== 'map'));
     if (process.env.PART) { const [i, n] = process.env.PART.split('/').map(Number); ids.splice(0, ids.length, ...ids.filter((_, k) => k % n === i)); }        /* PART=0/3, 1/3, 2/3: a third of them each, side by side */
     for (const id of ids) {

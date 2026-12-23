@@ -12,7 +12,7 @@
                                where the pointer is on the level plane at height y (or, with no y, on a plane facing the viewer)
      R.miss = e => …            a tap on nothing;   R.pointAt(e, y)   where a pointer event falls on the level plane at height y
      R.actor({ at, w, h, cw, ch, draw })   a cut-out that turns to face the viewer, painted every frame by draw(g, cw, ch, t)
-     R.person(who, { at, h, state })       one of the two friends, full length: a modelled doll (people3d.js; state is what G.figure takes, and more)
+     R.person(who, { at, h, state })       one of the two friends, full length, drawn as in the film (people3d.js; state is what G.figure takes, and more)
      R.hang(name, src, { tap, tip, play }) a picture (an image address, or a canvas the script paints) in one of the model's frames
      R.say(where, text, secs)  a speech bubble;   R.flash(a)  a white-out;   R.fx.burst(kind, worldPoint, n, spread)  sparks, hearts, steam…
      R.mover(name)             a moving part of the model: .on (0 stops it), .open (0 to 1 for a door or lid), .after(m, dt, t) to take over
@@ -37,7 +37,7 @@ function want(id) {
   new T3.GLTFLoader().load('world/room-' + id + '.json', gltf => { S.gltf = gltf; S.data = (gltf.parser && gltf.parser.json.extras) || {}; S.state = 'ready'; pump(); }, undefined, () => { S.state = 'missing'; pump(); }); return S;
 }
 function pump() { busy = false; while (queue.length) { const id = queue.shift(); if (!store[id]) { want(id); return; } } }
-function warm() { queue = window.ROOMS.filter(id => !store[id] && !/^(walk|lib|sled)/.test(id)); if (!busy) pump(); G.doll.load(); }
+function warm() { queue = window.ROOMS.filter(id => !store[id] && !/^(walk|lib|sled)/.test(id)); if (!busy) pump();  }
 const grad = (a, b) => { const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, 4, 128); const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; return t; };
 const vec = a => (a && a.isVector3 ? a : new T3.Vector3().fromArray(a));
 
@@ -55,7 +55,7 @@ function Room(id, S) {
   const table = new T3.Mesh(new T3.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new T3.ShadowMaterial({ opacity: .2 })); table.position.y = GROUND - .16; table.receiveShadow = true; scene.add(table);
   const camera = R.camera = new T3.PerspectiveCamera(cm.fov || 30, 1, .3, 300), lim = Object.assign({ th: .42, ph: [.98, 1.5], d: [.5, 1.25] }, cm.lim);
   const base = { th: cm.th || 0, ph: cm.ph == null ? 1.3 : cm.ph, d: cm.d || 12, t: vec(cm.t || [0, sz[2] * .42, 0]).multiplyScalar(K).setY((cm.t ? cm.t[1] : sz[2] * .42) * K + GROUND) };
-  const cam = R.cam = { th: base.th, ph: base.ph, d: base.d, t: base.t.clone() }, goal = R.goal = { th: base.th, ph: base.ph, d: base.d, t: base.t.clone(), k: 1 }, par = { x: 0, y: 0 }; let fitD = base.d;
+  const cam = R.cam = { th: base.th, ph: base.ph, d: base.d, t: base.t.clone() }, goal = R.goal = { th: base.th, ph: base.ph, d: base.d, t: base.t.clone(), k: 1 }; let fitD = base.d;
   R.base = base;                                                                                           /* a room may turn its own resting view (the park stands upright on a phone) */
   R.at = name => (d.at && d.at[name] ? new T3.Vector3().fromArray(d.at[name]) : null);                      /* a marked spot, in the room's own millimetres */
   R.world = p => root.localToWorld(vec(p).clone());                                                          /* …and where that is in the scene */
@@ -79,7 +79,7 @@ function Room(id, S) {
     const mesh = new T3.Mesh(new T3.PlaneGeometry(o.w, o.h).translate(0, o.h / 2, 0), new T3.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: .06, toneMapped: false, side: T3.DoubleSide })); mesh.position.copy(vec(o.at)); mesh.renderOrder = 3;
     if (o.shadow !== false) { mesh.castShadow = true; mesh.customDepthMaterial = new T3.MeshDepthMaterial({ depthPacking: T3.RGBADepthPacking, map: tex, alphaTest: .5 }); }
     if (L.tint) mesh.material.color.copy(C(L.tint)); (o.parent || root).add(mesh); const a = { c, g: c.getContext('2d'), tex, mesh, draw: o.draw, face: o.face !== false, live: true, o }; actors.push(a); return a; };
-  /* the two friends: modelled dolls (people3d.js) */
+  /* the two friends: the cartoon girls of the opening film, drawn (people3d.js) */
   const dolls = R.dolls = [];
   R.person = (who, o) => { const d = G.doll(R, who, o || {}); dolls.push(d); return d; };
 
@@ -87,7 +87,7 @@ function Room(id, S) {
   R.frames = {}; const loader = new T3.TextureLoader();
   R.hang = (name, src, o) => {
     const f = (d.frames || []).find(q => q.n === name); if (!f) return null; o = o || {}; let fr = R.frames[name];
-    if (!fr) { const u = vec(f.u), v = vec(f.v), mesh = new T3.Mesh(new T3.PlaneGeometry(f.w, f.h), new T3.MeshBasicMaterial({ color: C('#efe6d2'), toneMapped: false })); mesh.position.copy(vec(f.p)); mesh.quaternion.setFromRotationMatrix(m4.makeBasis(u, v, new T3.Vector3().crossVectors(u, v))); mesh.name = name; root.add(mesh); fr = R.frames[name] = { f, mesh, name };
+    if (!fr) { const u = vec(f.u), v = vec(f.v), mesh = new T3.Mesh(new T3.PlaneGeometry(f.w, f.h), new T3.MeshBasicMaterial({ color: C('#efe6d2'), toneMapped: false })); mesh.position.copy(vec(f.p)); mesh.quaternion.setFromRotationMatrix(m4.makeBasis(u, v, new T3.Vector3().crossVectors(u, v))); mesh.name = name; if (k3.look) k3.look.clean(mesh); root.add(mesh); fr = R.frames[name] = { f, mesh, name };
       fr.hot = R.hot(mesh, { name: 'frame:' + name, tip: o.tip || '', pad: 1.05, frame: fr }); }
     fr.src = src; fr.o = o; fr.hot.tip = o.tip || ''; fr.hot.tap = o.tap || null; fr.hot.on = o.tap !== false;
     if (src && src.getContext) { const tex = new T3.CanvasTexture(src); tex.encoding = T3.sRGBEncoding; fr.mesh.material.map = tex; fr.mesh.material.color.set(0xffffff); fr.mesh.material.needsUpdate = true; fr.tex = tex; }      /* a canvas the script paints itself */
@@ -118,7 +118,7 @@ function Room(id, S) {
   const fire = h => { if (!h || !h.on || (h.drag && !h.tap && !h.name)) return; h.kick = 1; if (h.mover) h.mover.kick = 1; if (h.tap) h.tap(h); else if (R.tap) R.tap(h.name, h); };
   const dragAt = e => { const h = drag.hot, g = h.drag; aim(e); if (g.y != null) plane.set(up, -(g.y * K + GROUND)); else plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(v4).negate(), h.o.getWorldPosition(v3)); return ray.ray.intersectPlane(plane, v3) ? root.worldToLocal(v3.clone()) : null; };
   R.down = e => { cv3.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { moved: 0, pinch: 0 }; const h0 = ptrs.size === 1 ? pick(e) : null; if (h0 && h0.drag) { drag.hot = h0; hover = h0; const p = dragAt(e); if (h0.drag.start) h0.drag.start(h0, p, e); } if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; drag.pinch = Math.hypot(a.x - b.x, a.y - b.y); } };
-  R.move = e => { const p = ptrs.get(e.pointerId); par.x = e.clientX / G.W * 2 - 1; par.y = e.clientY / G.H * 2 - 1;
+  R.move = e => { const p = ptrs.get(e.pointerId); 
     if (!p || !drag) { if (e.pointerType === 'mouse') setHover(pick(e), e); return; }
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
     if (drag.hot) { const q = dragAt(e); if (q && drag.hot.drag.move) drag.hot.drag.move(drag.hot, q, e); return; }
@@ -129,36 +129,29 @@ function Room(id, S) {
     if (was.hot) { if (was.hot.drag.end) was.hot.drag.end(was.hot, e); if (was.moved <= 6 && e.type === 'pointerup') fire(was.hot); if (e.pointerType !== 'mouse') hover = null; return; } if (was.moved <= 6 && e.type === 'pointerup') { const h = pick(e); if (h) { fire(h); return; } touch(e); if (R.miss) R.miss(e); } };
   /* touch one of the friends and she answers; if the other is close by, she often joins in */
   const near = new T3.Box3(), hit = new T3.Vector3();
-  const touch = e => { aim(e); let best = null, bd = 1e9; for (const p of dolls) { if (!p.j || !seen(p.mesh)) continue; near.setFromObject(p.mesh); if (ray.ray.intersectBox(near, hit)) { const q = hit.distanceTo(camera.position); if (q < bd) { bd = q; best = p; } } } if (!best) return; const n = best.play(); if (!n) return; R.answered(best, n);
+  const touch = e => { aim(e); let best = null, bd = 1e9; for (const p of dolls) { if (!p.j || !seen(p.mesh)) continue; p.bounds(near); if (ray.ray.intersectBox(near, hit)) { const q = hit.distanceTo(camera.position); if (q < bd) { bd = q; best = p; } } } if (!best) return; const n = best.play(); if (!n) return; R.answered(best, n);
     const o = dolls.find(p => p !== best && p.j && seen(p.mesh) && p.mesh.position.distanceTo(best.mesh.position) < 22); if (o && (n === 'dance' || n === 'hop' || n === 'heart' || Math.random() < .4)) setTimeout(() => { if (cur === R && o.play(n)) R.answered(o, n); }, 260); };
   R.answered = (p, n) => { const f = p.who === 'j' ? 587 : 494; if (n === 'giggle') [0, .1, .2, .3].forEach((d, i) => G.tone(f * (1.5 - i * .08), .08, 'sine', .03, d)); else [1, 1.25, 1.5].forEach((k, i) => G.tone(f * k, .18, 'sine', .032, i * .07)); p.say.getWorldPosition(hit); if (n === 'heart' || n === 'wave') fx.burst('heart', hit, n === 'heart' ? 9 : 3, .3); else if (n === 'twirl' || n === 'dance' || n === 'hop') fx.burst('confetti', hit, 8, .35); };
   R.wheel = e => { e.preventDefault(); R.zoomed = true; goal.d = clamp(goal.d * Math.exp(clamp(e.deltaY, -120, 120) * .0014), fitD * lim.d[0], fitD * lim.d[1]); };
 
   R.keysync = () => { R.keysDirty = false; keys.textContent = ''; for (const h of hots) { if (!h.tip || !h.on) continue; const b = document.createElement('button'); b.type = 'button'; b.textContent = h.tip; b.addEventListener('focus', () => setHover(h)); b.addEventListener('blur', () => { if (hover === h) setHover(null); }); b.addEventListener('click', () => fire(h)); keys.append(b); } };
 
-  /* a pop-up book: the place stands itself up out of the floor, the walls first and then what is nearest the middle, each thing whole and
-     about its own foot, a little too tall and then back. Only where things are drawn is changed, never the things themselves. */
-  let rising = null; const mA = new T3.Matrix4(), mB = new T3.Matrix4(), bx = new T3.Box3();
-  const rise = k => {
-    if (k <= 0 || !rising) { root.updateWorldMatrix(true, true); rising = []; let far = 1; for (const o of [...S.gltf.scene.children, ...root.children]) { if (o === S.gltf.scene) continue; bx.setFromObject(o); if (bx.isEmpty()) continue; const c = bx.getCenter(new T3.Vector3()), big = o.name === 'room'; c.y = Math.max(GROUND, Math.min(bx.min.y, bx.max.y)); far = Math.max(far, c.length()); rising.push({ o, c, big }); } for (const it of rising) it.at = it.big ? 0 : .35 + .65 * Math.hypot(it.c.x, it.c.z) / far; }
-    scene.updateMatrixWorld(); scene.autoUpdate = false;
-    for (const it of rising) { const q = clamp((k * 1.9 - it.at) / .9, 0, 1), b = q - 1, e = q <= 0 ? .001 : 1 + 2.7 * b * b * b + 1.7 * b * b, w = it.big ? 1 : Math.max(.001, .4 * Math.min(1, e) + .6 * e); mA.makeTranslation(it.c.x, it.big ? GROUND : it.c.y, it.c.z).multiply(mB.makeRotationY(it.big ? 0 : (1 - q) * (1 - q) * .8)).multiply(mB.makeScale(w, e, w)).multiply(mB.makeTranslation(-it.c.x, it.big ? -GROUND : -it.c.y, -it.c.z)); it.o.traverse(n => n.matrixWorld.premultiply(mA)); }
-    if (k > .98) rising = null; return true; };
-
+  let ringOf = null, twos = 1, tq = 0; const ringBox = new T3.Box3();
   R.frame = dt => {
-    const t = G.time, still = G.RM ? 0 : 1; dt = Math.min(dt, .1); TIME.value = t * still; if (R.keysDirty) R.keysync();
-    for (const h of hots) { h.h = lerp(h.h, hover === h && h.on ? 1 : 0, 1 - Math.exp(-dt * 10)); h.kick = Math.max(0, (h.kick || 0) - dt * 2.4); if (!h.mover && !h.free) h.o.scale.copy(h.s0).multiplyScalar(1 + (h.grow == null ? .05 : h.grow) * h.h + .08 * Math.sin(h.kick * Math.PI)); }
+    const t = G.time, still = G.RM ? 0 : 1; dt = Math.min(dt, .1); TIME.value = Math.floor(t * 10) / 10 * still; if (R.keysDirty) R.keysync();
+    for (const h of hots) { h.h = lerp(h.h, hover === h && h.on ? 1 : 0, 1 - Math.exp(-dt * 10)); h.kick = Math.max(0, (h.kick || 0) - dt * 2.4); }
+    /* a drawing does not swell or hop when it is pointed at: it is ringed in crayon. And what moves in it moves as drawings do, a dozen times a second */
+    { const h = hover && hover.on && !hover.free ? hover : hots.find(q => q.kick > .02 && !q.free); if (h && ringOf !== h) { ringOf = h; ringBox.setFromObject(h.o); } if (k3.look && k3.look.ring) k3.look.ring(h ? Math.max(h.h, Math.min(1, h.kick * 1.6)) : 0, h && ringBox, camera); if (!h) ringOf = null; }
+    twos += dt; const tick = twos >= 1 / 12; if (tick) { twos = 0; tq = t; }
     for (const m of movers) { const o = m.o, a = m.a, h = m.hot ? m.hot.h : m.h; o.position.copy(m.p0); o.quaternion.copy(m.q0); m.kick = Math.max(0, m.kick - dt * 2.2); m.boost *= Math.exp(-dt * .9); const on = m.on * still;
-      if (a.lift) o.position.addScaledVector(v3.fromArray(a.lift), h);
-      if (a.bob) o.position.y += Math.sin(t * a.bob[1] + a.bob[2]) * a.bob[0] * on;
-      if (a.slide) o.position.addScaledVector(v3.fromArray(a.slide[0]), Math.sin(t * a.slide[2] + (a.slide[3] || 0)) * a.slide[1] * on);
-      if (m.kick) o.position.y += Math.sin(m.kick * Math.PI) * (a.hop == null ? 1.2 : a.hop);
-      if (a.spin) { m.ang += dt * (a.spin[1] * on + h * a.spin[2] + m.boost); o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.spin[0]), m.ang)); }
-      if (a.swing) o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.swing[0]), Math.sin(t * a.swing[2] + a.swing[3]) * (a.swing[1] * on + (h + Math.sin(m.kick * Math.PI)) * a.swing[4])));
+      if (a.bob) o.position.y += Math.sin(tq * a.bob[1] + a.bob[2]) * a.bob[0] * on;
+      if (a.slide) o.position.addScaledVector(v3.fromArray(a.slide[0]), Math.sin(tq * a.slide[2] + (a.slide[3] || 0)) * a.slide[1] * on);
+      if (a.spin) { m.ang += dt * (a.spin[1] * on + h * a.spin[2] + m.boost); if (tick || m.shown == null) m.shown = m.ang; o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.spin[0]), m.shown)); }
+      if (a.swing) o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.swing[0]), Math.sin(tq * a.swing[2] + a.swing[3]) * (a.swing[1] * on + (h + Math.sin(m.kick * Math.PI)) * a.swing[4])));
       if (a.open) o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.open[0]), a.open[1] * (m.open == null ? h : m.open)));
-      if (m.hot && !a.lift && !a.open) o.scale.copy(m.hot.s0).multiplyScalar(1 + .05 * h); if (m.after) m.after(m, dt, t); }
+      if (m.after) m.after(m, dt, t); }
     /* the camera settles towards where it has been asked to be */
-    const k = 1 - Math.exp(-dt * 5), px = drag || G.RM ? 0 : par.x * .05, py = drag || G.RM ? 0 : par.y * .025; cam.th = lerp(cam.th, goal.th - px, k); cam.ph = lerp(cam.ph, goal.ph - py, k); cam.d = lerp(cam.d, goal.d, k); cam.t.lerp(goal.t, k);
+    const k = 1 - Math.exp(-dt * 5); cam.th = lerp(cam.th, goal.th, k); cam.ph = lerp(cam.ph, goal.ph, k); cam.d = lerp(cam.d, goal.d, k); cam.t.lerp(goal.t, k);
     if (R.view) R.view(camera, dt); else { camera.position.set(cam.t.x + Math.sin(cam.th) * Math.sin(cam.ph) * cam.d, cam.t.y + Math.cos(cam.ph) * cam.d, cam.t.z + Math.cos(cam.th) * Math.sin(cam.ph) * cam.d); camera.lookAt(cam.t); } camera.updateMatrixWorld();
     for (const p of dolls) if (p.mesh.visible) p.pose(dt, t);
     for (const a of actors) { if (!a.mesh.visible) continue; if (a.live && a.draw) { a.g.setTransform(1, 0, 0, 1, 0, 0); a.g.clearRect(0, 0, a.c.width, a.c.height); a.draw(a.g, a.c.width, a.c.height, t); a.tex.needsUpdate = true; }
@@ -167,7 +160,7 @@ function Room(id, S) {
     for (let i = says.length - 1; i >= 0; i--) { const s = says[i]; s.t += dt; if (s.t > s.life) { s.el.remove(); says.splice(i, 1); continue; } const w = s.where.mesh ? s.where.mesh.getWorldPosition(v4).setY(v4.y + s.where.o.h * K * (s.where.o.sayY || .95)) : s.where.isObject3D ? s.where.getWorldPosition(v4) : v4.copy(s.where); v3.copy(w).project(camera);
       let x = (v3.x + 1) / 2 * G.W; if (Math.abs(v3.x) < 1.2) { s.w = s.w || s.el.offsetWidth / 2 + 10; x = clamp(x, s.w, Math.max(s.w, G.W - s.w)); }                 /* kept whole at the sides of a narrow screen */
       s.el.style.opacity = Math.min(1, s.t * 6, (s.life - s.t) * 3); s.el.style.transform = `translate(${x.toFixed(1)}px,${((1 - v3.y) / 2 * G.H - s.t * 6).toFixed(1)}px) translate(-50%,-100%)`; }
-    const up3 = k3.POP.value < 1 && rise(k3.POP.value); k3.renderer.shadowMap.needsUpdate = true; if (k3.look) k3.look.render(scene, camera, R.look); else k3.renderer.render(scene, camera); if (up3) scene.autoUpdate = true;
+    k3.renderer.shadowMap.needsUpdate = true; if (k3.look) k3.look.render(scene, camera, R.look); else k3.renderer.render(scene, camera);
   };
   R.show = () => { mood(R.mats, R.lamps); R.size(); R.home(); R.snap(); R.keysync(); };
   R.close = () => { if (cur !== R) return; cur = null; R.hush(); R.flash(0); tip.hidden = true; keys.textContent = ''; over.hidden = true; cv3.hidden = true; G.cv.style.visibility = ''; hover = null; drag = null; ptrs.clear(); };

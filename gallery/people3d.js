@@ -1,133 +1,90 @@
-/* people3d.js — the two friends as modelled dolls, for the rooms.
+/* people3d.js — the two friends in the rooms: the cartoon girls of the opening film, drawn by hand (toon-girl.js), not models.
 
-   world/people.json (made by world/people_model.py) holds one doll in parts, each about its own joint and in stand-in colours.
-   Here the parts are joined up, dressed in whatever the place or Jana's wardrobe says, coloured, and moved: standing, walking,
-   running, cheering, sitting, with arms that can be told where to be. The face is painted (G.faceFeatures, the same hand as the
-   drawn figures, so her make-up and expressions carry over) onto a patch of sphere just proud of the modelled head.
+   A room is a set with depth, and things in it are held, sat on and reached for, so each of them has joints that move in the room: standing, walking, running,
+   cheering, sitting, with arms that can be told where to be. Nothing of the joints is ever seen. Where they fall on the page is worked out every time she is
+   drawn, and the drawing goes round them: a flat picture, pen line and flat colour, redrawn a dozen to two dozen times a second as a cartoon is, that always faces the viewer. It is put down
+   on top of the finished set (look.js, layer 1), so no light, shade or wash of the room is ever laid over her. What she stretches out in front of her (a hand
+   with a glass, her knees when she sits) is a sheet of its own, as near as the thing itself, so tables and counters cover her properly.
 
-     G.doll(R, who, { at, h, turn, state, parent })  →  { mesh, state, who, grip: { L, R }, head, say }
-     state: dir, walk, phase, run, air, cheer, expr, outfit, colors, medal, bib   as G.figure takes them, and for a doll also
-            sit (0 to 1), seat (how high the seat is, in the doll's own measure), yaw (which way she is turned, instead of dir),
+     G.doll(R, who, { at, h, turn, state, parent })  →  { mesh, state, who, grip: { L, R }, head, say, play }
+     state: dir, walk, phase, run, air, cheer, expr, outfit, colors, medal, bib as G.figure takes them, and
+            sit (0 to 1), seat (how high the seat is, in the room's measure), yaw (which way she is turned, instead of dir),
             look ([turn, nod] of the head), lean, armL / armR ([swing forward(-) or back, out to the side, bend at the elbow, twist]),
             legL / legR ([thigh, knee]), still (no idle sway), reach ({ L, R }: a place in the room, or a function giving one, for that
-            hand to go to), seat is in the room's measure, base (colours when the wardrobe is left to the place). */
+            hand to go to), hands ({ L, R }: 'hold', 'flat', 'up', 'chin', 'rest'), base (colours when the closet is left to the place),
+            quat (a turn in space instead of standing upright: someone swimming; her page then faces the viewer squarely, whichever way up she
+            is), quick (her joints go where they are told at once). */
 (() => {
 'use strict';
 const G = window.G, k3 = G && G.k3; if (!k3) return;
-const { T3 } = k3, { lerp, clamp } = G;
-const SLOT = { ff00f1: 'skin', ff00f2: 'top', ff00f3: 'dark', ff00f4: 'leg', ff00f5: 'shoe', ff00f6: 'trim' };
-let P = null, M = null, state = 'idle'; const waiting = [], tints = new Map(), det = { value: 0 };
-function load() {
-  if (state !== 'idle') return; state = 'loading';
-  new T3.GLTFLoader().load('world/people.json', gltf => { for (const m of k3.adopt(gltf.scene, new Set())) { m.userData.det = det; k3.dress(m); m.needsUpdate = true; } P = {}; for (const o of gltf.scene.children.slice()) P[o.name] = o; M = gltf.parser.json.extras.m; state = 'ready'; for (const f of waiting.splice(0)) f(); }, undefined, () => { state = 'missing'; });
-}
-/* a material of the model's in another colour: made once for each colour and shared by every doll that wears it */
-function tint(base, hex) {
-  const key = base.uuid + hex; let m = tints.get(key); if (m) return m;
-  m = base.clone(); m.userData = { kind: base.userData.kind, det }; m.color.set(hex).convertSRGBToLinear(); m.userData.c0 = m.color.clone(); k3.dress(m); m.needsUpdate = true; tints.set(key, m); return m;
-}
-/* Hair. The model gives its shape; how it looks is worked out strand by strand: darker at the root and warmer towards the ends (never in a
-   line: each lock turns at its own height), lighter streaks combed through, fine grooves that the light catches, and the soft ring of
-   shine that lies round a healthy head of hair. It hangs from the head, so it swings (uSw, from the doll's own movement) and stirs. */
-const HAIR = { j: { c: ['#53301f', '#8a5632', '#c08650'], hi: '#dba56a', ring: '#ffd9a6', shine: .5 }, f: { c: ['#2c1810', '#42271a', '#64402a'], hi: '#b98658', ring: '#e8c39a', shine: .42 } };
-const lin = hex => new T3.Color(hex).convertSRGBToLinear();
-function hairMat(who, own, straight) {
-  const H = HAIR[who], m = new T3.MeshStandardMaterial({ color: 0xffffff, roughness: .62 }); m.name = 'plain_ffffff'; m.userData = { kind: 'plain', det }; k3.dress(m); const inner = m.onBeforeCompile, U = { hA: { value: lin(H.c[0]) }, hB: { value: lin(H.c[1]) }, hC: { value: lin(H.c[2]) }, hS: { value: lin(H.hi) }, hR: { value: lin(H.ring) }, hK: { value: new T3.Vector4(H.shine, straight ? .12 : 1, who === 'j' ? 3 : 5, 1) }, uSw: own.sw, uHs: own.size };
-  m.onBeforeCompile = sh => { inner(sh); Object.assign(sh.uniforms, U); const at = (k, a, b) => { sh[k] = sh[k].replace(a, b); };
-    at('vertexShader', '#include <common>', '#include <common>\nvarying vec3 vH, vHT; uniform vec4 uSw;');
-    at('vertexShader', '#include <begin_vertex>', `#include <begin_vertex>
-      vH = position; { float dn = max(0., 1.6 - position.y), k = dn * dn * .022, a = atan(position.x, -position.z); transformed.xz += uSw.xy * k; transformed.y += dot(uSw.xy, uSw.xy) * k * .3 + uSw.z * k; transformed.x += sin(uTime * 1.5 + position.y * .9 + a * 2.) * k * .1 * uSw.w; transformed.z += cos(uTime * 1.2 + position.y * .7 + a) * k * .08 * uSw.w; }
-      vHT = (modelViewMatrix * vec4(0., -1., 0., 0.)).xyz;`);
-    at('fragmentShader', 'void main() {', `
-      varying vec3 vH, vHT; uniform vec3 hA, hB, hC, hS, hR; uniform vec4 hK; uniform float uHs; vec3 hN;      /* hN: broad locks, strands, fine hairs, each from 0 to 1 */
-      float hv(vec2 p) { return vn(p); }
-      vec3 hairbump(vec3 p, vec3 n, float h) { vec3 dx = dFdx(p), dy = dFdy(p), r1 = cross(dy, n), r2 = cross(n, dx); float d = dot(dx, r1); vec3 g = sign(d) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(d) * n - g); }
-      void main() {`);
-    at('fragmentShader', '#include <color_fragment>', `#include <color_fragment>
-      { float z = vH.y - 2.45, a = atan(vH.x, -vH.z), ph = 1.7 * sin(2.3 * a + hK.z) + hK.z, ramp = smoothstep(.2, -2.6, z); a += 40. - cos(1.9 * z + ph) * .15 * hK.y * ramp; float pole = smoothstep(.25, 1.4, length(vH.xz));
-        hN = vec3(hv(vec2(a * 4.3, z * .1)), hv(vec2(a * 15., z * .16 + 7.)), hv(vec2(a * 46., z * .3 + 3.))); float fw = fwidth(a); hN.z = mix(hN.z, .5, smoothstep(.008, .022, fw)); hN.y = mix(hN.y, .5, smoothstep(.03, .08, fw)); hN = mix(vec3(.5), hN, pole);
-        float t = smoothstep(1.4, -5., z + (hN.x - .5) * 3.4 + (hN.y - .5) * 1.8); vec3 c = t < .5 ? mix(hA, hB, t * 2.) : mix(hB, hC, t * 2. - 1.); c = mix(c, hS, smoothstep(.6, .86, hN.y * .65 + hN.x * .35) * .5 * smoothstep(2.2, -1.2, z)); c *= .72 + .32 * hN.y + .26 * hN.z; diffuseColor.rgb = c; }`);
-    at('fragmentShader', '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = hairbump(-vViewPosition, normal, (hN.x * 1.1 + hN.y * .5 + hN.z * .12) * uHs);');
-    at('fragmentShader', 'gl_FragColor = vec4( outgoingLight', `{ vec3 T = normalize(vHT - normal * dot(vHT, normal)), Hh = normalize(normalize(vec3(-.25, .75, .6)) + normalize(vViewPosition)); float q = dot(T, Hh) + (hN.y - .5) * .3 + (hN.z - .5) * .16, q2 = q + .16, L0 = dot(reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, vec3(.33)) / max(.015, dot(diffuseColor.rgb, vec3(.33)));
-        outgoingLight += (hR * pow(max(0., 1. - q * q), 42.) * .55 + diffuseColor.rgb * 2.4 * pow(max(0., 1. - q2 * q2), 14.) * .3) * hK.x * min(1.4, L0) * (.55 + .7 * hN.x); }
-      gl_FragColor = vec4( outgoingLight`); };
-  m.customProgramCacheKey = () => 'hair'; m.needsUpdate = true; return m;
-}
-const BANDS = new Set(['5c3725', '8a5632', 'b47a44', '4a2c1e', 'c9935a', '17141d', '1b1722', '241c24', '0e0c13', '373349']);      /* the model's own colours for hair, which all become the one material above; anything else on it is a ribbon */
-const light = (hex, k) => '#' + new T3.Color(hex).lerp(new T3.Color('#ffffff'), k).getHexString();
-/* one part of the model, in these colours */
-function part(name, col, hair) {
-  const o = P[name].clone(true); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0);
-  o.traverse(c => { if (!c.isMesh) return; if (hair && BANDS.has((c.material.name.split('_')[1] || '').slice(0, 6))) { c.material = hair; return; } const s = SLOT[c.material.name.split('_')[1]]; if (s) c.material = tint(c.material, col[s] || col.top || '#888888'); });
-  return o;
-}
-/* a card on a ribbon, for the delegates */
-function lanyard() {
-  const b = new T3.Group(), rib = new T3.MeshStandardMaterial({ color: lin('#2f62c0'), roughness: .8 }), card = new T3.MeshStandardMaterial({ color: lin('#8fc0ea'), roughness: .5 }), white = new T3.MeshStandardMaterial({ color: lin('#fdfbf4'), roughness: .6 });
-  for (const s of [-1, 1]) { const m = new T3.Mesh(new T3.BoxGeometry(.13, 2.3, .05), rib); m.position.set(s * .42, 3.75, 1.33); m.rotation.set(-.1, 0, s * -.36); b.add(m); } const c = new T3.Mesh(new T3.BoxGeometry(.95, 1.2, .07), card), w = new T3.Mesh(new T3.BoxGeometry(.65, .5, .02), white); c.position.set(0, 2.15, 1.38); w.position.set(0, 2.25, 1.43); b.add(c, w); return b;
-}
-const chosen = () => (G.look.outfit === 'auto' ? null : G.wardrobe.outfit.find(q => q.id === G.look.outfit));
-function wear(who, st) {
-  const sp = who === 'j' && !st.colors ? chosen() : null, fit = sp ? (sp.kind === 'coat' ? 'coat' : sp.kind === 'top' ? 'run' : 'skirt') : (st.outfit || 'coat'), c = sp ? sp.c : (st.colors || st.base || G.outfits[fit][who]);
-  return { sp, fit, c, key: [fit, sp ? sp.id : '', c.top, c.leg, who === 'j' ? G.look.hair + G.look.shades : '', st.medal ? 'm' : '', st.badge ? 'g' : '', st.bib === false ? 'n' : '', st.hair || ''].join('|') };
-}
+const { T3 } = k3, { lerp, clamp } = G, PI = Math.PI;
+/* her measures, in a doll of 17.2 from the floor to the top of her hair: the drawing's own, so that the joints and the drawing agree */
+const TALL = 979, FLOOR = 938, u = TALL / 17.2, M = { H: 17.2, HIP: 458 / u, SHX: 92 / u, SHZ: 256 / u, NECK: 312 / u, HEAD_C: 118 / u, HEAD_R: 70 / u, ELBOW: 134 / u, HAND: 122 / u, LEGX: 44 / u, KNEE: 206 / u, SHIN: 212 / u, SOLE: 40 / u };
 
 function Doll(R, who, o) {
   const d = this; d.state = Object.assign({ dir: 1, walk: 0, phase: who === 'f' ? 1.4 : 0 }, o.state); const h = o.h || 17; d.who = who; d.o = { h, sayY: o.sayY || 1.0, turn: o.turn }; d.R = R;
   const root = d.mesh = new T3.Group(); root.position.copy(o.at && o.at.isVector3 ? o.at : new T3.Vector3().fromArray(o.at || [0, 0, 0])); root.rotation.order = 'YXZ'; (o.parent || R.root).add(root);
-  d.grip = { L: new T3.Object3D(), R: new T3.Object3D() }; d.tgt = { L: new T3.Vector3(), R: new T3.Vector3() }; d.head = new T3.Group(); d.say = new T3.Object3D(); d.key = ''; d.j = null; d.fkey = ''; d.cur = null; d.v = new T3.Vector3(); d.sw = { value: new T3.Vector4(0, 0, 0, 1) }; d.size = { value: .03 }; d.act = null; d.wait = 5 + Math.random() * 6;
-  if (state === 'ready') d.build(); else { waiting.push(() => d.build()); load(); }
+  d.grip = { L: new T3.Object3D(), R: new T3.Object3D() }; d.tgt = { L: new T3.Vector3(), R: new T3.Vector3() }; d.head = new T3.Group(); d.say = new T3.Object3D(); d.cur = null; d.v = new T3.Vector3(); d.sw = { value: new T3.Vector4(0, 0, 0, 1) }; d.act = null; d.wait = 5 + Math.random() * 6;
+  d.build();
 }
 Doll.prototype.build = function () {
   const d = this, g = d.j = { arm: {}, leg: {} }, S = { L: 1, R: -1 }; d.mesh.scale.setScalar(d.o.h / M.H);
-  g.hips = new T3.Group(); g.hips.position.y = M.HIP; d.mesh.add(g.hips); g.body = new T3.Group(); g.hips.add(g.body); g.tail = new T3.Group(); g.hips.add(g.tail);
-  d.head.position.y = M.NECK; d.head.rotation.order = 'YXZ'; g.body.add(d.head); d.say.position.set(0, M.HEAD_C + 4.2, 0); d.head.add(d.say); g.wear = [];
+  g.hips = new T3.Group(); g.hips.position.y = M.HIP; d.mesh.add(g.hips); g.body = new T3.Group(); g.hips.add(g.body);
+  d.head.position.y = M.NECK; d.head.rotation.order = 'YXZ'; g.body.add(d.head); d.say.position.set(0, M.HEAD_C + 2.6, 0); d.head.add(d.say);
   for (const s of ['L', 'R']) {
     const up = new T3.Group(), fo = new T3.Group(); up.position.set(S[s] * M.SHX, M.SHZ, 0); up.rotation.order = 'YXZ'; fo.position.y = -M.ELBOW; fo.rotation.order = 'YXZ'; up.add(fo); g.body.add(up); d.grip[s].position.y = -M.HAND; fo.add(d.grip[s]); g.arm[s] = { up, fo, k: S[s] };
-    const th = new T3.Group(), sh = new T3.Group(); th.position.set(S[s] * M.LEGX, 0, 0); sh.position.y = -M.KNEE; th.add(sh); g.hips.add(th); g.leg[s] = { th, sh, k: S[s] };
+    const th = new T3.Group(), sh = new T3.Group(), an = new T3.Object3D(); th.position.set(S[s] * M.LEGX, 0, 0); sh.position.y = -M.KNEE; an.position.y = -M.SHIN; sh.add(an); th.add(sh); g.hips.add(th); g.leg[s] = { th, sh, an, k: S[s] };
   }
-  /* the face, painted on a patch of sphere that sits just proud of the head, so the skin shows through round the features */
-  const c = document.createElement('canvas'); c.width = c.height = 256; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; tex.anisotropy = 4;
-  const face = new T3.Mesh(new T3.SphereGeometry(M.HEAD_R * 1.014, 28, 20, Math.PI / 2 - 1, 2, Math.PI / 2 - 1, 2), new T3.MeshStandardMaterial({ map: tex, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  face.position.y = M.HEAD_C; face.scale.y = .97; face.renderOrder = 3; d.head.add(face); d.face = { g: c.getContext('2d'), tex };
-  d.dress(); d.pose(0, G.time, true);
+  d.sheets = { body: new Sheet(d, 1), legs: null, arms: null }; d.pose(0, G.time, true);
 };
-/* put her clothes on: which parts, in which colours */
-Doll.prototype.dress = function () {
-  const d = this, g = d.j, who = d.who, st = d.state, k = G.people[who], W = wear(who, st), sp = W.sp, fit = W.fit, c = W.c; d.key = W.key;
-  for (const o of g.wear) o.parent.remove(o); g.wear = [];
-  const col = { skin: k.skin, top: c.top, dark: c.dark, leg: c.leg, shoe: c.shoe, trim: c.trim || c.dark }, add = (parent, name, cl, mirror, hair) => { const o = part(name, cl || col, hair); if (mirror) o.scale.x = -1; parent.add(o); g.wear.push(o); return o; };
-  const skin = { top: k.skin, skin: k.skin }, dress = fit === 'skirt' && sp && sp.kind === 'dress', bare = !!(sp && sp.bare), off = !!(sp && sp.off), coat = fit === 'coat', sk = fit === 'skirt';
-  const legCol = sk ? { leg: k.skin } : col, upper = bare ? skin : col, fore = bare || sk ? skin : col, yoke = bare || off || dress ? skin : col;
-  add(g.body, 'pelvis', coat || sk ? { leg: sk ? c.top : c.dark } : col); add(g.body, 'chest'); add(g.body, 'yoke', yoke); add(g.body, 'neck');
-  add(d.head, 'head'); add(d.head, 'hoops'); { const style = who === 'f' ? 'wavy' : st.hair || G.look.hair; if (!d.hairs) d.hairs = {}; add(d.head, who === 'f' ? 'hair_f' : 'hair_j_' + style, null, false, d.hairs[style] || (d.hairs[style] = hairMat(who, d, style !== 'wavy'))); } if (who === 'j' && G.look.shades === 'on') add(d.head, 'shades');
-  for (const s of ['L', 'R']) { const A = g.arm[s], Lg = g.leg[s], mir = s === 'R';
-    add(A.up, 'armU', upper, mir); add(A.fo, 'armF', fore, mir); add(A.fo, 'hand', null, mir);
-    if (coat && who === 'j' && (!sp || sp.collar)) add(A.fo, 'cuff', null, mir);
-    if (sp && sp.spots) { add(A.up, 'spots_arm', null, mir); add(A.fo, 'spots_arm', null, mir).scale.set(mir ? -.86 : .86, .86, .86); }
-    add(Lg.th, 'thigh', legCol, mir); add(Lg.sh, 'shin', legCol, mir); add(Lg.sh, 'shoe', null, mir); }
-  if (who === 'j') { add(g.arm.L.fo, 'watch'); add(g.arm.R.fo, 'bangles', null, true); }
-  if (coat) { add(g.tail, 'coattail');
-    if (who === 'j' && (!sp || sp.collar)) { add(g.body, 'collar_j'); add(g.body, 'bag'); } else add(g.body, 'collar_f');
-    if (sp && sp.spots) { add(g.body, 'spots'); add(g.tail, 'spots_tail'); } if (sp && sp.scarf) add(g.body, 'scarf'); }
-  else if (sk) { add(g.tail, dress ? 'skirt_plain' : 'skirt_floral'); if (dress) add(g.body, 'straps'); add(g.body, 'chain'); if (who === 'f') add(g.body, 'pendant'); }
-  else { if (sp) { if (sp.knit) { add(g.body, 'ribs', { trim: light(c.top, .16) }); add(g.body, 'hem'); } if (off) add(g.body, 'offband'); if (bare) add(g.body, 'straps'); if (sp.lace) add(g.body, 'lace'); if (sp.buttons) add(g.body, 'vbuttons'); if (sp.jacket) { add(g.body, 'jacket'); add(g.body, 'hem'); } }
-    else if (st.bib !== false && fit === 'run') add(g.body, 'bib');
-    if (!sp || !sp.jacket) { add(g.body, 'chain'); if (who === 'f') add(g.body, 'pendant'); } }
-  if (st.medal) add(g.body, 'medal'); if (st.badge) { const b = lanyard(); g.body.add(b); g.wear.push(b); }
-  d.mesh.traverse(m => { if (m.isMesh && m !== d.face) { m.castShadow = true; m.receiveShadow = true; } });
-};
-Doll.prototype.paint = function (expr, blink) {
-  const d = this, key = expr + (blink ? 'b' : '') + (d.who === 'j' ? JSON.stringify(G.look) : ''); if (d.fkey === key) return; d.fkey = key;
-  const c = d.face.g; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 256, 256); c.translate(128, 128); G.faceFeatures(c, d.who, { r: 112, expr, blink }); d.face.tex.needsUpdate = true;
+
+/* ---- the drawing. A sheet is a picture that stands upright where she stands and faces the viewer; deep: how near it counts as being */
+const X0 = -400, X1 = 400, Y0 = -240, Y1 = 990, STEP = [.13, .18, .26, .36, .5, .7, 1], _a = new T3.Vector3(), _b = new T3.Vector3(), _c = new T3.Vector3(), _n = new T3.Vector3(), _u = new T3.Vector3(), _f = new T3.Vector3(), _m1 = new T3.Vector3();
+const FLATV = `vec3 wp = uO + uX * position.x + uY * position.y; vec4 mvPosition = viewMatrix * vec4(wp, 1.); gl_Position = projectionMatrix * mvPosition;`, QUAD = new T3.PlaneGeometry(X1 - X0, Y1 - Y0).translate((X0 + X1) / 2, FLOOR - (Y0 + Y1) / 2, 0);
+function flat(m, U, deep) { const was = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if (was) was.call(m, sh, r); Object.assign(sh.uniforms, U); sh.vertexShader = 'uniform vec3 uO, uX, uY, uP;\n' + sh.vertexShader.replace('#include <project_vertex>', FLATV + (deep ? ' { vec4 q = projectionMatrix * viewMatrix * vec4(uP, 1.); gl_Position.z = q.z / q.w * gl_Position.w; }' : '')); }; const key = m.customProgramCacheKey; m.customProgramCacheKey = () => 'sheet' + (deep ? 1 : 0) + (key ? key.call(m) : ''); return m; }
+function Sheet(d, rank, casts = rank === 1) {
+  const q = this, c = q.c = document.createElement('canvas'); c.width = c.height = 4; q.g = c.getContext('2d'); q.tex = new T3.CanvasTexture(c); q.tex.encoding = T3.sRGBEncoding; q.tex.minFilter = q.tex.magFilter = T3.LinearFilter; q.tex.generateMipmaps = false; q.q = 0; q.rank = rank;
+  q.U = { uO: d.uO || (d.uO = { value: new T3.Vector3() }), uX: d.uX || (d.uX = { value: new T3.Vector3() }), uY: d.uY || (d.uY = { value: new T3.Vector3() }), uP: { value: new T3.Vector3() } };
+  const m = new T3.MeshBasicMaterial({ map: q.tex, transparent: true, alphaTest: .03, toneMapped: false, fog: false }); q.mesh = new T3.Mesh(QUAD, m); k3.look.clean(q.mesh); flat(m, q.U, true); q.mesh.layers.set(1); q.mesh.frustumCulled = false; q.mesh.raycast = () => {}; d.mesh.add(q.mesh);
+  if (casts) { const s = q.shade = new T3.Mesh(QUAD, new T3.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); s.customDepthMaterial = flat(new T3.MeshDepthMaterial({ depthPacking: T3.RGBADepthPacking, map: q.tex, alphaTest: .5 }), q.U, false); flat(s.material, q.U, false); s.castShadow = true; s.frustumCulled = false; s.raycast = () => {}; d.mesh.add(s); }
+}
+Sheet.prototype.start = function (k) { const q = this; if (q.q !== k) { q.q = k; q.c.width = Math.ceil((X1 - X0) * k); q.c.height = Math.ceil((Y1 - Y0) * k); q.tex.dispose(); } const g = q.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, q.c.width, q.c.height); g.setTransform(k, 0, 0, k, -X0 * k, -Y0 * k); return g; };
+Doll.prototype.draw = function (dt, t, still, snap) {
+  const d = this, g = d.j, cam = d.R.camera, st = d.state, C = d.cur, girl = G.girl; if (!girl) return;
+  /* the upright page through her feet, facing the camera; and the scale of it */
+  d.mesh.updateWorldMatrix(true, true); const free = !!st.quat, O = d.uO.value.setFromMatrixPosition((free ? g.hips : d.mesh).matrixWorld), eye = _a.setFromMatrixPosition(cam.matrixWorld), sc = d.mesh.matrixWorld.getMaxScaleOnAxis() / u, dist = free ? O.distanceTo(eye) || 1e-3 : Math.hypot(eye.x - O.x, eye.z - O.z, eye.y - O.y - 500 * sc), up = _u.set(0, 1, 0); let lift = 1;
+  if (free) { _n.copy(eye).sub(O).divideScalar(dist); up.transformDirection(cam.matrixWorld); _f.crossVectors(up, _n).normalize(); up.crossVectors(_n, _f); _m1.copy(O); O.addScaledVector(up, -(FLOOR - 375) * sc); } else { _n.set(eye.x - O.x, 0, eye.z - O.z); const f = _n.length() || 1e-3; _n.divideScalar(f); _f.set(_n.z, 0, -_n.x); lift = clamp(f / dist, .7, 1); _m1.copy(O); _m1.y += 500 * sc; }
+  const page = _a.x * _n.x + _a.y * _n.y + _a.z * _n.z - O.dot(_n); d.uX.value.copy(_f).multiplyScalar(sc); d.uY.value.copy(up).multiplyScalar(sc / lift);
+  _b.set(0, 0, 1).transformDirection(d.mesh.matrixWorld); const zn = _b.dot(_n); _b.set(1, 0, 0).transformDirection(d.mesh.matrixWorld); const turn = Math.atan2(-_b.dot(_n), zn);
+  /* a joint, along the line of sight on to the page: [across, down, how much nearer than she is] */
+  const on = o3 => { _c.setFromMatrixPosition(o3.matrixWorld).sub(eye); const away = -_c.dot(_n), k = page / Math.max(.05, away); _c.multiplyScalar(k).add(eye).sub(O); return [_c.dot(_f) / sc, FLOOR - _c.dot(up) / sc * lift, (page - away) / sc]; };
+  const J = d.J = { turn, back: Math.cos(turn) < -.35, arm: {}, leg: {}, hs: girl.HEAD, sit: C.sit || 0, ground: !(C.sit > .2) && !st.air && !st.run && !free, free, swing: -d.sw.value.x * 9 }, m = Math.cos(turn) < 0 ? -1 : 1, reach = st.reach || {}, hands = st.hands || {};
+  J.hip = on(g.hips); J.neck = on(d.head); J.head = J.neck; J.neck = [lerp(J.hip[0], J.head[0], 295 / 312), lerp(J.hip[1], J.head[1], 295 / 312), J.head[2]]; girl.tidy(J); if (free) J.hip = girl.seat(J); let handZ = -1e9, kneeZ = -1e9, hand = null, knee = null;
+  for (const s of ['L', 'R']) {
+    const A = g.arm[s], L = g.leg[s], a = [on(A.up), on(A.fo), on(d.grip[s])], w = C['r' + s] || 0; const how = hands[s] || (w > .5 ? 'hold' : st.cheer ? 'up' : a[2][1] < a[1][1] - 26 ? 'up' : 'rest');
+    if (how !== 'rest') { const hx = a[2][0] - a[1][0], hy = a[2][1] - a[1][1], h = Math.hypot(hx, hy) || 1, b = Math.min(30, h * .4); a[2] = [a[2][0] - hx / h * b, a[2][1] - hy / h * b, a[2][2]]; }
+    J.arm[s] = { p: a, z: a[2][2] - J.neck[2] + (a[0][2] - J.neck[2]) * .5, k: A.k * m, how, front: a[2][2] - J.neck[2] > 70 }; if (J.arm[s].front && a[2][2] > handZ) { handZ = a[2][2]; hand = d.grip[s]; }
+    const l = [on(L.th), on(L.sh), on(L.an)]; if (free) { const h = J.T(L.k * m * 44, 470); for (const q of [l[1], l[2]]) { q[0] += (h[0] - l[0][0]) * .5; q[1] += (h[1] - l[0][1]) * .5; } l[0][0] = h[0]; l[0][1] = h[1]; } J.leg[s] = { p: l, z: l[0][2] + l[1][2] * .4, k: L.k * m }; if (l[1][2] > kneeZ) { kneeZ = l[1][2]; knee = L.sh; }
+  }
+  J.apart = C.sit > .4 && kneeZ > 60 && !J.back;
+  /* near things count as near */
+  const near = (q, o3, by) => { const P = q.U.uP.value.setFromMatrixPosition(o3.matrixWorld); P.x += _n.x * by * sc; P.z += _n.z * by * sc; }; near(d.sheets.body, d.mesh, C.sit > .4 ? 62 : 12); d.sheets.body.U.uP.value.copy(_m1).addScaledVector(_n, (C.sit > .4 ? 62 : 12) * sc); if (hand) near(d.sheets.arms || (d.sheets.arms = new Sheet(d, 3)), hand, 12); if (J.apart) near(d.sheets.legs || (d.sheets.legs = new Sheet(d, 2)), knee, 46);
+  for (const k in d.sheets) { const q = d.sheets[k]; if (!q) continue; q.mesh.visible = k === 'body' || (k === 'arms' ? !!hand : J.apart); q.mesh.renderOrder = 1000 - dist + q.rank * .01; }
+  /* is it time for another drawing? On twos when she only breathes, on ones when she moves */
+  const key = Math.round(turn * 12); let mv = 0; if (d.was) { const W = d.was, D = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]); mv = Math.max(D(J.head, W.head), D(J.arm.L.p[2], W.arm.L.p[2]), D(J.arm.R.p[2], W.arm.R.p[2]), D(J.leg.L.p[2], W.leg.L.p[2]), D(J.leg.R.p[2], W.leg.R.p[2])); }
+  const [wear, extra, wkey] = girl.fit(d.who, st), hY = turn + C.hy, back = Math.cos(hY) < -.3, expr = d.act && d.act.told ? d.face_ : st.expr || (st.cheer ? 'joy' : 'smile'), f = girl.look(expr, t, d.who, !still), fk = [wkey, expr, f.blink ? 1 : 0, back, st.medal, st.badge, st.bib, key, J.apart, !!hand].join();
+  const px = k3.renderer.domElement.height / (2 * Math.tan(cam.fov * PI / 360) * dist) * sc * (cam.zoom || 1), want = clamp(px * 1.05, STEP[0], 1); let q = d.q || 0; if (!q || want > q * 1.12 || want < q * .6) q = STEP.find(s => s >= want) || 1;
+  const since = t - (d.drawn == null ? -9 : d.drawn), due = snap || d.fk !== fk || d.q !== q || since < 0 || (mv > 5 && since > 1 / 26) || (still && since > 1 / 11) || (!still && mv > .6); if (!due) return;
+  d.drawn = t; d.fk = fk; d.q = q; d.was = J; const sw = d.sw.value, face = Object.assign({}, extra, f, { t: clamp(Math.sin(hY) * 1.15, -1, 1) * (Math.cos(hY) < 0 ? .95 : 1), behind: back, tilt: -(C.hz || 0) - C.roll * .4, bob: C.hx * 14, gy: clamp(C.hx * 1.1, -.8, .9), gx: st.gaze || 0, wob: still ? t * (free ? 1.1 : .55) : 0, sway: clamp((sw.x * _n.z) * 26, -70, 70) + (still ? Math.sin(t * 1.5 + (d.who === 'f' ? 2 : 0)) * 4 : 0), pony: Math.sin(hY) > 0 ? -1 : 1, long: extra.short || 1.2, over: girl.over({ bib: st.bib !== false && !st.colors && !st.base && st.outfit === 'run', medal: st.medal, badge: st.badge }) }, st.face);
+  const put = (n, part) => { const S = d.sheets[n]; girl.paint(S.start(q), d.who, J, face, wear, part); S.tex.needsUpdate = true; }; put('body', 'body'); if (J.apart) put('legs', 'legs'); if (hand) put('arms', 'arms');
 };
 /* where every joint should be for what she is doing, and a step towards it */
-const T = { hipY: 0, lean: 0, roll: 0, yaw: 0, tail: 0, hx: 0, hy: 0, hz: 0, aL: [0, 0, 0, 0], aR: [0, 0, 0, 0], lL: [0, 0], lR: [0, 0], bob: 0 };
+const T = { hipY: 0, lean: 0, roll: 0, yaw: 0, tail: 0, hx: 0, hy: 0, hz: 0, aL: [0, 0, 0, 0], aR: [0, 0, 0, 0], lL: [0, 0], lR: [0, 0], bob: 0, sit: 0 };
 /* what hangs, hangs behind: hair, coat tails and skirts are carried along by a soft spring, so that they arrive after she does, go a little
    past, and settle */
 const _w = new T3.Vector3(), clampv = v => Math.max(-3.2, Math.min(3.2, v));
 Doll.prototype.follow = function (dt, still) {
-  const d = this, g = d.j, sw = d.sw.value; sw.w = still; d.head.updateWorldMatrix(true, false); d.head.getWorldPosition(_w); const s = d.head.matrixWorld.getMaxScaleOnAxis() || 1; d.size.value = s * .05; const yaw = d.cur.yaw;
+  const d = this, g = d.j, sw = d.sw.value; sw.w = still; d.head.updateWorldMatrix(true, false); d.head.getWorldPosition(_w); const s = d.head.matrixWorld.getMaxScaleOnAxis() || 1, yaw = d.cur.yaw;
   if (!d.last || !still || dt <= 0) { d.last = { p: _w.clone(), yaw, vx: 0, vz: 0, vy: 0, h: d.cur.hz, ax: 0, az: 0, ay: 0 }; sw.x = sw.y = sw.z = 0; return; }
   const L = d.last, k = 1 / (Math.max(dt, .008) * s), dx = (_w.x - L.p.x) * k, dy = (_w.y - L.p.y) * k, dz = (_w.z - L.p.z) * k, far = Math.hypot(dx, dy, dz) > 400; let ty = yaw - L.yaw; ty = Math.atan2(Math.sin(ty), Math.cos(ty)) / Math.max(dt, .008); L.p.copy(_w); L.yaw = yaw; const c = Math.cos(yaw), n = Math.sin(yaw);
   const lx = far ? 0 : dx * c - dz * n, lz = far ? 0 : dx * n + dz * c, tx = clampv(-lx * .16 - ty * .35 + d.cur.hz * -9), tz = clampv(-lz * .16 - Math.abs(ty) * .12 - (d.cur.hx + d.cur.lean) * 3), up = far ? 0 : Math.max(-2.4, Math.min(2.4, -dy * .12));
@@ -158,14 +115,14 @@ Doll.prototype.play = function (what) {
   const n = what || (busy ? 'sway' : L[d.turn = ((d.turn == null ? Math.random() * L.length | 0 : d.turn) + 1) % L.length]); d.act = { n, t: 0, told: true }; d.face_ = n === 'giggle' || n === 'dance' || n === 'hop' ? 'joy' : 'grin'; return n;
 };
 Doll.prototype.pose = function (dt, t, snap) {
-  const d = this, g = d.j; if (!g) return; const st = d.state, who = d.who; if (wear(who, st).key !== d.key) d.dress();
+  const d = this, g = d.j; if (!g) return; const st = d.state, who = d.who;
   const still = G.RM || st.still ? 0 : 1, run = !!st.run, cheer = !!st.cheer, air = !!st.air, sit = clamp(st.sit || 0, 0, 1), walk = cheer || sit > .5 ? 0 : run ? 1 : (st.walk || 0), ph = st.phase || 0, dir = st.dir || 1, off = who === 'f' ? 1.4 : 0;
   const leg = p => { if (cheer) return [0, 0]; if (air) return [p === ph ? -.9 : .5, 1.1]; if (run) return [-.9 * Math.sin(p), .3 + Math.max(0, Math.cos(p + .4))]; return [-.5 * Math.sin(p) * walk, .75 * Math.max(0, Math.cos(p)) * walk]; };
   const arm = (p, k) => { if (cheer) return [0, 2.5 + Math.sin(t * 9 + k) * .12 * still, -.3, 0]; if (run) return [.9 * Math.sin(p), .12, -1.4, 0]; return [.5 * Math.sin(p) * walk - .05 + Math.sin(t * 1.1 + k + off) * .03 * still, .1 + .05 * walk, -.12 - .3 * walk, 0]; };
   T.lL = leg(ph); T.lR = leg(ph + Math.PI); T.aL = arm(ph, 1); T.aR = arm(ph + Math.PI, -1);
   T.bob = cheer ? Math.abs(Math.sin(t * 6)) * .45 * still : run || walk > .05 ? Math.abs(Math.sin(ph)) * .3 * walk : Math.sin(t * 1.7 + off) * .05 * still;
-  T.lean = run && !cheer ? .16 : .04 * walk; T.roll = 0; T.hipY = M.HIP; T.tail = 0;
-  if (sit > 0) { const seat = (st.seat == null ? 2.9 : st.seat / d.mesh.scale.x) + .62; T.hipY = lerp(M.HIP, seat, sit); for (const L of [T.lL, T.lR]) { L[0] = lerp(L[0], -1.5, sit); L[1] = lerp(L[1], 1.42 + (st.tuck || 0), sit); } T.tail = -1.36 * sit; T.lean = lerp(T.lean, .05, sit);
+  T.lean = run && !cheer ? .16 : .04 * walk; T.roll = 0; T.hipY = M.HIP; T.sit = sit;
+  if (sit > 0) { const seat = (st.seat == null ? 2.9 : st.seat / d.mesh.scale.x) + .62; T.hipY = lerp(M.HIP, seat, sit); for (const L of [T.lL, T.lR]) { L[0] = lerp(L[0], -1.5, sit); L[1] = lerp(L[1], 1.42 + (st.tuck || 0), sit); } T.lean = lerp(T.lean, .05, sit);
     for (const A of [T.aL, T.aR]) { A[0] = lerp(A[0], -.5, sit); A[1] = lerp(A[1], .16, sit); A[2] = lerp(A[2], -.9, sit); } }
   d.gesture(dt, t, still, walk, sit);
   if (st.lean != null) T.lean = st.lean; if (st.roll != null) T.roll = st.roll;
@@ -176,16 +133,16 @@ Doll.prototype.pose = function (dt, t, snap) {
   const look = st.look || [0, 0]; T.hy = st.yaw != null && !st.look ? 0 : look[0] + (st.yaw != null ? 0 : -dir * (side - .42) * .6); T.hx = look[1] + (cheer ? -.14 : 0) - T.lean * .6; T.hz = Math.sin(t * 1.3 + off * 2) * .035 * still + (st.tilt || 0) + d.tiltk; T.hy += d.glance;
   /* a step towards it */
   let C = d.cur; const rc = st.reach || {}; if (!C || snap) { d.last = null; C = d.cur = JSON.parse(JSON.stringify(T)); C.rL = rc.L ? 1 : 0; C.rR = rc.R ? 1 : 0; }
-  else { const k = 1 - Math.exp(-dt * 16), ky = 1 - Math.exp(-dt * 9); for (const n of ['hipY', 'lean', 'roll', 'tail', 'hx', 'hy', 'hz', 'bob']) C[n] = lerp(C[n], T[n], k); C.yaw += Math.atan2(Math.sin(T.yaw - C.yaw), Math.cos(T.yaw - C.yaw)) * (d.spin ? 1 : ky); C.hips = lerp(C.hips || 0, T.hips, k * .5);
+  else { const k = st.quick ? 1 : 1 - Math.exp(-dt * 16), ky = 1 - Math.exp(-dt * 9); for (const n of ['hipY', 'lean', 'roll', 'sit', 'hx', 'hy', 'hz', 'bob']) C[n] = lerp(C[n], T[n], k); C.yaw += Math.atan2(Math.sin(T.yaw - C.yaw), Math.cos(T.yaw - C.yaw)) * (d.spin ? 1 : ky); C.hips = lerp(C.hips || 0, T.hips, k * .5);
     for (const n of ['aL', 'aR', 'lL', 'lR']) for (let i = 0; i < T[n].length; i++) C[n][i] = lerp(C[n][i] || 0, T[n][i] || 0, k); }
-  d.mesh.rotation.y = C.yaw; g.hips.position.y = C.hipY + C.bob; g.hips.position.x = (C.hips || 0) * .09; g.body.rotation.set(C.lean, 0, C.roll - (C.hips || 0) * .022); d.head.rotation.set(C.hx, C.hy, C.hz + (C.hips || 0) * .02);
-  d.follow(dt, still); const sw = d.sw.value; g.tail.rotation.set(C.tail + sw.y * .055 * (1 - sit), 0, -sw.x * .05 * (1 - sit)); const q = d.squash; g.hips.scale.set(1 - q * .5, 1 + q + Math.sin(t * 1.7 + off) * .004 * still, 1 - q * .5);
+  if (st.quat) d.mesh.quaternion.copy(st.quat); else d.mesh.rotation.y = C.yaw; g.hips.position.y = C.hipY + C.bob; g.hips.position.x = (C.hips || 0) * .09; g.body.rotation.set(C.lean, 0, C.roll - (C.hips || 0) * .022); d.head.rotation.set(C.hx, C.hy, C.hz + (C.hips || 0) * .02);
+  d.follow(dt, still); /* on a low seat her shins are only as long as there is room for */ { const room = Math.max(1.5, C.hipY - M.SOLE); for (const s of ['L', 'R']) g.leg[s].an.position.y = -lerp(M.SHIN, Math.min(M.SHIN, room), C.sit); } const q = d.squash; g.hips.scale.set(1 - q * .5, 1 + q + Math.sin(t * 1.7 + off) * .004 * still, 1 - q * .5);
   for (const s of ['L', 'R']) { const A = g.arm[s], a = C['a' + s], L = g.leg[s], l = C['l' + s]; A.up.rotation.set(a[0], (a[3] || 0) * A.k, a[1] * A.k); A.fo.rotation.set(a[2], 0, 0); L.th.rotation.set(l[0], 0, L.k * (sit > .5 ? .05 : .03)); L.sh.rotation.x = l[1]; }
   for (const s of ['L', 'R']) { const tg = rc[s], w = C['r' + s] = lerp(C['r' + s] || 0, tg ? 1 : 0, 1 - Math.exp(-dt * 10)); if (tg) d.tgt[s].copy(typeof tg === 'function' ? tg() : tg); if (w > .003) d.ik(s, d.tgt[s], w); }
-  d.paint(d.act && d.act.told ? d.face_ : st.expr || (cheer ? 'joy' : 'smile'), still && ((t + off * 1.2) % 3.6) < .12);
+  d.draw(dt, t, still, snap);
 };
 /* send a hand to a place in the room: the upper arm and forearm are turned so the hand lands there, the elbow dropping down and out */
-const _p = new T3.Vector3(), _v = new T3.Vector3(), _u = new T3.Vector3(), _f = new T3.Vector3(), _x = new T3.Vector3(), _y = new T3.Vector3(), _z = new T3.Vector3(), _m = new T3.Matrix4(), _q = new T3.Quaternion();
+const _p = new T3.Vector3(), _v = new T3.Vector3(), _x = new T3.Vector3(), _y = new T3.Vector3(), _z = new T3.Vector3(), _m = new T3.Matrix4(), _q = new T3.Quaternion();
 Doll.prototype.ik = function (s, target, w) {
   const d = this, g = d.j, A = g.arm[s], l1 = M.ELBOW, l2 = M.HAND; g.body.updateWorldMatrix(true, false);
   _p.copy(target); d.R.root.localToWorld(_p); g.body.worldToLocal(_p); _v.copy(_p).sub(A.up.position); const dist = clamp(_v.length(), .7, (l1 + l2) * .998); _v.normalize();
@@ -200,5 +157,7 @@ Doll.prototype.within = function (s, v) {
   const max = (M.ELBOW + M.HAND) * .97 * g.body.getWorldScale(_f).x / root.getWorldScale(_x).x; _v.copy(v).sub(_u); if (_v.length() > max) v.copy(_u).addScaledVector(_v.normalize(), max); return v;
 };
 G.doll = (R, who, o) => new Doll(R, who, o || {});
-G.doll.load = load; G.doll.wear = wear;
+/* where she is to a tap: her own height and width, not the whole sheet of paper */
+Doll.prototype.bounds = function (b) { const d = this, h = d.o.h, k = d.mesh.matrixWorld.getMaxScaleOnAxis() * M.H; d.mesh.getWorldPosition(_a); return b.set(_b.set(_a.x - k * .16, _a.y, _a.z - k * .16), _c.set(_a.x + k * .16, _a.y + k * (d.state.sit > .5 ? .8 : 1), _a.z + k * .16)); };
+G.doll.M = M;
 })();

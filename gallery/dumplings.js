@@ -377,7 +377,7 @@ function splash3(s) { const R = R3, pl = s.to === 'j' ? R.my.PJ : R.my.PF; R.fx.
 function people3(t) {                                                               /* each of them follows her chopsticks with her hand; where her mouth is tells the chopsticks where to bring things */
   const R = R3, my = R.my, v = my.pv || (my.pv = new R.T3.Vector3()), w = my.pw || (my.pw = new R.T3.Vector3());
   for (const who of ['j', 'f']) { const P = my[who]; if (!P || !P.j) continue; const d = who === 'j' ? 1 : -1;
-    P.head.localToWorld(v.set(0, 1.5, 3.2)); R.root.worldToLocal(v); my.mouth[who] = [v.x / U + PX0, FLOOR - v.y / U];
+    P.head.localToWorld(v.set(0, 1.7, 1.5)); R.root.worldToLocal(v); my.mouth[who] = [v.x / U + PX0, FLOOR - v.y / U];
     const T = tip(who, t), f = D.face[who].f; w.set((T.p[0] - PX0) * U, (FLOOR - T.p[1]) * U, ZP + .5);                    /* the tips of her chopsticks */
     P.j.arm[P.hand].up.getWorldPosition(v); R.root.worldToLocal(v); v.y += 1.2; v.x -= d * .6; v.sub(w).normalize(); P.tgt3.copy(w).addScaledVector(v, 3.1);
     P.grip[P.hand].getWorldPosition(v); R.root.worldToLocal(v); const sg = my.sticks[who]; sg.position.copy(v); R.root.localToWorld(v.copy(w)); sg.lookAt(v);

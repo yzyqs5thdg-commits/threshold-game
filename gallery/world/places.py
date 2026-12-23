@@ -875,10 +875,232 @@ def puntacana():
         for j in range(3): c.tube(r, [(sx * .7, j * .25, .35), (sx * 1.3, j * .4, .5), (sx * 1.5, j * .45, 0)], .06, 3)
     put(c, 'puntacana', 'crab', (2.5, -12.8, .35), {'slide': [AX['x'], 2.4, 1.2], 'bob': [.05, 9, 0]})
 
+# ------------------------------------------------------------------ the music house: a record player for a roof, and a horn you could sleep in
+def vinyl():
+    random.seed(41); b = Build(); fy = -5.5; RADII['vinyl'] = 17
+    b.poly(pv('#d8cfd8'), rrect(30, 27, 3), 0, .5); PL, DK = '#a8588c', '#5a2a4c'
+    b.box(sc(PL), 0, 3, .5, 22, 17, 12.6, bev=.3, seg=1); b.box(st(STONED), 0, 3, .5, 22.5, 17.5, 1.6, bev=.15, seg=1); b.box(pl(CREAM), 0, 3, 12.4, 22.8, 17.8, .8, bev=.15, seg=1)
+    # the roof is the player: walnut, a felt mat, the arm resting at the edge of the record, two knobs on the front
+    b.box(pk('#8a4f2c'), 0, 3, 13.2, 24.4, 19.4, 3.4, bev=.5, seg=2); b.box(pk('#a8683c'), 0, 3, 16.5, 23.2, 18.2, .3, bev=.2, seg=1); b.cyl(mt(SILVER), -2.6, 3, 16.7, 8.3, .5, seg=36); b.cyl(pl('#d23b34'), -2.6, 3, 17.1, 8, .2, seg=36)
+    for x, r in ((6.4, 1.15), (9.6, 1.15)):
+        with b.at(x, 3 - 9.7, 14.9, rx=PI / 2): b.cyl(mt(GOLD), 0, 0, 0, r, .7, seg=14); b.box(pl(INK), 0, r * .55, .7, .2, .7, .12)
+    b.cyl(mt(SILVER), 8.4, 8.6, 16.7, 1.9, 1.5, seg=16); b.cyl(mt('#8f949c'), 8.4, 8.6, 18.2, 1.1, .9, seg=14); b.tube(mt(SILVER), [(9.6, 10.6, 18.9), (8.4, 8.6, 18.9), (7.4, 3, 18.9), (3.7, -.4, 18.5)], .38, 7); b.box(pl(INK), 3.3, -.8, 17.9, 1.5, 2.1, .9, rot=-.8, bev=.12, seg=1); b.box(mt('#8f949c'), 9.8, 11, 18.4, 1.7, 1.5, 1.1, rot=-.5, bev=.12, seg=1)
+    # front: a door between two windows, speakers, the name in lights
+    door(b, 0, .5, 4.4, 8, TEAL, y=fy, glass=.5, step=STONE, arch=True)
+    for sx in (-1, 1): window(b, sx * 7.2, 3, 5.2, 5.6, y=fy, frame=CREAM, mull=(1, 0), box=(PINKH, YEL)); awning(b, sx * 7.2, 9.4, 6.2, y=fy, cols=(DK, '#f4a8c0'), out=2.2, drop=1)
+    sign(b, 'LISTENING ROOM', 0, 10.9, y=fy - 1.1, size=1.75, col='#ffe08a', board=DK, frame=GOLD, w=20, glow='bulb')
+    for sx in (-1, 1):
+        with b.at(sx * 11.6, fy - 2.6, .5, rz=sx * -.3):
+            b.box(pk('#5a3422'), 0, 0, 0, 3.6, 3, 6.4, bev=.2, seg=1); b.box(pl('#2a2a33'), 0, -1.52, .4, 3, .12, 5.6)
+            for z, r in ((2, 1.25), (4.7, .85)):
+                with b.at(0, -1.6, z, rx=PI / 2): b.torus(mt(GOLD), 0, 0, 0, r, .14, 18, 5); b.lathe(pl('#4a4a56'), 0, 0, -.1, [(r, .1), (r * .4, -.25)], 16); b.ball(pl('#8a8a96'), 0, 0, -.05, r * .34, sub=1)
+            b.fx('note', 0, -1.8, 6.6)
+    for x, y, rz, cols in ((-5.4, fy - 3.6, .08, (RED, TEAL, YEL)), (5.2, fy - 3.8, -.1, (PINKH, NAVY, LIME))):             # crates of records, to go through
+        with b.at(x, y, .5, rz=rz):
+            for sy in (-1, 1): b.box(pk(WOODL), 0, sy * 1.25, 0, 3.8, .2, 1.9)
+            for sx in (-1, 1): b.box(pk(WOODL), sx * 1.8, 0, 0, .2, 2.6, 1.9)
+            for k in range(8):
+                with b.at(0, -1 + k * .28, .2, rx=.16): b.box(pl((cols + (WHITE, '#e8963a'))[k % 5]), 0, 0, 0, 3.1, .14, 2.9)
+    # a window in each side that is a record, and ordinary ones behind
+    for wall, rz in ((11, PI / 2), (-11, -PI / 2)):
+        with b.at(wall, 3, 0, rz=rz):
+            with b.at(0, -.1, 7, rx=PI / 2): b.cyl(pl('#22222c'), 0, 0, 0, 3.6, .3, seg=26); b.torus(mt(GOLD), 0, 0, .2, 3.6, .22, 26, 5); [b.torus(pl('#4a4a58'), 0, 0, .3, r, .06, 24, 3) for r in (1.9, 2.5, 3.1)]; b.cyl(gw('#ffcf6a'), 0, 0, .3, 1.3, .12, seg=16)
+    with b.at(0, 11.5, 0, rz=PI): [window(b, x, 4, 3.6, 5, shut=TEAL) for x in (-6, 0, 6)]
+    # the horn, up at the back
+    b.tube(mt(GOLD), [(-9, 10.4, 16.6), (-9, 10.6, 20.2), (-8.4, 9.4, 22.6)], .55, 8)
+    with b.at(-8.4, 9.6, 22.4, rx=1.02, rz=.42):
+        b.lathe(mt(GOLD), 0, 0, 0, [(.55, 0), (.8, 1.6), (1.4, 3.6), (2.7, 5.4), (4.7, 6.5), (5.1, 6.6), (4.5, 6.2), (2.4, 4.9), (1, 3)], 20); b.fx('note', 0, 0, 7); b.fx('glow', 0, 0, 6, s=6)
+    lamp(b, 12.4, -11.2, .5, 9); bench(b, -11.4, -10.6, .5, col=PINKH, w=4); pot(b, -3.4, fy - 1.2, .5, .8, flower=PINKH); pot(b, 3.4, fy - 1.2, .5, .8, flower=YEL); cat(b, 9.4, fy - 4.8, .5, '#3a3a44', rz=.4); bush(b, -13.4, 9, .5, .8, '#5fa052', PINKH); bush(b, 13.2, 9.4, .5, .8, '#4a8a48', WHITE)
+    put(b, 'vinyl')
+    r = Build(); r.cyl(pl('#1d1d26'), 0, 0, 0, 7.5, .34, seg=40)                               # the record
+    for k in range(9): r.torus(pl('#454556' if k % 2 else '#33333f'), 0, 0, .34, 3 + k * .5, .07, 40, 3)
+    r.cyl(pl(PINKH), 0, 0, .34, 2.4, .1, seg=24); r.cyl(pl(CREAM), 0, 0, .44, 1.2, .06, seg=18); r.cyl(mt(GOLD), 0, 0, .3, .3, .9, seg=8)
+    for a in (.4, .4 + PI):                                                                  # two bright lines, so that it is seen to turn
+        with r.at(rz=a): r.prism(pl('#8a8aa0'), [(3, .36), (7.2, .36), (7.2, .42), (3, .42)], -.16, .32)
+    r.box(pl(RED), 1.6, 0, .45, .7, .9, .06); put(r, 'vinyl', 'disc', (-2.6, 3, 17.3), {'spin': [AX['z'], -1.1, -3.2], 'lift': ax3((0, 0, 1.2))})
+
+# ------------------------------------------------------------------ the ice rink, on the snowy island
+SNOW, ICE = '#fdfdff', '#c4e6f6'
+def snowpine(b, x, y, z, s=1., lit=False, tiers=4):
+    """A fir with snow lying on it."""
+    b.cyl(M('bark', '#6b4a34'), x, y, z, .5 * s, 1.6 * s, seg=7)
+    for k in range(tiers):
+        r, h = (3.3 - k * .72) * s, (2.7 - k * .22) * s; zz = z + (1.2 + k * 1.75) * s
+        b.lathe(lf('#2f7a55' if k % 2 else '#286a4b'), x, y, zz, [(r, 0), (r * .92, .3 * s), (.2 * s, h)], 11, a0=k * .4); b.lathe(pl(SNOW), x, y, zz + .42 * s, [(r * .8, .1 * s), (r * .66, .5 * s), (.12 * s, h * .96)], 9, a0=k * .7)
+        if lit:
+            for i in range(9 - k * 2): a = i * TAU / (9 - k * 2) + k; b.ball(bu(LIGHTS[(i + k) % 5]), x + math.cos(a) * r * .95, y + math.sin(a) * r * .95, zz + .28 * s, .3 * s ** .5, sub=1)
+    return z + (1.2 + (tiers - 1) * 1.75 + 2.04) * s
+
+def snowman(b, x, y, z=0, s=1., scarf=RED, rz=0.):
+    with b.at(x, y, z, rz=rz, s=s):
+        b.ball(pl(SNOW), 0, 0, 1.3, 1.5, .92); b.ball(pl(SNOW), 0, 0, 3.3, 1.08); b.ball(pl(SNOW), 0, 0, 4.9, .82)
+        for sx in (-1, 1): b.ball(pl(INK), sx * .28, -.72, 5.1, .11, sub=1); b.tube(pk(WOODD), [(sx * .95, 0, 3.5), (sx * 2.1, -.1, 4.3), (sx * 2.5, -.3, 4.9)], .09, 4, joint=False)
+        with b.at(0, -.78, 4.85, rx=PI / 2): b.lathe(pl('#f08a2a'), 0, 0, 0, [(.16, 0), (0, 1.1)], 7)
+        b.torus(pl(scarf), 0, 0, 4.15, .72, .24, 14, 6); b.box(pl(scarf), .5, -.8, 2.9, .45, .2, 1.3, rot=.2)
+        for zz in (2.8, 3.4): b.ball(pl(INK), 0, -1.05, zz, .11, sub=1)
+        b.cyl(pl(INK), 0, 0, 5.5, 1, .14, seg=12); b.cyl(pl(INK), 0, 0, 5.6, .62, 1.1, seg=12); b.cyl(pl(scarf), 0, 0, 5.62, .65, .26, seg=12)
+
+def snowroof(b, x, y, z, w, d, h, over=1.1):
+    """Snow on a pitched roof, thick at the eaves, with icicles."""
+    b.gable(pl(SNOW), pl(SNOW), x, y, z, w, d, h, over=over, t=1., ridge='x')
+    for k in range(int(w / 1.5)): xx = x - w / 2 + k * 1.5 + .5; b.lathe(cl('#cfeaf6'), xx, y - d / 2 - over + .2, z - .9 - (k * 7 % 4) * .22, [(0, 0), (.17, .7 + (k * 7 % 4) * .2)], 5)
+
+def winter():
+    random.seed(43); b = Build(); RADII['winter'] = 21; w, d, cy = 29, 17, -5
+    b.poly(pl('#f1f6fc'), rrect(41, 34, 6), 0, .5); b.poly(pl('#b8dcee'), [(x, y + cy) for x, y in rrect(w + 1.4, d + 1.4, 8.4, 7)], .4, .3); b.poly(M('ice', ICE), [(x, y + cy) for x, y in rrect(w, d, 8, 7)], .6, .16)
+    rim = [(x, y + cy) for x, y in rrect(w + 1, d + 1, 8.2, 7)]; rim.append(rim[0])
+    for i, (p, q) in enumerate(zip(rim, rim[1:])):                                          # boards all round, open at the front
+        if abs((p[0] + q[0]) / 2) < 3.4 and p[1] < cy and q[1] < cy: continue
+        L = math.hypot(q[0] - p[0], q[1] - p[1])
+        for k in range(max(1, round(L / 3))):
+            n = max(1, round(L / 3)); t = (k + .5) / n; x, y = p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t
+            if abs(x) < 3.6 and y < cy: continue
+            a = math.atan2(q[1] - p[1], q[0] - p[0]); b.box(pl(WHITE), x, y, .5, L / n + .1, .4, 1.5, rot=a); b.box(pl(RED if (i + k) % 2 else TEAL), x, y, 1.9, L / n + .1, .6, .35, rot=a)
+    r = random.Random(4)
+    for k in range(9):                                                                       # what the skates have written
+        x, y, R0, a = r.uniform(-8, 8), cy + r.uniform(-4, 4), r.uniform(1.6, 4), r.uniform(0, TAU); b.tube(pl(WHITE), [(x + math.cos(a + q * .3) * R0, y + math.sin(a + q * .3) * R0 * .7, .79) for q in range(12)], .07, 3, joint=False)
+    # the skate house
+    with b.at(-10.6, 10.4):
+        for k in range(8): b.box(pk('#9a6238' if k % 2 else '#8a5530'), 0, 0, .5 + k * .95, 14, 8.6, .98, bev=.2, seg=1)
+        snowroof(b, 0, 0, 8.1, 14, 8.6, 5.2); door(b, 3.7, .5, 3.4, 6.2, RED, y=-4.3, glass=.4, step=SNOW); window(b, -2.6, 2.7, 5.4, 3.9, y=-4.3, frame=WHITE, mull=(2, 0)); b.box(pl(SNOW), -2.6, -4.9, 2.3, 6, .9, .5, bev=.2, seg=1)
+        sign(b, 'ICE RINK', -.6, 8.6, y=-5, size=2.1, col=WHITE, board='#2f6fa8', frame=WHITE, w=12.6); chimney(b, -4.6, 1.8, 9.4, 5, w=1.9)
+        for k in range(3):
+            with b.at(-5.6 + k * 1.5, -4.75, 1.2): b.tube(pl(WHITE), [(0, 0, 1.7), (0, 0, .5), (.7, 0, .3)], .32, 5); b.box(mt(SILVER), .3, 0, -.15, 1.5, .1, .18)
+    # the tree
+    top = snowpine(b, 10.8, 9.6, .5, 2.15, lit=True, tiers=5)
+    b.prism(gw('#ffd84a'), [(10.8 + math.sin(i * PI / 5) * (1.8 if i % 2 == 0 else .76), top + .8 + math.cos(i * PI / 5) * (1.8 if i % 2 == 0 else .76)) for i in range(10)], 9.3, .6); b.fx('glow', 10.8, 9, top + .8, s=9)
+    for x, y, c, s in ((7.2, 6.4, RED, 1.5), (9.6, 5.8, TEAL, 1.9), (13.4, 6.2, YEL, 1.4), (15, 8, PINKH, 1.7)): b.box(pl(c), x, y, .5, s, s, s, rot=x, bev=.08, seg=1); b.box(pl(WHITE), x, y, .5, s + .06, .3, s + .06, rot=x); b.box(pl(WHITE), x, y, .5, .3, s + .06, s + .06, rot=x)
+    # lights on posts over the ice
+    P4 = [(-16, cy - 8.4), (-16, cy + 8.6), (16, cy + 8.6), (16, cy - 8.4)]
+    for x, y in P4: b.tube(pk('#7a4a30'), [(x, y, .5), (x, y, 10)], .22, 6, joint=False); b.ball(gw('#ffe9a6'), x, y, 10.3, .6, sub=1)
+    for i, (p, q) in enumerate(((0, 1), (1, 2), (2, 3), (0, 2), (1, 3))): lights(b, (*P4[p], 10), (*P4[q], 10), 13 if i > 1 else 8, 2.2 if i > 2 else 1.4)
+    # cocoa, from a barrow
+    with b.at(16.6, cy - 9.4, .5, rz=-.35):
+        b.box(pk('#c2453c'), 0, 0, 1.4, 5, 2.8, 2.2, bev=.15, seg=1); b.box(pl(CREAM), 0, 0, 3.6, 5.6, 3.3, .3, bev=.1, seg=1); [b.tube(pk(WOODD), [(sx * 2.4, .9, 3.8), (sx * 2.4, .9, 7.2)], .14, 5, joint=False) for sx in (-1, 1)]; awning(b, 0, 7.6, 5.6, y=1.1, cols=(RED, WHITE), out=3.2, drop=.9); b.box(pl(SNOW), 0, .3, 7.5, 5.8, 1.8, .5, bev=.2, seg=1)
+        for sx in (-1, 1):
+            with b.at(sx * 1.7, -1.6, 1.1, rx=PI / 2): b.torus(pk(WOODD), 0, 0, 0, 1, .16, 14, 5)
+        b.lathe(mt('#d08a4a'), -1.2, 0, 3.9, [(.8, 0), (1, .5), (.95, 1.5), (.3, 2.1), (0, 2.3)], 12); b.fx('steam', -1.2, 0, 6.2); [(b.cyl(pl(PINKH if k % 2 else WHITE), .5 + k * .75, -.6, 3.9, .3, .7, seg=8)) for k in range(3)]
+    snowman(b, -17.6, cy - 9.8, .5, .95, RED, .3); bench(b, -9, -15.6, .5, rz=PI, col=RED, w=5); bench(b, 9, -15.6, .5, rz=PI, col=RED, w=5)
+    for sx in (-1, 1):                                                                       # candy canes where you step on
+        pts = [(sx * 3.9, cy - 9.2, .5 + q * .8) for q in range(7)] + [(sx * (3.9 - 1 + math.cos(a)), cy - 9.2, 5.3 + math.sin(a)) for a in (k * PI / 5 for k in range(1, 6))]
+        for i, (p, q) in enumerate(zip(pts, pts[1:])): b.tube(pl(RED if i % 2 else WHITE), [p, q], .36, 7)
+    snowpine(b, -18.4, 4.6, .4, 1.1); snowpine(b, 18.6, 3.4, .4, 1.25); snowpine(b, -1.6, 14.4, .4, 1.3)
+    put(b, 'winter')
+
+def penguin(b, scarf):
+    b.ball(pl('#2c3350'), 0, 0, 1.5, 1, 1.35); b.ball(pl(WHITE), .34, 0, 1.35, .78, 1.34); b.ball(pl('#2c3350'), .1, 0, 2.9, .78); b.ball(pl(WHITE), .42, 0, 2.86, .52, 1)
+    for sy in (-1, 1): b.ball(pl(INK), .82, sy * .26, 3.05, .1, sub=1); b.ball(pl('#f29a3a'), .35, sy * .45, .22, .42, .45, sub=1, sx=1.4); b.ball(pl('#2c3350'), -.1, sy * 1.12, 1.7, .3, 2.2, sub=1); b.box(mt(SILVER), .35, sy * .45, -.12, 1.5, .1, .2)
+    with b.at(.82, 0, 2.82, ry=PI / 2): b.lathe(pl('#f29a3a'), 0, 0, 0, [(.2, 0), (0, .55)], 6)
+    b.torus(pl(scarf), .06, 0, 2.3, .72, .2, 14, 6); b.box(pl(scarf), -.9, .3, 1.9, 1, .4, .16)
+
+# ------------------------------------------------------------------ the snow globes: a round shop with the city in the glass on top
+def globes():
+    random.seed(47); b = Build(); RADII['globes'] = 17
+    b.poly(pl('#f1f6fc'), rrect(31, 29, 8, 6), 0, .5); C, y0 = '#c2394c', 2.5
+    b.lathe(sc(C), 0, y0, .5, [(10.4, 0), (10.4, 8.4)], 28); b.lathe(st(STONED), 0, y0, .5, [(10.8, 0), (10.8, 1.4), (10.4, 1.5)], 28); b.lathe(mt(GOLD), 0, y0, 8.7, [(10.5, 0), (11.4, .5), (11.4, 1.3), (10.2, 1.7), (9.4, 1.9)], 32); b.lathe(pl(SNOW), 0, y0, 9.9, [(11.2, 0), (10.9, .6), (9.2, .9)], 30)
+    for a in (-1.05, -.52, .52, 1.05, 1.9, 2.6, 3.4, 4.2):
+        with b.at(math.sin(a) * 10.35, y0 - math.cos(a) * 10.35, 0, rz=a): window(b, 0, 3, 3.4, 4.4, frame=WHITE, arch=True); b.box(pl(SNOW), 0, -.7, 2.4, 4, .8, .5, bev=.2, seg=1)
+    door(b, 0, .5, 3.8, 6.4, GREEND, y=y0 - 10.4, glass=.5, step=SNOW, arch=True); b.box(sc(C), 0, y0 - 9.8, .5, 5.4, 1.2, 8.2)
+    door(b, 0, .5, 3.8, 6.4, GREEND, y=y0 - 10.5, glass=.5, step=SNOW, arch=True); sign(b, 'SNOW GLOBES', 0, 8.2, y=y0 - 11.5, size=1.9, col=WHITE, board=GREEND, frame=GOLD, w=16.4)
+    # New York, in the glass
+    zc = 19.6; b.lathe(pl(SNOW), 0, y0, 11, [(8.4, 0), (8.3, 1.4), (5, 2.5), (0, 2.8)], 26)
+    for x, y, w, h, c in ((-4.6, 1, 2.2, 6, '#7a8ab8'), (-2.4, 2.6, 2.2, 8.4, '#c88a5a'), (3.2, 2, 2.4, 7.2, '#5f9c9c'), (5.2, 0, 2, 4.6, '#c86a7a'), (-5.6, -1.8, 1.7, 3.6, '#d8a85a'), (2, 3.6, 2, 9, '#8a6aa8')):
+        b.box(pl(c), x, y0 + y, 12.6, w, w, h); b.box(pl(SNOW), x, y0 + y, 12.6 + h, w + .1, w + .1, .35)
+        for k in range(int(h / 1.1)):
+            for i in (-1, 1): b.box(gw('#ffe39a'), x + i * w * .24, y0 + y - w / 2 - .03, 13.2 + k * 1.1, w * .24, .08, .6)
+    for w, z, h in ((2.8, 12.6, 6.6), (2, 19.2, 2.4), (1.3, 21.6, 1.3)): b.box(pl('#e6dcc8'), .2, y0 - .2, z, w, w, h)
+    for k in range(6): [b.box(gw('#ffe39a'), .2 + i * .8, y0 - 1.65, 13.6 + k * 1, .4, .08, .6) for i in (-1, 0, 1)]
+    b.tube(mt(SILVER), [(.2, y0 - .2, 22.9), (.2, y0 - .2, 26)], .14, 5); b.ball(gw('#ff6a5a'), .2, y0 - .2, 26.1, .28, sub=1); snowpine(b, -2.9, y0 - 4, 12.6, .62, lit=True); snowpine(b, 3.6, y0 - 3.4, 12.7, .5)
+    b.ball(cl('#e2f4fc'), 0, y0, zc, 9.5, sub=4); b.fx('snow', 0, y0, 26.4, r=.5); b.fx('glow', 0, y0, 17, s=14)
+    snowman(b, 9.8, -9.4, .5, .85, TEAL, -.3); lamp(b, -11.6, -10, .5, 9, light='#ffe9a6'); snowpine(b, 13.2, 9.8, .4, 1.1); snowpine(b, -13, 9.4, .4, 1.2)
+    for x, c in ((-6.8, RED), (-4.9, TEAL)):                                                 # a few to take home, on a sledge
+        b.cyl(pl(c), x, -11, 1.2, .85, .5, seg=12); b.ball(cl('#e2f4fc'), x, -11, 2.4, .95, sub=2); b.ball(pl(SNOW), x, -11, 1.8, .7, .4, sub=1); b.lathe(lf('#2f7a55'), x, -11, 1.8, [(.35, 0), (0, 1.1)], 6)
+    b.box(pk(WOODL), -5.8, -11, .9, 4.6, 2, .3); [b.tube(pl(RED), [(-8.4, -11 + s * .8, .7), (-3.6, -11 + s * .8, .7), (-3, -11 + s * .8, 1.4)], .13, 4) for s in (-1, 1)]
+    put(b, 'globes')
+
+# ------------------------------------------------------------------ the dream castle: every pink there is, a slide into the pool, and a mirror ball on the tallest tower
+def dream():
+    random.seed(59); b = Build(); RADII['dream'] = 23; P1, P2, P3, P4, HOT = '#ffd3e2', '#ffb6d2', '#f98fbb', '#f05c9c', '#e0307c'; GD = mt(GOLD)
+    b.poly(pv('#ffe3ee'), rrect(48, 36, 7, 5), 0, .5); fy = -2
+    heart = lambda r, n=20: [(r * .95 * math.sin(t) ** 3, r * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 16) for t in (i * TAU / n for i in range(n))]
+    def tower(x, y, r, h, col, roof, flag=None, bal=False, n=16):
+        b.lathe(sc(col), x, y, .5, [(r * 1.12, 0), (r * 1.08, 1), (r, 1.6), (r, h)], n); b.lathe(pl(WHITE), x, y, .5 + h, [(r, -.9), (r * 1.2, -.2), (r * 1.2, .5), (r * 1.05, .6)], n); b.lathe(ti(roof), x, y, h + 1, [(r * 1.32, 0), (r * .86, r * 1.1), (r * .42, r * 2.4), (0, r * 3.7)], n); top = h + 1 + r * 3.7
+        b.ball(GD, x, y, top, .34 + r * .05, sub=1); b.tube(GD, [(x, y, top), (x, y, top + 2.4)], .1, 5, joint=False)
+        if flag: b.prism(pl(flag), [(x, top + 2.4), (x, top + 1), (x + 2.2, top + 1.7)], y - .04, .08)
+        for k in range(int(h / 4.6)):
+            for a in (-.75, .1, .9):
+                with b.at(x + math.sin(a) * r, y - math.cos(a) * r, 0, rz=a): z = 2.8 + k * 4.4 + (a > .5) * 1.1; b.box(pl(WHITE), 0, -.06, z, 1.6, .24, 2.2); b.prism(pl(WHITE), arc(0, z + 2.2, .8, 0, PI, 8), -.18, .24); b.box(PANES[0], 0, -.24, z + .25, 1, .1, 1.9); b.prism(PANES[0], arc(0, z + 2.15, .5, 0, PI, 7), -.3, .1)
+        if bal: b.lathe(pl(WHITE), x, y, h * .56, [(r, -.6), (r * 1.45, 0), (r * 1.45, .3), (r, .3)], n); [b.tube(pl(WHITE), [(x + math.cos(a) * r * 1.38, y + math.sin(a) * r * 1.38, h * .56 + .3), (x + math.cos(a) * r * 1.38, y + math.sin(a) * r * 1.38, h * .56 + 1.6)], .09, 4, joint=False) for a in (i * TAU / 18 for i in range(18))]; b.torus(pl(WHITE), x, y, h * .56 + 1.65, r * 1.38, .13, 18, 5)
+        return top
+    b.box(sc(P1), 0, 5, .5, 24, 13, 13, bev=.25, seg=1); b.box(sc(P2), 0, 6, 13.5, 16, 10, 8, bev=.25, seg=1); b.box(pl(WHITE), 0, 5, 13.2, 25, 14, .8, bev=.15, seg=1); b.box(pl(WHITE), 0, 6, 21.2, 17, 11, .8, bev=.15, seg=1); b.gable(ti(HOT), sc(P2), 0, 6, 22, 16, 10, 6, over=.9, t=.5, ridge='x')
+    for k in range(9): b.box(pl(WHITE), -11 + k * 2.75, -1.8, 14, 1.3, .7, 1.2)
+    tower(-13, 0, 3.6, 17, P2, HOT, '#ffe08a', bal=True); tower(13, 0, 3.6, 15, P3, '#8a5ac8', TEALL, bal=True); tower(-8.6, 9, 3, 25, P1, P4, WHITE); high = tower(7.4, 9, 3.3, 30, P2, HOT, None); tower(-16.4, 9, 2.3, 11, P3, '#8a5ac8', YEL); tower(16.8, 9.6, 2.3, 11, P1, HOT, YEL)
+    # front: a door you could ride through, a heart of glass above it, windows with balconies
+    b.prism(pl(WHITE), [(-3.3, .5), (3.3, .5)] + arc(0, 6, 3.3, 0, PI, 12), fy + .1, .7); b.prism(pl(HOT), [(-2.6, .5), (2.6, .5)] + arc(0, 6, 2.6, 0, PI, 12), fy - .2, .5); b.box(GD, 0, fy - .3, .5, .16, .2, 8); [b.ball(GD, sx * .5, fy - .4, 4, .26, sub=1) for sx in (-1, 1)]; [b.box(pl(P4), sx * 1.35, fy - .32, z, 1.6, .16, 2.4) for sx in (-1, 1) for z in (1.1, 4.2)]
+    b.prism(pl(WHITE), [(x, z + 17.4) for x, z in heart(3.3)], .75, .4); b.prism(gw('#ff7ab4'), [(x, z + 17.4) for x, z in heart(2.6)], .5, .4); b.fx('glow', 0, 0, 17.4, s=12, c=[1, .5, .75])
+    for sx in (-1, 1): window(b, sx * 7, 3, 3.2, 4.4, y=fy, frame=WHITE, arch=True, box=(PINKH, WHITE)); window(b, sx * 7, 9, 2.6, 2.8, y=fy, frame=WHITE); window(b, sx * 5.6, 15.6, 2.2, 3.2, y=1, frame=WHITE, arch=True); awning(b, sx * 7, 8.6, 4.2, y=fy, cols=(P4, WHITE), out=1.7, drop=.8)
+    sign(b, 'THE DREAM CASTLE', 0, 10.6, y=fy - .9, size=1.7, col=WHITE, board=HOT, frame=GOLD, w=18.4, glow='neon'); lights(b, (-12, fy - 1.4, 14.6), (12, fy - 1.4, 14.6), 22, 1.6, cols=(WHITE, '#ffe08a', '#ff9ac8')); steps(b, pl(WHITE), 0, fy - .6, .5, 7.4, 3, .4, .9)
+    # the slide: round the tower and into the pool
+    pts = [(13 + math.cos(a) * 5.2, math.sin(a) * 5.2, 11.6 - k * .52) for k, a in ((k, -.9 + k * .36) for k in range(17))] + [(17.4, -6.4, 2), (17.2, -9, 1.3)]
+    b.tube(pl('#58c4d8'), pts, 1, 8); b.tube(pl(WHITE), [(x, y, z + .95) for x, y, z in pts], .22, 5)
+    b.poly(pl(WHITE), [(x + 15.2, y - 11.4) for x, y in heart(6.6, 28)], .5, .6); b.poly(M('water', '#7fd8ec'), [(x + 15.2, y - 11.4) for x, y in heart(5.8, 28)], .9, .3); b.torus(pl(P4), 13.4, -10.4, 1.4, 1.1, .42, 16, 7); b.tube(pl(P4), [(13.4, -11.5, 1.5), (13.4, -11.9, 3), (13.4, -11.2, 3.6), (13.4, -11.9, 3.7)], .24, 6)
+    # a convertible in the drive, hedges cut into hearts, a fountain with something pink in it
+    with b.at(-15.6, -11, .5, rz=.5):
+        b.box(pl(P4), 0, 0, .7, 7.2, 3.3, 1.4, bev=.5, seg=2); b.box(pl(P4), 2.2, 0, 1.9, 2.8, 3.1, .5, bev=.25, seg=1); b.box(pl(WHITE), -.9, 0, 1.6, 2.9, 2.6, .8, bev=.2, seg=1); [b.box(pl('#fff0f6'), dx, 0, 2, .5, 2.5, 1.2, bev=.15, seg=1) for dx in (-.7, -2.2)]; b.box(cl('#d8f0fa'), .8, 0, 2, .12, 2.7, 1.2); [b.ball(bu('#fff0b8'), 3.6, sy * 1.1, 1.5, .34, sub=1) for sy in (-1, 1)]
+        for dx in (-2.2, 2.2):
+            for sy in (-1, 1):
+                with b.at(dx, sy * 1.6, .8, rx=PI / 2): b.torus(pl(INK), 0, 0, 0, .66, .26, 14, 6); b.cyl(pl(P2), 0, 0, -.14, .42, .28, seg=10)
+    for sx in (-1, 1):
+        b.cyl(pk(WOODD), sx * 5.4, -9.6, .5, .18, 1.6, seg=6); b.prism(lf('#ff9ac0'), [(x + sx * 5.4, z + 4) for x, z in heart(2.1)], -10, .9); b.cyl(pl(WHITE), sx * 5.4, -9.6, .5, .9, .8, seg=12); lamp(b, sx * 9.4, -13.4, .5, 8, col='#e0307c', light='#ffd8ea')
+    b.lathe(pl(WHITE), 0, -11.6, .5, [(2.9, 0), (3.1, .9), (2.7, 1), (2.6, .5)], 20); b.cyl(M('water', '#ffb6d2'), 0, -11.6, .8, 2.6, .5, seg=20); b.lathe(pl(WHITE), 0, -11.6, .9, [(.5, 0), (.3, 2), (1.5, 2.6), (1.4, 2.8), (.2, 2.9), (.2, 3.4)], 14); b.fx('jet', 0, -11.6, 4.4, c=[1, .82, .92]); b.fx('heart', 0, fy - 2, 12)
+    flowers(b, -9, -5.4, .5, 9, 2, (PINKH, WHITE)); flowers(b, 9, -5.4, .5, 9, 2, (PINKH, WHITE)); put(b, 'dream'); m = Build()
+    m.ball(mt('#e8ecf4'), 0, 0, 0, 2.3, sub=3)
+    for i in range(7):
+        for j in range(14): a, e = j * TAU / 14 + i * .2, -1.2 + i * .4; m.box((gw('#ffd8ea'), mt('#ffffff'), bu('#9adcf0'), mt('#f4b8d8'))[(i + j) % 4], math.cos(a) * math.cos(e) * 2.24, math.sin(a) * math.cos(e) * 2.24, math.sin(e) * 2.24 - .2, .42, .42, .42)
+    m.fx('spark', 0, 0, 0, r=.25); m.fx('glow', 0, 0, 0, s=12, c=[1, .7, .9]); put(m, 'dream', 'ball', (7.4, 9, high + 3.6), {'spin': [AX['z'], .9, 3.4], 'lift': ax3((0, 0, 1.5))})
+
+# ------------------------------------------------------------------ the dumpling balloon, on its rope in a meadow
+def dumpling(b, m, z, R, H, n=14):
+    """Round below, drawn up into pleats that turn as they climb, pinched into a knot. (The same one, larger, is in rooms/balloon.py.)"""
+    rows, seg = 18, n * 4; V = []
+    for r in range(rows + 1):
+        u = r / rows; a = u * PI; rad = math.sin(a) ** .72 if u < .5 else math.sin(a) ** .86; zz = -math.cos(a); k = max(0, (u - .4) / .6)
+        for i in range(seg): t = i * TAU / seg + k * k * .9; p = abs(math.sin(t * n / 2 - k * k * .9 * n / 2)) ** .7; q = R * rad * (1 - .15 * k * (1 - p)); V.append((math.cos(t) * q, math.sin(t) * q, z + H * zz * (.94 if zz < 0 else 1) + k * k * k * R * .12 * p))
+    b.raw(m, V, [(r * seg + i, r * seg + (i + 1) % seg, (r + 1) * seg + (i + 1) % seg, (r + 1) * seg + i) for r in range(rows) for i in range(seg)]); s = R / 22; b.lathe(m, 0, 0, z + H - 1.2 * s, [(3.4 * s, 0), (2.2 * s, 1.6 * s), (2.7 * s, 3 * s), (1.6 * s, 4.4 * s), (0, 4.8 * s)], 14)
+
+def balloon():
+    random.seed(53); b = Build(); RADII['balloon'] = 17
+    b.poly(lf('#8fce6a'), rrect(30, 27, 9, 7), -.1, .5); b.cyl(pk('#c8935a'), 0, 3, .3, 6.6, .9, seg=26); b.torus(pl(WHITE), 0, 3, 1.2, 6.5, .22, 26, 5); steps(b, pk('#b57f48'), 0, -5, .3, 4, 2, .45, 1)
+    for i in range(10): a = i * TAU / 10 + .3; x, y = math.cos(a) * 12.2, 1 + math.sin(a) * 11; b.tube(pk(WOODD), [(x, y, .3), (x, y, 2.6)], .16, 5, joint=False)
+    ring = [(math.cos(i * TAU / 10 + .3) * 12.2, 1 + math.sin(i * TAU / 10 + .3) * 11, 2.5) for i in range(11)]
+    for p, q in zip(ring, ring[1:]):
+        if not (abs((p[0] + q[0]) / 2) < 5 and p[1] < 0): bunting(b, p, q, 5, .5, size=1)
+    with b.at(-10, -8.6, .3, rz=.22):                                                         # tickets
+        b.box(pk(RED), 0, 0, 0, 4.6, 4, 6, bev=.15, seg=1); window(b, 0, 2.6, 2.8, 2.4, y=-2, frame=CREAM, mull=(0, 0)); b.pagoda(ti('#2f6f6a'), 0, 0, 6, 5.6, 5, 3, curl=.8, rows=3); lantern(b, -2.6, -2.6, 4.6, .55); lantern(b, 2.6, -2.6, 4.6, .55)
+    with b.at(5.4, -9.8, .3): [b.tube(pk(WOODD), [(sx * 6, 0, 0), (sx * 6, 0, 5)], .2, 5, joint=False) for sx in (-1, 1)]; sign(b, 'DUMPLING BALLOON', 0, 3.4, y=0, size=1.5, col='#ffe08a', board='#b8322c', frame=GOLD, w=15)
+    for x, y in ((-5.2, -1.4), (5.4, -.8), (5.8, 5.6), (-5.6, 6)): b.lathe(pl('#d8b98a'), x, y, 1.1, [(.7, 0), (.95, .5), (.6, 1.3), (.3, 1.5)], 8)
+    flowers(b, 11, 8, .3, 7, 2, (WHITE, YEL)); flowers(b, -11.4, 7.4, .3, 7, 2, (PINKH, WHITE)); bush(b, 12.6, -4, .3, .7, '#5fa052', WHITE); cat(b, -5.6, -9.6, .4, '#e8a85a', rz=.5)
+    put(b, 'balloon'); g = Build(); R0, zc = 9.2, 19.5; skin = pl('#f8e2bd'); dumpling(g, skin, zc, R0, 7.2); f = -R0 * .925
+    for sx in (-1, 1): g.ball(pl('#2b1a20'), sx * 2.8, f, zc - 1, .72, 1.25, sub=2, sy=.5); g.ball(pl(WHITE), sx * 2.8 - .2, f - .36, zc - .6, .22, sub=1); g.ball(pl('#ff9aa8'), sx * 4.9, f * .9, zc - 2.4, 1, .6, sub=2, sy=.4)
+    g.tube(pl('#2b1a20'), [(-1.1, f - .3, zc - 1.8), (-.6, f - .36, zc - 2.3), (0, f - .1, zc - 1.9), (.6, f - .36, zc - 2.3), (1.1, f - .3, zc - 1.8)], .18, 6)
+    g.torus(mt(GOLD), 0, 0, zc - 6.4, 3, .24, 20, 6); g.lathe(pl(RED), 0, 0, zc - 7.5, [(2.3, 0), (2.6, .5), (3, 1.2)], 18)
+    for i in range(10): a, c = i * TAU / 10, (i + 1) * TAU / 10; lights(g, (math.cos(a) * 9.4, math.sin(a) * 9.4, zc - .2), (math.cos(c) * 9.4, math.sin(c) * 9.4, zc - .2), 3, .7, r=.26) if abs((a + c) / 2 - PI * 1.5) > .5 else None
+    for sx in (-1, 1):
+        for sy in (-1, 1): g.tube(pk('#7a5634'), [(sx * 2.7, sy * 2, 4), (sx * 2, sy * 1.8, zc - 7.2)], .1, 5)
+    for k in range(5):
+        for i in range(8):
+            for sy in (-1, 1): g.box(pk(('#c8935a', '#b57f48', '#d8a86c')[(i + k) % 3]), -2.6 + i * .75, sy * 2, 1 + k * .6, .74, .24, .6)
+        for i in range(5):
+            for sx in (-1, 1): g.box(pk(('#c8935a', '#b57f48', '#d8a86c')[(i + k) % 3]), sx * 2.9, -1.6 + i * .8, 1 + k * .6, .24, .78, .6)
+    g.box(pk('#8a5c38'), 0, 0, .8, 5.6, 3.9, .3); [g.tube(pk('#8a5c38'), [(-3, sy * 2, 4.1), (3, sy * 2, 4.1)], .24, 6) for sy in (-1, 1)]; [g.tube(pk('#8a5c38'), [(sx * 3, -2, 4.1), (sx * 3, 2, 4.1)], .24, 6) for sx in (-1, 1)]
+    g.lathe(gw('#ffb03a'), 0, 0, 9.2, [(0, 0), (.5, .3), (.55, .8), (0, 2.6)], 10); g.fx('glow', 0, 0, 10, s=9); g.fx('flame', 0, 0, 9.6)
+    put(g, 'balloon', 'air', (0, 3, .6), {'bob': [.6, .7, 0], 'swing': [AX['y'], .025, .5, 0, 0], 'lift': ax3((0, 0, 4.5))})
+
 def _cone(d, r, h, seg=7):
     """A cone pointing along d, as raw vertices and faces."""
     q = Vector((0, 0, 1)).rotation_difference(d).to_matrix(); v = [tuple(q @ Vector((math.cos(i * TAU / seg) * r, math.sin(i * TAU / seg) * r, 0))) for i in range(seg)] + [tuple(q @ Vector((0, 0, h)))]
     return v, [(i, (i + 1) % seg, seg) for i in range(seg)] + [list(reversed(range(seg)))]
 
 LOT = {'frontdoor': (31, 28), 'rooftop': (28, 25), 'kitchen': (34, 29), 'chai': (33, 27), 'booth': (28, 26), 'tarot': (39, 35), 'road': (34, 32), 'garden': (41, 41), 'un': (40, 32), 'medal': (38, 33), 'city': (41, 28),
-       'table': (35, 31), 'dumplings': (37, 33), 'bar': (32, 29), 'jail': (32, 28), 'bahamas': (37, 30), 'mexico': (39, 32), 'puntacana': (35, 29)}    # how much level ground each place needs
+       'table': (35, 31), 'dumplings': (37, 33), 'bar': (32, 29), 'jail': (32, 28), 'bahamas': (37, 30), 'mexico': (39, 32), 'puntacana': (35, 29),
+       'vinyl': (30, 27), 'balloon': (30, 27), 'winter': (41, 34), 'globes': (31, 29), 'dream': (48, 36)}    # how much level ground each place needs

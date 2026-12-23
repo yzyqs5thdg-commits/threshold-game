@@ -101,6 +101,17 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 @media (max-width: 460px) { .trui.winter .trbar { gap: 6px; flex-wrap: nowrap; padding: 0 8px; } .trui.winter .trbar button { padding: .7em .95em; font-size: 14.5px; white-space: nowrap; } }
 #tskip { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: rgba(20, 10, 24, .55); color: #fff3dc; box-shadow: none; font-size: 15px; padding: 9px 18px; border-radius: 99px; }
 #mapui { transition: opacity .8s ease; }
+#mapsky { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; display: flex; gap: 10px 26px; align-items: center; padding: 11px 20px 9px; border-radius: 26px; background: rgba(251, 246, 232, .94); color: #2c2a3d; box-shadow: 0 6px 24px rgba(28, 39, 72, .28); pointer-events: auto; }
+#mapsky[hidden] { display: none; }
+#mapsky label { display: flex; align-items: center; gap: 8px; } #mapsky svg { width: 22px; height: 22px; fill: none; stroke: #b4552e; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; } #mapsky svg:last-child { stroke: #7a4a9a; }
+#mapsky input { -webkit-appearance: none; appearance: none; display: block; width: 210px; height: 26px; margin: 0; background: none; cursor: grab; touch-action: none; }
+#mapsky input::-webkit-slider-runnable-track { height: 9px; border-radius: 9px; background: var(--rail); box-shadow: inset 0 1px 2px rgba(28, 39, 72, .25); } #mapsky input::-moz-range-track { height: 9px; border-radius: 9px; background: var(--rail); }
+#mapsky input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -7.5px; border-radius: 50%; border: 3px solid #fff; background: var(--bead); box-shadow: 0 2px 7px rgba(28, 39, 72, .4); } #mapsky input::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; background: var(--bead); box-shadow: 0 2px 7px rgba(28, 39, 72, .4); }
+#mapsky input:focus-visible { outline: 2px solid #2f62c0; outline-offset: 2px; border-radius: 14px; }
+#mapday { --rail: linear-gradient(90deg, #f6a9b8, #ffd59a 16%, #8cc8ee 38%, #7cc0ee 64%, #ffc878 82%, #f0745c 93%, #7a5ab4); --bead: radial-gradient(circle at 40% 35%, #fff3b0, #ffb52e); }
+#mapyear { --rail: linear-gradient(90deg, #6fbf5a, #e98a2e 33%, #cfe4f4 66%, #ffb3cd); --bead: color-mix(in srgb, #fff 20%, #d8708a); }
+#mapsky p { display: flex; justify-content: space-between; margin: -1px -9px 0; } #mapsky p button { all: unset; box-sizing: border-box; width: 25%; padding: 2px 0 3px; text-align: center; font-size: 11.5px; cursor: pointer; opacity: .62; border-radius: 8px; } #mapsky p button[aria-pressed=true] { opacity: 1; font-weight: 700; } #mapsky p button:focus-visible { outline: 2px solid #2f62c0; }
+@media (max-width: 640px) { #mapsky { gap: 2px; flex-direction: column; padding: 7px 16px 5px; } #mapsky input { width: min(56vw, 240px); } #mapsky div input { width: min(70vw, 300px); } }
 #title p { margin: 0; font-family: var(--display); font-size: clamp(17px, 2.6vw, 24px); color: var(--title); text-shadow: 0 1px 10px rgba(28, 39, 72, .6); }
 button {
   pointer-events: auto; font-family: var(--ui); font-weight: 700; font-size: 16px; letter-spacing: .02em;
@@ -562,7 +573,11 @@ button[id$="leave"], button.out { font-size: 0; padding: 8px 14px; } button[id$=
 <div id="mapui" hidden>
   <div class="over" id="maphud">
     <p class="pill step" id="mapstep" aria-live="polite">Tap a place on the map to go there.</p>
-    <div class="krow"><button class="small" id="mapsky" type="button" aria-pressed="false" hidden>Night</button><button class="small" id="mapward" type="button">Wardrobe</button><button class="small" id="mapsound" type="button" aria-pressed="true">Sound on</button></div>
+    <div class="krow"><button class="small" id="mapward" type="button">Wardrobe</button><button class="small" id="mapsound" type="button" aria-pressed="true">Sound on</button></div>
+  </div>
+  <div id="mapsky" hidden>
+    <label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 5v4M10 7l2-2 2 2M4 11l2 1.5M20 11l-2 1.5"/></svg><input id="mapday" type="range" min="0" max="1" step=".01" aria-label="Time of day, from sunrise to sunset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 4v5M10 7l2 2 2-2M4 11l2 1.5M20 11l-2 1.5"/></svg></label>
+    <div><input id="mapyear" type="range" min="0" max="3" step=".02" aria-label="Time of year, from summer to spring"><p><button type="button" data-y="0">Summer</button><button type="button" data-y="1">Fall</button><button type="button" data-y="2">Winter</button><button type="button" data-y="3">Spring</button></p></div>
   </div>
 </div>
 
@@ -1330,6 +1345,7 @@ const G = window.G = {
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="world/world-data.js"></script>
 <script src="map3d.js"></script>
+<script src="mapcity.js"></script>
 <script src="look.js"></script>
 <script src="world/rooms.js"></script>
 <script src="people3d.js"></script>
@@ -1338,6 +1354,7 @@ const G = window.G = {
 <script src="toon-cast.js"></script>
 <script src="toon.js"></script>
 <script src="toon-body.js"></script>
+<script src="toon-girl.js"></script>
 <script src="toon-room.js"></script>
 <script src="tarot.js"></script>
 <script src="maggi.js"></script>

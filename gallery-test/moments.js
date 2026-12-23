@@ -12,7 +12,7 @@ const DO = {
     await X.step(50, .05); await shot('4won'); console.log('phase at the end', await T(D + '.T.phase')); },
   city: async (X, shot) => { const p = X.page; await shot('sit'); await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(q => /Next stop/.test(q.textContent) && q.offsetParent); b.click(); }); await X.step(30, .05); await shot('ride'); }
 };
-(async () => { const [out, wh, ...ids] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true }); const X = await open({ size: wh.split('x').map(Number), still: true, touch: false }), p = X.page; await X.dolls();
+(async () => { const [out, wh, ...ids] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true }); const X = await open({ size: wh.split('x').map(Number), still: true, touch: false }), p = X.page;
   /* a long wait in a game is stepped without drawing it: only the last frame is drawn, which is the one that is looked at */
   const step = X.step; X.step = async (n, dt) => { if (n > 2) { await p.evaluate(() => { const L = G.k3.look; L.kept = L.kept || L.render; L.render = () => {}; }); await step(n - 2, dt); await p.evaluate(() => { G.k3.look.render = G.k3.look.kept; }); } await step(Math.min(n, 2), dt); };
   await p.evaluate(() => { G.begin(); G.arrive.set = () => {}; G.k3.look.hand.mode = 0; });

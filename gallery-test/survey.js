@@ -3,7 +3,7 @@
 const { open } = require('./harness.js'), fs = require('fs'), path = require('path');
 (async () => {
   const [out, wh, ...want] = process.argv.slice(2), size = wh.split('x').map(Number); fs.mkdirSync(out, { recursive: true });
-  const X = await open({ scene: 'map', size, touch: size[1] > size[0], still: true }), p = X.page; await X.dolls();
+  const X = await open({ scene: 'map', size, touch: size[1] > size[0], still: true }), p = X.page;
   if (!process.env.HANDS) await p.evaluate(() => { G.arrive.set = () => {}; });                                    // the places as they are, unless HANDS=1 (as they arrive)
   const ids = want.length ? want : await p.evaluate(() => Object.keys(G.scenes));
   for (const id of ids) {

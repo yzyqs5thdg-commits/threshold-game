@@ -72,11 +72,22 @@ for i in list(range(20, 34)) + list(range(19, 8, -1)):
 assert jail, 'no room for the jail'
 jx, jy, ji = jail; junction = gt[ji]; pos['jail'] = (jx, jy)
 
+# ---------------------------------------------------------------- two more places in the free ground between the roads, each on a lane of its own; and, over a footbridge, the snowy island
+pos['vinyl'], pos['balloon'] = (81.0, 86.0), (143.0, 86.0)
+rc, ct = curve(pos['rooftop'], pos['city'], .08, 41), curve(pos['city'], pos['table'], .08, 41)
+near = lambda pts, p: min(range(len(pts)), key=lambda i: math.hypot(pts[i][0] - p[0], pts[i][1] - p[1]))
+hi = near(rc, (112, 86)); fork = rc[hi]                                                 # one crossroads serves both
+SN = (150.0, -35.0, 61.0, 27.0)                                                          # the snowy island: its middle, and how far it reaches each way
+qi = near(ct, (162, 50)); quay, bank0, bank1, square = ct[qi], (162.0, 11.0), (162.0, -14.0), (162.0, -22.0)
+pos['winter'], pos['globes'] = (SN[0] - 28, SN[1]), (SN[0] + 34, SN[1])
+td = curve(pos['table'], pos['dumplings'], .08, 41); mi = near(td, (224, 50)); moat, draw0, draw1 = td[mi], (226.0, 15.0), (226.0, -19.0); DC = (281.0, -37.0, 58.0, 28.0); pos['dream'] = (287.0, -37.0); yard = (244.0, -28.0)   # and the castle's own island, over a drawbridge
+lanes = [(pos['vinyl'], fork), (pos['balloon'], fork), (quay, bank0), (bank1, square), (square, pos['winter']), (square, pos['globes']), (moat, draw0), (draw1, yard), (yard, pos['dream'])]
+
 # ---------------------------------------------------------------- the landscape
 STEP, PAD = 1.6, 24.0
 PC = (474.0, 109.0, 33.0, 36.0)                         # Punta Cana: a third island, out past the other two (its middle, and how far it reaches each way)
 NX0 = len(np.arange(-PAD, 440 + PAD + .01, STEP))      # how wide the grid was before that island: the old land keeps its old hills
-gx = np.arange(-PAD, PC[0] + PC[2] + PAD + .01, STEP); gy = np.arange(-PAD, 220 + PAD + .01, STEP); NX, NY = len(gx), len(gy)
+gx = np.arange(-PAD, PC[0] + PC[2] + PAD + .01, STEP); gy = np.arange(-PAD - 60.8, 220 + PAD + .01, STEP); NX, NY = len(gx), len(gy)
 grass = np.zeros((NY, NX), bool); roadm = np.zeros((NY, NX), bool)
 for j, y in enumerate(gy):
     if not 0 <= y <= 220: continue
@@ -88,12 +99,17 @@ XX, YY = np.meshgrid(gx, gy)
 _a = np.arctan2(YY - PC[1], XX - PC[0]); _w = 1 + .07 * np.sin(3 * _a + 1.2) + .045 * np.sin(5 * _a + .4)
 grass |= (np.abs(XX - PC[0]) / (PC[2] * _w)) ** 3 + (np.abs(YY - PC[1]) / (PC[3] * _w)) ** 3 < 1
 pos['puntacana'] = (PC[0] + .5, PC[1] + 1.0)
+snowy = (np.abs(XX - SN[0]) / (SN[2] * _w)) ** 3 + (np.abs(YY - SN[1]) / (SN[3] * (1 + (_w - 1) * .6))) ** 3; grass |= snowy < 1
+dreamy = (np.abs(XX - DC[0]) / (DC[2] * _w)) ** 3 + (np.abs(YY - DC[1]) / (DC[3] * (1 + (_w - 1) * .6))) ** 3; grass |= dreamy < 1
 lots = np.zeros((NY, NX), bool)
 for pid, (lw, ld) in places.LOT.items():                                                   # every place stands on level ground, with a little to spare
     lots |= (np.abs(XX - pos[pid][0]) < lw / 2 + 3.5) & (np.abs(YY - pos[pid][1]) < ld / 2 + 3.5) & (np.hypot(np.maximum(np.abs(XX - pos[pid][0]) - lw / 2 + 4, 0), np.maximum(np.abs(YY - pos[pid][1]) - ld / 2 + 4, 0)) < 7.5)
 grass |= lots
 _t = np.clip(((XX - jx) * (junction[0] - jx) + (YY - jy) * (junction[1] - jy)) / ((junction[0] - jx) ** 2 + (junction[1] - jy) ** 2), 0, 1)
 roadm |= (np.hypot(XX - jx - _t * (junction[0] - jx), YY - jy - _t * (junction[1] - jy)) < 3.3) | (np.hypot(XX - jx, YY - jy) < 10.5)
+for (ax, ay), (bx, by) in lanes:
+    _t = np.clip(((XX - ax) * (bx - ax) + (YY - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1); roadm |= np.hypot(XX - ax - _t * (bx - ax), YY - ay - _t * (by - ay)) < 3.2
+grass |= roadm
 def nearest(points):
     """For every grid point, the distance to the nearest of some points."""
     P = np.stack([XX.ravel(), YY.ravel()], 1); out = np.empty(len(P))
@@ -123,6 +139,10 @@ patch, fine = smooth_noise(28), smooth_noise(7)
 col = mixc(np.broadcast_to(lin('#74bd58'), (NY, NX, 3)).copy(), lin('#9ccf66'), patch * .8); col = mixc(col, lin('#5fa64e'), fine * .45); col = mixc(col, lin('#b9d77c'), sstep(3, 12, hills) * .55)
 sandc = mixc(np.broadcast_to(lin('#f5e4b6'), (NY, NX, 3)).copy(), lin('#dcc890'), sstep(4.4, 3.5, ZZ)); sandc = mixc(sandc, lin('#1f6a94'), sstep(3.5, -2.0, ZZ) ** .8)
 col = mixc(sandc, col, sstep(4.8, 5.45, ZZ)); col = mixc(col, lin('#ecdcb4') * (.93 + .1 * fine[..., None]), np.clip(blur(roadm.astype(float), 2) * 1.5, 0, 1) * sstep(4.9, 5.4, ZZ)); col = mixc(col, lin('#ffffff'), np.exp(-((ZZ - 3.66) / .2) ** 2) * .55)
+_s = sstep(1.5, 1.05, snowy)                                                              # snow: down to the water, blue in the hollows, and trodden along the lanes
+snowc = mixc(np.broadcast_to(lin('#fbfdff'), (NY, NX, 3)).copy(), lin('#d3e4f4'), fine * .5 + patch * .25); snowc = mixc(snowc, lin('#cfdbe8'), np.clip(blur(roadm.astype(float), 2) * 1.4, 0, 1) * .8); snowc = mixc(snowc, lin('#8cc4dc'), sstep(4.2, 3.2, ZZ)); snowc = mixc(snowc, lin('#1f6a94'), sstep(3.4, -2.0, ZZ) ** .8)
+col = col * (1 - _s[..., None]) + snowc * _s[..., None]
+_s = sstep(1.7, 1.0, dreamy)[..., None] * (np.where(roadm, 1, .0) + sstep(1.0, 1.15, dreamy))[..., None]; col = col * (1 - _s * .75) + col * np.array([1.12, .72, .84]) * _s * .75      # pink sand, pink paving
 me = bpy.data.meshes.new('land'); idx = lambda j, i: j * NX + i
 me.from_pydata(np.stack([XX.ravel(), YY.ravel(), ZZ.ravel()], 1).tolist(), [], [(idx(j, i), idx(j, i + 1), idx(j + 1, i + 1), idx(j + 1, i)) for j in range(NY - 1) for i in range(NX - 1)])
 ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', np.concatenate([col.reshape(-1, 3), np.ones((NX * NY, 1))], 1).ravel()); me.color_attributes.active_color = ca; me.color_attributes.render_color_index = 0
@@ -141,15 +161,20 @@ for n in pos: getattr(places, n)()
 dock = (8 + 424 * .663, 220 - (8 + 204 * .461)); lx, ly = 306.0, 202.0                     # where the pier starts, and the lighthouse's rock
 
 # ---------------------------------------------------------------- roads, the pier and the boat's two crossings, for the page to walk along
-EDGES = ('frontdoor-kitchen kitchen-chai road-rooftop rooftop-garden garden-un medal-city city-table table-dumplings frontdoor-rooftop kitchen-garden rooftop-city un-dumplings '
+EDGES = ('frontdoor-kitchen kitchen-chai road-rooftop rooftop-garden garden-un medal-city frontdoor-rooftop kitchen-garden un-dumplings '
          'road-medal frontdoor-road chai-booth booth-un chai-tarot tarot-garden tarot-un bar-table bar-un garden-bar').split()
 r2 = lambda pts: [[round(x, 2), round(y, 2)] for x, y in pts]
 edges = []
+def split(a, c, node, pts, i): edges.append({'a': a, 'b': node, 'pts': r2(pts[:i + 1])}); edges.append({'a': node, 'b': c, 'pts': r2(pts[i:])})
 for e in EDGES:
     a, c = e.split('-'); pts = curve(pos[a], pos[c], .08); on = [what(x, y)[0] == 'road' for x, y in pts[3:-3]]
     assert sum(on) >= len(on) * .7, f'the road {e} is not where the model has it ({sum(on)}/{len(on)})'
     edges.append({'a': a, 'b': c, 'pts': r2(pts)})
 edges.append({'a': 'garden', 'b': 'jx', 'pts': r2(gt[:ji + 1])}); edges.append({'a': 'jx', 'b': 'table', 'pts': r2(gt[ji:])}); edges.append({'a': 'jail', 'b': 'jx', 'pts': r2([(jx, jy), junction])})
+split('rooftop', 'city', 'fork', rc, hi); split('city', 'table', 'quay', ct, qi)
+for a, c, p, q in (('vinyl', 'fork', pos['vinyl'], fork), ('balloon', 'fork', pos['balloon'], fork), ('winter', 'square', pos['winter'], square), ('globes', 'square', pos['globes'], square)): edges.append({'a': a, 'b': c, 'pts': r2([p, q])})
+edges.append({'a': 'quay', 'b': 'square', 'pts': r2([quay, bank0, bank1, square])})
+split('table', 'dumplings', 'moat', td, mi); edges.append({'a': 'moat', 'b': 'dream', 'pts': r2([moat, draw0, draw1, yard, pos['dream']])})
 start = (dock[0] + 24, dock[1]); rest = (dock[0] + 32.5, dock[1]); pier = (dock[0] + 13, dock[1])
 edges.append({'a': 'un', 'b': 'pier', 'pts': r2([pos['un'], (dock[0] - 6, dock[1]), pier])})
 sea = {}
@@ -171,10 +196,10 @@ for i in range(1, 60):
     if height(x, y) > SEA + 1.4: sea['puntacana'] = {'track': r2(track), 'shore': [round(x + 1.5, 2), round(y, 2)]}; break
 import scenery
 from types import SimpleNamespace
-houses = scenery.build(SimpleNamespace(isle3=PC, pos=pos, height=height, at=at, shore=shore, toroad=toroad, hills=hills, edges=edges, dock=dock, TOP=TOP, SEA=SEA, lighthouse=(lx, ly), junction=junction))
+houses = scenery.build(SimpleNamespace(isle3=PC, snow=SN, bridge=(bank0, bank1), dream=DC, draw=(draw0, draw1), pos=pos, height=height, at=at, shore=shore, toroad=toroad, hills=hills, edges=edges, dock=dock, TOP=TOP, SEA=SEA, lighthouse=(lx, ly), junction=junction))
 for o in tiles: bpy.data.objects.remove(o, do_unlink=True)                                # the stencil has done its work
-data = {'top': TOP, 'sea': SEA, 'size': [440, 220], 'places': {k: [round(v[0], 2), round(v[1], 2)] for k, v in pos.items()}, 'nodes': {'jx': r2([junction])[0], 'pier': r2([pier])[0]},
-        'edges': edges, 'rest': r2([rest])[0], 'crossings': sea, 'lighthouse': [lx, ly], 'radii': places.RADII, 'anims': kit.ANIMS, 'fx': kit.FX}
+data = {'top': TOP, 'sea': SEA, 'size': [440, 220], 'places': {k: [round(v[0], 2), round(v[1], 2)] for k, v in pos.items()}, 'nodes': {'jx': r2([junction])[0], 'pier': r2([pier])[0], 'fork': r2([fork])[0], 'quay': r2([quay])[0], 'square': r2([square])[0], 'moat': r2([moat])[0]},
+        'edges': edges, 'rest': r2([rest])[0], 'snow': list(SN), 'crossings': sea, 'lighthouse': [lx, ly], 'radii': places.RADII, 'anims': kit.ANIMS, 'fx': kit.FX}
 with open(os.path.join(HERE, 'world-data.js'), 'w') as fh:
     fh.write('/* Written by export_world.py: where the places are and the roads between them, in the model\'s millimetres. */\nwindow.WORLD = ' + json.dumps(data, separators=(',', ':')) + ';\n')
 

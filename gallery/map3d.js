@@ -14,7 +14,7 @@ const K = .1, OX = -W.size[0] * K / 2, OZ = W.size[1] * K / 2;                 /
 const V = (x, y, h) => new T3.Vector3(x * K + OX, (h == null ? W.top : h) * K, -y * K + OZ);
 const NODE = Object.assign({}, W.places, W.nodes), isle = id => W.crossings[id], C = hex => new T3.Color(hex).convertSRGBToLinear();
 let renderer = null, scene = null, camera = null, world = null, ready = false, failed = false, active = false, outer = false, usingFlat = false;
-let cur = 'frontdoor', trip = null, hover = null, night = 0, nightGoal = 0, intro = 0, wasIntro = false;
+let cur = 'frontdoor', trip = null, hover = null, night = 0, intro = 0, wasIntro = false;
 const places = {}, mats = new Set(), cam = { th: .0, ph: .86, d: 44, t: new T3.Vector3(0, 0, 0) }, goal = { th: 0, ph: .86, d: 44, t: new T3.Vector3(0, 0, 0) }, home = { th: 0, ph: .86, d: 44, t: new T3.Vector3(0, 0, 0) };
 const ANIM = W.anims || {}, X = { taps: [], named: {}, proxies: [], ocean: null, far: null, deep: null, clouds: [], gulls: [], boat: null, stars: null, dome: null, beam: null, glows: [], hemi: null, sun: null, movers: [], who: {} };
 
@@ -25,7 +25,7 @@ const labels = document.createElement('div'); labels.id = 'm3labels'; labels.hid
 G.cv.after(cv3, labels);
 
 /* games that live at a place: each has its own label there; tapping it walks the two of them over and straight into the game */
-const GAMES = [{ id: 'lake', name: 'Turtle race on the Lake', at: 'garden' }, { id: 'kitchen', name: 'Run the Maggi counter', at: 'kitchen' }, { id: 'vinyl', name: 'The listening room', at: 'rooftop' }, { id: 'winter', name: 'December in New York', at: 'table' }, { id: 'balloon', name: 'The dumpling balloon', at: 'dumplings' }, { id: 'globes', name: 'The snow globes', at: 'city' }, { id: 'cake', name: 'The cake counter', at: 'chai' }, { id: 'flat', name: 'The apartment', at: 'frontdoor' }, { id: 'sneak', name: 'The getaway', at: 'jail' }, { id: 'ring', name: 'The ring', at: 'medal' }, { id: 'reef', name: 'The reef', at: 'mexico' }, { id: 'walk', name: 'The sunset walk', at: 'road' }, { id: 'lib', name: 'The library, then the bar', at: 'tarot' }];
+const GAMES = [{ id: 'lake', name: 'Turtle race on the Lake', at: 'garden' }, { id: 'cake', name: 'The cake counter', at: 'chai' }, { id: 'flat', name: 'The apartment', at: 'frontdoor' }, { id: 'sneak', name: 'The getaway', at: 'jail' }, { id: 'ring', name: 'The ring', at: 'medal' }, { id: 'reef', name: 'The reef', at: 'mexico' }, { id: 'walk', name: 'The sunset walk', at: 'road' }, { id: 'lib', name: 'The library, then the bar', at: 'tarot' }];
 
 /* ------------------------------------------------------------------ roads: the shortest way between two places, walked around the buildings and not through them */
 const adj = {}, plen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
@@ -79,7 +79,22 @@ function creased(geo, deg) {
 /* Paint for the surfaces, worked out from where each point is in the world: grain everywhere, shade gathering towards the ground,
    and courses of brick, roof tiles, planks, paving and thatch where the material calls for them. A material's name says what it is
    ('brick_a85a44'): the part before the underscore picks the paint, and for a few (glass, bulbs, neon, flags) how it behaves. */
-const TIME = { value: 0 }, POP = { value: 1 }, NIGHT = { value: 0 }, GRAIN = { value: null }, LOOKO = { bloom: .16, th: .9, vig: .14, ao: .75, aor: .3 }; let ENV = null;
+const TIME = { value: 0 }, POP = { value: 1 }, NIGHT = { value: 0 }, GRAIN = { value: null }, LOOKO = { bloom: .16, th: .9, vig: .14, ao: .75, aor: .3, ink: 1 }; let ENV = null;
+/* What the year does to the map: `SEASON` is how much of it is summer, fall, winter and spring. The islands across the water stay warm all year, and December's stays white. */
+const FLAT = { value: 0 }, SEASON = { value: new T3.Vector4(1, 0, 0, 0) };
+const YEAR = kind => `uniform vec4 uYear;
+vec3 yearly(vec3 p, vec3 c) { vec3 n = normalize(cross(dFdx(p), dFdy(p))); if (dot(n, cameraPosition - p) < 0.) n = -n; float here = smoothstep(${(330 * K + OX).toFixed(2)}, ${(322 * K + OX).toFixed(2)}, p.x), blot = vn(p.xz * 1.1), fine = vn(p.xz * 7. + p.y * 5.), up = step(GROUND - .02, p.y); vec4 y = uYear * here;
+` + (kind === 'leaf' ? `  float lum = dot(c, vec3(.3, .6, .1)) / .19, green = smoothstep(0., .04, c.g - c.r), fir = smoothstep(.36, .43, c.b / max(c.g, .01)), t = vn(p.xz * .62 + 3.) * .8 + fine * .2; float turn = green * (1. - fir);
+  vec3 fall = mix(mix(vec3(.62, .07, .025), vec3(.86, .24, .03), smoothstep(.2, .45, t)), vec3(.9, .5, .07), smoothstep(.5, .75, t)); vec3 bloom = mix(vec3(.3, .52, .1), mix(vec3(1., .5, .68), vec3(1., .78, .86), fine), smoothstep(.44, .5, vn(p.xz * .55 + 9.)));
+  c = mix(c, fall * (.45 + .6 * lum), y.y * turn); c = mix(c, bloom * (.5 + .5 * lum), y.w * turn); c = mix(c, mix(vec3(.3, .33, .31), vec3(.55, .6, .66), fine) * (.5 + .5 * lum), y.z * turn * .85);
+  vec2 cq = vec2(p.x + p.z * .55, p.y * 1.15 - p.z * .4) * 6.5; float curl = smoothstep(.05, .015, abs(vn(cq) - .5)) * step(.46, vn(cq * .37 + 8.)); c = mix(c, c * .2, curl * .85); c *= mix(.86, 1.1, step(.5, vn(cq * .3 + 2.)));
+` : kind === 'land' || kind === 'grass' ? `  float green = smoothstep(.02, .1, c.g - c.r) * up; vec2 q = p.xz / .13, id = floor(q); float pick = h21(id + 5.), spot = smoothstep(.3, .16, length(fract(q) - (.3 + .4 * vec2(h21(id + 3.1), h21(id + 7.7)))));
+  vec2 tq = p.xz / .5, ti = floor(tq), tf = fract(tq) - vec2(h21(ti + 1.) * .6 + .2, h21(ti + 2.) * .5 + .25); float blade = step(abs(tf.y + .06), .1) * smoothstep(.022, .008, abs(abs(tf.x) - (.1 - tf.y) * .45)) * step(.62, h21(ti + 9.)); c = mix(c, c * .42, blade * green * .8); c *= 1. + green * .16 * (step(.52, vn(vec2(p.x * 1.4 + p.z, p.z * 4.2))) - .5);
+  c = mix(c, c * mix(vec3(1.7, .84, .5), vec3(2.3, .66, .34), blot), y.y * green * .9); c = mix(c, pick > .8 ? vec3(.8, .16, .04) : pick > .62 ? vec3(.9, .44, .06) : vec3(.62, .3, .08), y.y * green * spot * step(.45, pick) * smoothstep(.25, .6, blot + .2));
+  c = mix(c, c * vec3(.86, 1.16, .8), y.w * green); c = mix(c, pick > .9 ? vec3(1., .5, .7) : pick > .8 ? vec3(1.) : vec3(1., .84, .2), y.w * green * spot * step(.7, pick));
+` : '') + `  float lie = smoothstep(.28, .6, n.y + (fine - .5) * .3)${kind === 'land' ? ' * smoothstep(SEALINE + .02, SEALINE + .16, p.y + (blot - .5) * .1) * (1. - .55 * smoothstep(.03, .1, c.r - c.g) * up * (.5 + .5 * fine))' : ' * step(SEALINE, p.y)'};
+  float grown = smoothstep(1. - y.z * 1.15, 1.15 - y.z * 1.15, blot * .6 + fine * .4 + .12)${kind === 'land' ? '' : ` * mix(${kind === 'leaf' ? '.62, .2, smoothstep(.36, .43, c.b / max(c.g, .01))' : '.95, .25, smoothstep(.45, .7, vn(p.xz * 2.3 + p.y))'})`}; return mix(c, mix(vec3(.8, .87, .97), vec3(.97, .98, 1.), smoothstep(.2, .7, blot * .5 + fine * .5)), lie * grown * .96); }
+`;
 const LOOK = { metal: 'Metal', plain: 'Plain', brick: 'Brick', tile: 'Tile', plank: 'Plank', stone: 'Stone', leaf: 'Leaf', land: 'Land', shingle: 'Shingle', stucco: 'Stucco', pave: 'Pave', check: 'Check', thatch: 'Thatch', bark: 'Bark', grass: 'Grass', glass: 'Glass', glassd: 'Glass', curtain: 'Curtain', water: 'Water', sand: 'Stucco' };
 const EMIS = { curtain: 'Curtain', bulb: 'Bulb', neon: 'Neon' };
 const kindOf = m => (m.name === 'land' ? 'land' : m.name.split('_')[0] || 'plain');
@@ -147,28 +162,36 @@ vec3 relief(vec3 vpos, vec3 n, vec3 wp){ float keep = uDet * smoothstep(.09, .02
 function dress(m) {
   const kind = m.userData.kind || (m.userData.kind = kindOf(m)), look = LOOK[kind] || 'Plain', em = EMIS[kind], det = m.userData.det || (m.userData.det = { value: 1 });
   const cloth = kind === 'flag' ? 'transformed.z += sin(transformed.x * .9 - uTime * 5. + modelMatrix[3].x * 3.) * .1 * transformed.x;' : kind === 'hang' ? 'transformed.z += sin(transformed.x * .5 + uTime * 2.4 + modelMatrix[3].x) * .14 * max(0., -transformed.y);' : kind === 'sway' ? 'transformed.z += sin(transformed.x * .55 + uTime * 2.6 + modelMatrix[3].z) * .22;' : kind === 'leaf' ? 'float lw = uTime * 2.3 + dot(position, vec3(.83, .57, .71)) + modelMatrix[3].x * 7.; transformed += uSway * vec3(sin(lw) + .6 * sin(uTime * .9 + modelMatrix[3].x * 3. + position.y * .05), .5 * cos(lw * 1.31), cos(lw * .77));' : '';
+  /* nothing on the map is quite straight: walls lean and roofs dip, a little, and everything that stands together leans together */
+  const wonk = m.userData.year && !/^(land|leaf|flag|hang|sway)$/.test(kind) ? 'vec3 wq = modelMatrix[3].xyz; transformed.xz += transformed.y * vec2(sin(wq.x * 1.9 + wq.z * 2.3), sin(wq.z * 1.7 - wq.x * 2.9)) * .055;' : '';
   m.extensions = { derivatives: true };
-  m.onBeforeCompile = sh => { sh.uniforms.uTime = TIME; sh.uniforms.uNight = NIGHT; sh.uniforms.uGrain = GRAIN; sh.uniforms.uDet = det; sh.uniforms.uSway = m.userData.sway || (m.userData.sway = { value: 0 });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime, uSway;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + cloth).replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\n#define GROUND ' + (W.top * K).toFixed(3) + '\n#define SEALINE ' + ((W.sea + .62) * K).toFixed(4) + '\n' + GLSL).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = look' + look + '(vWp, diffuseColor.rgb);')
+  const year = m.userData.year && !/^(glass|glassd|curtain|bulb|neon|glow|water|clear|beam|lit|flag|hang|sway|ice|metal)$/.test(kind);          /* only what is out on the map knows what month it is */
+  m.onBeforeCompile = sh => { sh.uniforms.uTime = TIME; sh.uniforms.uYear = SEASON; sh.uniforms.uNight = NIGHT; sh.uniforms.uGrain = GRAIN; sh.uniforms.uDet = det; sh.uniforms.uSway = m.userData.sway || (m.userData.sway = { value: 0 });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nuniform float uTime, uSway;').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + cloth + wonk).replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;\n#define GROUND ' + (W.top * K).toFixed(3) + '\n#define SEALINE ' + ((W.sea + .62) * K).toFixed(4) + '\n' + GLSL + (year ? YEAR(kind) : '')).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = ' + (year && kind === 'leaf' ? 'diffuseColor.rgb * mix(.7, 1.04, smoothstep(GROUND + .2, GROUND + 1.1, vWp.y));' : 'look' + look + '(vWp, diffuseColor.rgb);') + (year ? '\ndiffuseColor.rgb = yearly(vWp, diffuseColor.rgb);' : ''))
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * mix(1., lkR, uDet), .06, 1.);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = relief(-vViewPosition, normal, vWp);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (em ? 'totalEmissiveRadiance *= emis' + em + '(vWp);' : '')); };
-  m.customProgramCacheKey = () => 'look' + look + (em || '') + (cloth ? kind : '');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (em ? 'totalEmissiveRadiance *= emis' + em + '(vWp);' : ''));
+    if (m.userData.body) sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = .5;'); };
+  m.customProgramCacheKey = () => 'look' + (m.userData.body ? 'body' : '') + look + (em || '') + (cloth ? kind : '') + (wonk ? 'wonk' : '') + (year ? 'year' + (/^(leaf|land|grass)$/.test(kind) ? kind : '') : '');
 }
 
 /* The sea: it takes its colour from the water and its light from the sky. Looked straight down into it is clear (the sand shows
    through near the shore); looked across, it mirrors the sky; and the sun lies on it in broken pieces, because the surface is
    never still. `solid` is the same water out beyond the sand, where there is nothing under it to see. */
 function seaPaint(solid) {
-  const m = new T3.ShaderMaterial({ transparent: !solid, extensions: { derivatives: true }, uniforms: { uGrain: GRAIN, uTime: TIME, uNight: NIGHT, body: { value: C(0x2f9ec4) }, sunDir: { value: new T3.Vector3(.4, .8, .3) }, solid: { value: solid ? 1 : 0 } },
+  const m = new T3.ShaderMaterial({ transparent: !solid, extensions: { derivatives: true }, uniforms: { uGrain: GRAIN, uTime: TIME, uNight: NIGHT, low: { value: C(0xd1e6f2) }, high: { value: C(0x4c8ce6) }, sunCol: { value: C(0xfff2d1) }, body: { value: C(0x2f9ec4) }, sunDir: { value: new T3.Vector3(.4, .8, .3) }, solid: { value: solid ? 1 : 0 } },
     vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vW; uniform sampler2D uGrain; uniform float uTime, uNight, solid; uniform vec3 body, sunDir;
+    fragmentShader: `varying vec3 vW; uniform sampler2D uGrain; uniform float uTime, uNight, solid; uniform vec3 body, sunDir, low, high, sunCol;
+      float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
       void main() { vec3 v = normalize(cameraPosition - vW); vec2 p = vW.xz; float calm = smoothstep(.2, .02, length(fwidth(p)));
         vec2 a = texture2D(uGrain, p * .23 + uTime * vec2(.012, .008)).rg - .5, b = texture2D(uGrain, p * .61 - uTime * vec2(.02, .014)).rg - .5, c = texture2D(uGrain, p * 1.7 + uTime * vec2(.03, -.024)).rg - .5;
         vec3 n = normalize(vec3((a.x + b.x * .7 + c.x * .45) * 1.2 * calm, 1., (a.y + b.y * .7 + c.y * .45) * 1.2 * calm)); float cs = max(0., dot(n, v)), F = .03 + .97 * pow(1. - cs, 5.); vec3 r = reflect(-v, n); r.y = abs(r.y);
-        vec3 sky = mix(mix(vec3(.82, .9, .95), vec3(.3, .55, .9), smoothstep(0., .7, r.y)), mix(vec3(.1, .12, .22), vec3(.02, .03, .08), smoothstep(0., .7, r.y)), uNight);
-        float s = max(0., dot(r, normalize(sunDir))); vec3 glit = mix(vec3(1., .95, .82), vec3(.5, .6, .9), uNight) * (pow(s, 260.) * 5. + pow(s, 24.) * .22) * mix(1., .3, uNight);
-        vec3 col = body * (.84 + .3 * texture2D(uGrain, p * .09 + 3.).b) * (.92 + .5 * (a.x + b.x)); col = mix(col, sky, F) + glit; gl_FragColor = vec4(col, mix(mix(.68, .98, F), 1., solid));
+        vec3 sky = mix(low, high, smoothstep(0., .7, r.y));
+        float s = max(0., dot(r, normalize(sunDir))); vec3 glit = sunCol * (pow(s, 260.) * 5. + pow(s, 24.) * .22);
+        vec3 col = body * (.84 + .3 * texture2D(uGrain, p * .09 + 3.).b) * (.92 + .5 * (a.x + b.x)); { /* laid on in dabs: long flat strokes of a darker and a lighter blue, a few of the sky's own colour, and short white ones that come and go */
+          float w = uTime * .16, s1 = vn(p * vec2(.24, .7) + vec2(w * .3, 0.)), s2 = vn(p * vec2(.8, 2.7) + vec2(-w, w * .4)), s3 = vn(p * vec2(1.5, 5.2) + vec2(w * 1.4, 4.)), aa = .02 + length(fwidth(p)) * .8;
+          col = body * mix(.84, 1.02, smoothstep(.48 - aa, .48 + aa, s1 * .65 + s2 * .35)); col = mix(col, body * 1.16 + .03, smoothstep(.66 - aa, .66 + aa, s2 * .75 + s1 * .25) * .8); col = mix(col, mix(low, high, .35), smoothstep(.76 - aa, .76 + aa, s2) * .3); col = mix(col, body * .62, smoothstep(.75 - aa, .75 + aa, s3 * .8 + (1. - s1) * .2) * .55); col = mix(col, vec3(1.), smoothstep(.8 - aa, .8 + aa, s3 * .7 + s1 * .3) * .75); }
+        col = mix(col, sky, F * .7) + glit * .6; gl_FragColor = vec4(col, mix(mix(.68, .98, F), 1., solid));
         #include <tonemapping_fragment>
         #include <encodings_fragment>
       }` });
@@ -208,10 +231,10 @@ function adopt(root, mats) {
   return mats;
 }
 /* How the lit kinds look for a given hour: n is 0 by day and 1 at night (indoors, how far the lamps are up). */
-function mood(mats, n) {
+function mood(mats, n, lit = 0) {
   NIGHT.value = n;
   for (const m of mats) { const k = m.userData.kind, c0 = m.userData.c0; if (m.userData.env) m.envMapIntensity = m.userData.env * lerp(1, .4, n);
-    if (k === 'glass') { m.color.copy(c0).lerp(C(0xffd98a), n); m.emissive.copy(C(0x7fb0cc).lerp(C(0xffc86a), n)); m.emissiveIntensity = lerp(.22, 1.5, n); }
+    if (k === 'glass') { const w = Math.max(n, lit); m.color.copy(c0).lerp(C(0xffd98a), w).lerp(C(0xe8862a), lit); m.emissive.copy(C(0x7fb0cc).lerp(C(0xffc86a), w).lerp(C(0xf08a28), lit)); m.emissiveIntensity = lerp(.22, 1.5, n) + lit * .35; }
     else if (k === 'glassd') { m.emissive.copy(C(0x6f9ac0)); m.emissiveIntensity = lerp(.2, .1, n); }
     else if (k === 'curtain') { m.emissive.copy(C(0xffd98a)); m.emissiveIntensity = n * 1.5; }
     else if (k === 'glow') { m.emissive.copy(c0); m.emissiveIntensity = .1 + n * 1.5; }
@@ -223,18 +246,27 @@ function mood(mats, n) {
 
 /* ------------------------------------------------------------------ building the world once the model has arrived */
 function gradient(stops) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; return t; }
+/* a cloud in thick white paint, blue in its folds, with the pen gone over it in a few curls */
+function cloudPaint(k) {
+  const c = document.createElement('canvas'); c.width = 768; c.height = 384; const g = c.getContext('2d'), r = G.toon && G.cast ? G.cast.rnd(31 + k * 7) : Math.random, B = []; for (let i = 0; i < 9; i++) { const u = i / 8, hgt = Math.sin(u * Math.PI); B.push([110 + u * 548, 275 - hgt * (70 + r() * 70), 46 + hgt * 58 + r() * 16]); }
+  const shape = () => { g.beginPath(); for (const [x, y, q] of B) { g.moveTo(x + q, y); g.arc(x, y, q, 0, TAU); } g.rect(110, 235, 548, 62); }; g.fillStyle = '#fffdf8'; shape(); g.fill(); g.globalCompositeOperation = 'source-atop';
+  for (let i = 0; i < 120; i++) { const y = 200 + r() * 130; g.fillStyle = ['#cfe0ee', '#e4ecf4', '#f6dfe0', '#ffffff'][(r() * 4) | 0]; g.globalAlpha = .22 + .3 * r(); g.beginPath(); g.ellipse(90 + r() * 590, y, 30 + r() * 60, 5 + r() * 12, (r() - .5) * .3, 0, TAU); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  g.strokeStyle = '#2a2430'; g.lineCap = 'round'; for (const [i, [x, y, q]] of B.entries()) { const a0 = Math.PI * (1.02 + r() * .12), a1 = Math.PI * (1.86 + r() * .1); for (let a = a0; a < a1; a += .09) { const px = x + Math.cos(a) * q, py = y + Math.sin(a) * q; if (B.some((b, n) => n !== i && Math.hypot(px - b[0], py - b[1]) < b[2] - 2)) continue; g.lineWidth = 2.6 + 2.8 * Math.sin((a - a0) * 2.4) ** 2; g.beginPath(); g.arc(x, y, q, a, a + .1); g.stroke(); }
+    if (i % 2) { g.lineWidth = 2.6; g.beginPath(); g.arc(x + 6, y + 18, q * .42, Math.PI * 1.1, Math.PI * 1.75); g.stroke(); } } g.lineWidth = 3.4; g.beginPath(); g.moveTo(96, 298); g.quadraticCurveTo(230, 306, 330, 298); g.moveTo(390, 300); g.quadraticCurveTo(540, 308, 664, 296); g.stroke();
+  const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; return t;
+}
 function person(who) {
   const c = document.createElement('canvas'); c.width = 200; c.height = 256; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; tex.minFilter = T3.LinearFilter;
-  const sp = new T3.Sprite(new T3.SpriteMaterial({ map: tex, transparent: true, toneMapped: false, fog: false, alphaTest: .02 })); sp.center.set(.5, 12 / 256); const hgt = 2.9; sp.scale.set(hgt * 200 / 256, hgt, 1); scene.add(sp);
+  const sp = new T3.Sprite(new T3.SpriteMaterial({ map: tex, transparent: true, toneMapped: false, fog: false, alphaTest: .02 })); sp.center.set(.5, 12 / 256); const hgt = 2.9; sp.scale.set(hgt * 200 / 256, hgt, 1); if (G.k3.look) G.k3.look.clean(sp); scene.add(sp);
   return { who, c, g: c.getContext('2d'), tex, sp, dir: 1, phase: who === 'f' ? 1.4 : 0, walk: 0, pos: new T3.Vector3(), last: new T3.Vector3(), tick: 0 };
 }
 function build(gltf) {
   scene = new T3.Scene(); scene.fog = new T3.Fog(0xdfeaf0, 80, 300);
   camera = new T3.PerspectiveCamera(34, 1, .5, 900);
   world = new T3.Group(); world.scale.setScalar(K); world.position.set(OX, 0, OZ); scene.add(world); world.add(gltf.scene); scene.updateMatrixWorld(true);
-  gather(gltf.scene);
+  gather(gltf.scene); gltf.scene.traverse(o => { if (o.isMesh) Object.assign(o.material.userData, { year: 1, det: FLAT }); });
   adopt(gltf.scene, mats);
-  /* each place becomes one group with its moving parts, so it can be picked, lifted and labelled as a whole */
+  /* each place becomes one group with its moving parts, so it can be picked, ringed and labelled as a whole */
   const kids = gltf.scene.children.slice(); for (const o of kids) X.named[o.name] = o;
   for (const id in W.places) { const base = X.named['place_' + id]; if (!base) continue;
     const grp = new T3.Group(); grp.position.copy(base.position); gltf.scene.add(grp); grp.updateMatrixWorld(true);
@@ -242,8 +274,17 @@ function build(gltf) {
     const all = new T3.Box3().setFromObject(grp), sz = all.getSize(new T3.Vector3()), mid = all.getCenter(new T3.Vector3());
     /* an unseen box around the whole place is what the pointer finds, so there is no need to hit a thin railing exactly */
     const proxy = new T3.Mesh(new T3.BoxGeometry(sz.x, sz.y, sz.z), new T3.MeshBasicMaterial({ visible: false })); proxy.position.copy(mid); proxy.userData.pid = id; scene.add(proxy); X.proxies.push(proxy);
-    places[id] = { id, name: NAMES[id] || id, grp, pos: V(W.places[id][0], W.places[id][1]), top: all.max.y + .5, r: W.radii[id], h: 0 }; }
+    places[id] = { id, name: NAMES[id] || id, grp, pos: V(W.places[id][0], W.places[id][1]), top: all.max.y + .5, r: W.radii[id], h: 0, box: all }; }
   for (const o of kids) if (ANIM[o.name]) { const id = (/^place_([a-z]+)_/.exec(o.name) || [])[1], m = { o, id: places[id] ? id : null, a: ANIM[o.name], p0: o.position.clone(), q0: o.quaternion.clone(), ang: 0, kick: 0, boost: 0, u: 0, s: 0, th: 0 }; X.movers.push(m); if (m.a.orbit) m.u = m.a.orbit[6] || 0; if (m.a.tap) { X.taps.push(m); o.traverse(c => { c.userData.tap = m; }); } }
+  { const tx = X.named.deco_taxi, L = Object.keys(W.places).filter(id => !isle(id) && landRoute('frontdoor', id)), town = L.filter(id => !/winter|globes|dream/.test(id));      /* more cabs, each on a round of its own */
+    const bare = f => { const l = []; tx.traverse(c => { l.push([c, c.userData]); c.userData = {}; }); const o = f(); for (const [c, d] of l) c.userData = d; return o; };      /* a copy does not take what a tap on the first one does */
+    if (tx) for (let i = 0; i < 4; i++) { const o = bare(() => tx.clone()); gltf.scene.add(o); const d = [0, 1, 2, 3].map(k => town[(i * 5 + k * (3 + i)) % town.length]).filter((q, k, a) => q !== a[k - 1]); if (d[0] !== d[d.length - 1]) d.push(d[0]); X.movers.push({ o, id: null, a: { drive: d, speed: 15 + i * 3 }, p0: o.position.clone(), q0: o.quaternion.clone(), ang: 0, kick: 0, boost: 0, u: 0, s: 40 + i * 90, th: 0 }); }
+    /* and everybody else who lives here */
+    if (G.k3.city) { const stand_ = [], free = {}; let sd = 5; const rr = () => { sd = (sd * 16807 + 11) % 2147483647; return (sd % 9973) / 9973; };
+      for (const id of town) { const [x, y] = W.places[id], R0 = W.radii[id]; for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + (rr() - .5) * 2, q = R0 * (.94 + rr() * .1); stand_.push([x + Math.cos(a) * q, y + Math.sin(a) * q, W.top + .45, null, null]); } }
+      for (const id of ['bahamas', 'mexico', 'puntacana']) for (let k = 0; k < 7; k++) { const [x, y] = W.places[id], a = -Math.PI / 2 + (rr() - .5) * 2.6, q = W.radii[id] * (1 + rr() * .25); stand_.push([x + Math.cos(a) * q, y + Math.sin(a) * q, W.top + .1, 0, null]); }
+      for (const id of ['winter', 'globes']) if (W.places[id]) for (let k = 0; k < 8; k++) { const [x, y] = W.places[id], a = -Math.PI / 2 + (rr() - .5) * 2.6, q = W.radii[id] * (.95 + rr() * .15); stand_.push([x + Math.cos(a) * q, y + Math.sin(a) * q, W.top + .1, 2, null]); }
+      X.city = G.k3.city({ scene, V: (x, y, h) => V(x, y, h == null ? W.top + .35 : h), along, walkers: G.W < 700 ? 60 : 96, stand: stand_, path: (from, r) => { const pool = r() < .86 ? town : L, a = from || pool[Math.floor(r() * pool.length)]; let b = a; while (b === a) b = pool[Math.floor(r() * pool.length)]; const pts = walkLine(landRoute(a, b), a, b); return { pts, len: plen(pts), to: b }; } }); } }
   /* the roads the taxi and the van keep to: the same lines the two of them walk, joined into a loop */
   for (const m of X.movers) if (m.a.drive) { const pts = []; for (let i = 1; i < m.a.drive.length; i++) for (const q of walkLine(landRoute(m.a.drive[i - 1], m.a.drive[i]), m.a.drive[i - 1], m.a.drive[i])) { const l = pts[pts.length - 1]; if (!l || Math.hypot(l[0] - q[0], l[1] - q[1]) > .5) pts.push(q); } m.path = { pts, len: plen(pts) }; m.s = Math.random() * m.path.len; }
   X.boat = X.named.boat;
@@ -257,13 +298,13 @@ function build(gltf) {
   for (const id in places) { const m = new T3.Mesh(new T3.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T3.MeshBasicMaterial({ map: shade, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.position.copy(places[id].pos).y += .015; m.scale.setScalar(places[id].r * K * 3); m.renderOrder = -2; scene.add(m); }
   /* light: a sky that fills the shadows and a sun that casts them */
   X.hemi = new T3.HemisphereLight(0xffffff, 0xffffff, .8); scene.add(X.hemi);
-  X.sun = new T3.DirectionalLight(0xffffff, 1.2); X.sun.position.set(-26, 46, 30); X.sun.castShadow = true; const sh = X.sun.shadow; sh.mapSize.set(2048, 2048); sh.camera.left = -34; sh.camera.right = 34; sh.camera.top = 30; sh.camera.bottom = -30; sh.camera.near = 5; sh.camera.far = 150; sh.bias = -.0005; sh.normalBias = .05; sh.radius = 4; scene.add(X.sun, X.sun.target);
+  X.sun = new T3.DirectionalLight(0xffffff, 1.2); X.sun.position.set(-26, 46, 30); X.sun.castShadow = true; const sh = X.sun.shadow; sh.mapSize.set(2048, 2048); sh.camera.left = -34; sh.camera.right = 34; sh.camera.top = 34; sh.camera.bottom = -34; sh.camera.near = 5; sh.camera.far = 150; sh.bias = -.0005; sh.normalBias = .05; sh.radius = 4; scene.add(X.sun, X.sun.target);
   /* the sky: a dome shaded from horizon to zenith, and stars for the night */
   const dg = new T3.SphereGeometry(600, 24, 14); dg.setAttribute('color', new T3.BufferAttribute(new Float32Array(dg.attributes.position.count * 3), 3)); X.dome = new T3.Mesh(dg, new T3.MeshBasicMaterial({ vertexColors: true, side: T3.BackSide, fog: false, depthWrite: false })); scene.add(X.dome);
   { const n = 420, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = Math.random() * TAU, e = Math.asin(.06 + Math.random() * .94), r = 560; p[i * 3] = Math.cos(a) * Math.cos(e) * r; p[i * 3 + 1] = Math.sin(e) * r; p[i * 3 + 2] = Math.sin(a) * Math.cos(e) * r; } const sg = new T3.BufferGeometry(); sg.setAttribute('position', new T3.BufferAttribute(p, 3)); X.stars = new T3.Points(sg, new T3.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); scene.add(X.stars); }
   /* clouds that drift and drop their shadows on the island */
-  X.cloudMat = new T3.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .93 });
-  for (let i = 0; i < 7; i++) { const c = new T3.Group(), n = 4 + (i % 3), cm = X.cloudMat.clone(); c.userData.m = cm; for (let k = 0; k < n; k++) { const s = new T3.Mesh(new T3.IcosahedronGeometry(.9 + ((i * 7 + k * 3) % 5) * .2, 2), cm); s.position.set((k - n / 2) * 1.2, ((k * 5 + i) % 3) * .25, ((k * 3 + i) % 4 - 1.5) * .5); s.scale.y = .62; c.add(s); } Object.assign(c.userData, { a: i / 7 * TAU, v: .012 + (i % 3) * .004, h: 8.5 + (i % 3) * 1.5, k: 1 + (i % 2) * .12 }); scene.add(c); X.clouds.push(c); }
+  X.cloudMat = { color: new T3.Color(1, 1, 1) }; const puffs = [0, 1, 2].map(cloudPaint);
+  for (let i = 0; i < 8; i++) { const c = new T3.Sprite(new T3.SpriteMaterial({ map: puffs[i % 3], transparent: true, opacity: .95, depthWrite: false, fog: false, toneMapped: false })), w = 7 + (i * 5 % 4) * 1.5; c.scale.set(i % 2 ? w : -w, w * .5, 1); c.renderOrder = 7; Object.assign(c.userData, { m: c.material, a: i / 8 * TAU, v: .012 + (i % 3) * .004, h: 8.5 + (i % 3) * 1.5, k: 1 + (i % 2) * .12 }); if (G.k3.look) G.k3.look.clean(c); scene.add(c); X.clouds.push(c); }
   /* gulls */
   const gm = new T3.MeshBasicMaterial({ color: 0xffffff, side: T3.DoubleSide }), wing = () => { const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(new Float32Array([0, 0, -.12, 0, 0, .12, .7, 0, 0]), 3)); return g; };
   for (let i = 0; i < 6; i++) { const b = new T3.Group(), l = new T3.Mesh(wing(), gm), r = new T3.Mesh(wing(), gm); r.scale.x = -1; b.add(l, r); b.userData = { l, r, a: i * 1.1, rad: 9 + i * 3.4, cx: -8 + (i % 3) * 12, cz: -3 + (i % 2) * 7, h: 6 + (i % 3) * 1.4, v: .22 + (i % 3) * .05 }; scene.add(b); X.gulls.push(b); }
@@ -275,27 +316,50 @@ function build(gltf) {
   /* a label for every place: a real button, so the map also works from the keyboard */
   for (const id in places) { const b = document.createElement('button'); b.type = 'button'; b.className = 'm3l'; b.addEventListener('click', () => travel(id)); b.addEventListener('pointerenter', () => { if (!trip) setHover(id); }); b.addEventListener('pointerleave', () => { if (hover === id) setHover(null); }); b.addEventListener('focus', () => { if (!trip) setHover(id); }); labels.append(b); places[id].label = b; { const t = places[id].name.replace(/^The (?=\S)/, ''); places[id].short = t[0].toUpperCase() + t.slice(1); } }
   for (const g of GAMES) { if (!G.scenes[g.id] || !places[g.at]) continue; const b = document.createElement('button'); b.type = 'button'; b.className = 'm3l game'; { const t = document.createElement('span'); t.textContent = g.name; b.append(t); } b.setAttribute('aria-label', g.name); b.addEventListener('click', () => travel(g.at, g.id)); b.addEventListener('pointerenter', e => { if (!trip && e.pointerType === 'mouse') setHover(g.at); }); b.addEventListener('pointerleave', () => { if (hover === g.at) setHover(null); }); b.addEventListener('focus', () => { if (!trip) setHover(g.at); }); labels.append(b); g.label = b; }
-  fxInit(); sky(); frameHome(); placePair(); ready = true;
+  fxInit(); X.drift = []; { const main = [V(4, 0).x, V(328, 0).x, -10.6, 10.6];
+    drift(1, 620, main, [6], [[.93, .55, .14], [.86, .3, .12], [.96, .76, .26], [.72, .2, .1]], .19, .5, .5); drift(2, 1300, main, [1], [[1, .98, .94]], .15, .7, .3); drift(3, 560, main, [3], [[1, .7, .82], [1, .84, .9], [1, 1, 1]], .16, .42, .6);
+    if (W.snow) { const a = V(W.snow[0] - W.snow[2], W.snow[1] + W.snow[3] + 6), b = V(W.snow[0] + W.snow[2], W.snow[1] - W.snow[3] - 6); drift(null, 420, [a.x, b.x, a.z, b.z], [1], [[1, .98, .94]], .12, .4, .2, 3.6); } }
+  X.disc = new T3.Sprite(new T3.SpriteMaterial({ map: gradient([[0, 'rgba(255,255,255,1)'], [.22, 'rgba(255,255,255,1)'], [.27, 'rgba(255,255,255,.4)'], [1, 'rgba(255,255,255,0)']]), transparent: true, fog: false, depthWrite: false, toneMapped: false })); X.disc.scale.setScalar(150); X.disc.renderOrder = -5; scene.add(X.disc);
+  sky(); frameHome(); placePair(); ready = true;
 }
+/* The day runs from sunrise (0) to sunset (1), and the year from summer (0) through fall and winter to spring (3). Each slider sets a goal and the map drifts to it. */
+const tone0 = new T3.Color(), DUSK = new T3.Color(.93, .82, .8);
+let day = .56, dayGoal = .56, year = 0, yearGoal = 0;
+/*           hour  high in the sky  half way  at the horizon  the sun     how strong  the open light  the sea   lamps */
+const DAY = [[0, 0x8a9ee0, 0xf3b9cf, 0xffc79a, 0xffb48c, 1.2, .56, 0x5a93bc, .62], [.14, 0x6fa8ea, 0xc9d8f0, 0xffe6c4, 0xffd9ae, 1.42, .54, 0x3c9cc4, .22], [.34, 0x4f9fe6, 0x9ccbee, 0xdcecf2, 0xfff0d8, 1.55, .52, 0x2f9ec4, 0], [.66, 0x4f9fe0, 0x9ccbee, 0xdcecf2, 0xfff0d8, 1.55, .52, 0x2f9ec4, 0], [.84, 0x5c90dc, 0xf2cfa8, 0xffd591, 0xffcb84, 1.5, .5, 0x3f8fb0, .3], [1, 0x5b56b0, 0xf0799a, 0xff9d58, 0xff9a5a, 1.3, .54, 0x55699e, .85]];
+const tones = u => { let i = 0; while (i < DAY.length - 2 && u > DAY[i + 1][0]) i++; const a = DAY[i], b = DAY[i + 1], k = sm(clamp((u - a[0]) / (b[0] - a[0]), 0, 1)); return a.map((v, q) => (q && q !== 5 && q !== 6 && q !== 8 ? C(v).lerp(C(b[q]), k) : lerp(v, b[q], k))); };
 function sky() {
-  const n = night, mix = (a, b) => C(a).lerp(C(b), n), top = mix(0x4f9fe0, 0x0a1030), hor = mix(0xdcecf2, 0x2a3668), pos = X.dome.geometry.attributes.position, col = X.dome.geometry.attributes.color, c = new T3.Color();
-  for (let i = 0; i < pos.count; i++) { const k = clamp(pos.getY(i) / 600, 0, 1); c.copy(hor).lerp(top, Math.pow(k, .55)); col.setXYZ(i, c.r, c.g, c.b); } col.needsUpdate = true;
-  scene.fog.color.copy(hor); X.hemi.color.copy(mix(0xdcecff, 0x45569a)); X.hemi.groundColor.copy(mix(0xb8a888, 0x1c1c30)); X.hemi.intensity = lerp(.52, .42, n); X.sun.color.copy(mix(0xfff0d8, 0x9fb8ff)); X.sun.intensity = lerp(1.55, .5, n);
-  X.sun.position.set(lerp(-34, 26, n), lerp(34, 40, n), lerp(26, 18, n));
-  X.ocean.material.color.copy(mix(0x2f9ec4, 0x16305e)); X.deep.material.color.copy(mix(0x1f6a94, 0x0e2248)); X.far.material.color.copy(X.ocean.material.color).lerp(X.deep.material.color, .26); X.ocean.material.specular.copy(mix(0xcfeef6, 0x000000)); X.ocean.material.shininess = lerp(110, 5, n); X.far.material.specular.copy(mix(0x6fb0c8, 0x101a34)); X.stars.material.opacity = n; X.cloudMat.color.copy(mix(0xffffff, 0x7c88b8));
-  mood(mats, n);
-  for (const s of X.glows) s.material.opacity = n * .5; for (const cn of X.beam.children) cn.material.opacity = n * .13;
-  const tint = mix(0xffffff, 0x97a2d6); for (const k in X.who) X.who[k].sp.material.color.copy(tint);
+  const u = day, i0 = Math.floor(year), f = sm(year - i0), w = [0, 0, 0, 0]; w[i0 % 4] = 1 - f; w[(i0 + 1) % 4] += f; SEASON.value.set(...w);
+  const [, top, mid, hor, light, power, open, sea, lamps] = tones(u), n = night = lamps, pos = X.dome.geometry.attributes.position, col = X.dome.geometry.attributes.color, c = new T3.Color(), dull = w[2] * (1 - n) * .55;
+  top.lerp(C(0xa9c4dc), dull); mid.lerp(C(0xcfdfea), dull); hor.lerp(C(0xeef4f8), dull * .7); sea.lerp(C(0x4f8ca6), dull); sea.lerp(mid, n * .38); light.lerp(C(0xf4f6ff), dull * .5).lerp(C(0xffd9a0), w[1] * .35);
+  for (let i = 0; i < pos.count; i++) { const k = clamp(pos.getY(i) / 600, 0, 1); c.copy(hor).lerp(mid, sm(clamp(k / .22, 0, 1))).lerp(top, sm(clamp((k - .16) / .6, 0, 1))); col.setXYZ(i, c.r, c.g, c.b); } col.needsUpdate = true;
+  scene.fog.color.copy(hor); X.hemi.color.copy(C(0xdcecff).lerp(mid, n * .6)); X.hemi.groundColor.copy(C(0xb8a888).lerp(C(0x8a6a8a), n * .7)); X.hemi.intensity = open + w[2] * .05; X.sun.color.copy(light); X.sun.intensity = power - w[2] * .2;
+  const a = lerp(.24, Math.PI - .24, u); X.sun.position.set(Math.cos(a) * 46, 9 + Math.sin(a) * 34, 24); X.disc.position.set(Math.cos(a) * 520, -10 + Math.sin(a) * 330, -260); X.disc.material.color.copy(light).lerp(C(0xffffff), .35); X.disc.material.opacity = .5 + n * .5;
+  X.ocean.material.color.copy(sea); X.deep.material.color.copy(C(0x1f6a94).lerp(sea, .25 + n * .3)); X.far.material.color.copy(sea).lerp(X.deep.material.color, .26);
+  for (const m of [X.ocean.material, X.far.material]) { m.uniforms.low.value.copy(hor); m.uniforms.high.value.copy(top).lerp(mid, n * .6); m.uniforms.sunCol.value.copy(light); }
+  X.stars.material.opacity = clamp((n - .55) * 1.6, 0, .6); X.cloudMat.color.copy(C(0xffffff).lerp(hor, .15 + n * .6));
+  mood(mats, n, w[2] * .85);
+  for (const s of X.glows) s.material.opacity = n * .16; for (const cn of X.beam.children) cn.material.opacity = n * .13;
+  ['summer', 'fall', 'winter', 'spring'].forEach((name, i) => { const o = X.named['deco_season_' + name], k = sm(clamp(w[i] * 1.8 - .8, 0, 1)); if (o) { o.visible = k > .01; o.scale.y = Math.max(.01, k); } }); for (const d of X.drift) if (d.when != null) { d.pts.material.uniforms.a.value = w[d.when]; d.pts.visible = w[d.when] > .02; }
+}
+/* Leaves, snow and petals: each a cloud of small things forever falling through the same box of air, all of it worked out by the graphics card. */
+function drift(when, n, box, cells, cols, size, fall, sway, top = 9) {
+  const p = new Float32Array(n * 3), q = new Float32Array(n * 4), c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p.set([lerp(box[0], box[1], Math.random()), Math.random(), lerp(box[2], box[3], Math.random())], i * 3); q.set([Math.random() * TAU, .7 + Math.random() * .6, cells[i % cells.length], .7 + Math.random() * .6], i * 4); c.set(cols[i % cols.length], i * 3); }
+  const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(p, 3)); g.setAttribute('q', new T3.BufferAttribute(q, 4)); g.setAttribute('tint', new T3.BufferAttribute(c, 3));
+  const m = new T3.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: fxSheet }, scale: FX.scale, uTime: TIME, a: { value: 1 } },
+    vertexShader: `attribute vec4 q; attribute vec3 tint; varying vec4 vC; varying vec2 vQ; uniform float scale, uTime, a; void main() { float h = fract(position.y - uTime * ${(fall / 9).toFixed(3)} * q.y), s = uTime * .9 + q.x; vec3 p = vec3(position.x + sin(s) * ${sway.toFixed(2)}, GY + h * ${top.toFixed(1)}, position.z + cos(s * .8) * ${sway.toFixed(2)}); vC = vec4(tint, a * smoothstep(0., .05, h) * smoothstep(1., .8, h)); vQ = vec2(q.z, s * 1.7); vec4 v = viewMatrix * vec4(p, 1.); float far = -v.z; vC.a *= smoothstep(5., 9., far); gl_PointSize = min(${size.toFixed(2)} * q.w * scale / far, scale * .018); gl_Position = projectionMatrix * v; }`.replace('GY', (W.top * K).toFixed(2)),
+    fragmentShader: 'uniform sampler2D map; varying vec4 vC; varying vec2 vQ; void main() { vec2 u = gl_PointCoord - .5; float c = cos(vQ.y), s = sin(vQ.y); u = mat2(c, -s, s, c) * u * 1.3; if (max(abs(u.x), abs(u.y)) > .49) discard; float al = texture2D(map, (vec2(mod(vQ.x, 4.), 3. - floor(vQ.x / 4.)) + .5 + vec2(u.x, -u.y)) / 4.).a * vC.a; if (al < .02) discard; gl_FragColor = vec4(vC.rgb, al); }' });
+  const pts = new T3.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 6; if (G.k3.look) G.k3.look.clean(pts); scene.add(pts); X.drift.push({ when, pts });
 }
 function frameHome() {                                                            /* far enough back to see the whole island, whatever the window's shape */
   const asp = G.W / G.H, half = Math.tan(camera.fov * Math.PI / 360), d = clamp(Math.max(28.9 / (half * asp), 15 / half) * .93, 30, 120);
-  if (asp < .9) { home.d = clamp(14.6 / (half * asp) * .95, 30, 110); home.th = Math.PI / 2; home.ph = .5; home.t.set(2.3, 0, 0); return; }
-  home.d = d; home.th = 0; home.ph = .84; home.t.set(3.3, 0, 1.2);
+  if (asp < .9) { home.d = clamp(16.6 / (half * asp) * .95, 30, 125); home.th = Math.PI / 2; home.ph = .5; home.t.set(4.3, 0, 3.4); return; }
+  home.d = d; home.th = 0; home.ph = .8; home.t.set(3.3, 0, 3.4);
 }
 
 /* ------------------------------------------------------------------ the two of them, the boat, and getting from place to place */
 function placePair() {
-  const s = stand(cur), a = V(s[0], s[1]); X.who.j.pos.copy(a); X.who.f.pos.copy(V(s[0] - 6.6, s[1] + 1.6)); for (const k in X.who) X.who[k].last.copy(X.who[k].pos);
+  const s = stand(cur), a = V(s[0], s[1]); X.who.j.pos.copy(a); X.who.f.pos.copy(V(s[0] - 14, s[1] + 1)); for (const k in X.who) X.who[k].last.copy(X.who[k].pos);
   const tr = isle(cur) ? W.crossings[cur].track : null, bp = tr ? tr[tr.length - 1] : W.rest; X.boat.position.set(bp[0], W.sea - .9, -bp[1]); X.boat.rotation.set(0, tr ? Math.atan2(tr[tr.length - 1][1] - tr[tr.length - 2][1], tr[tr.length - 1][0] - tr[tr.length - 2][0]) : 0, 0); X.boat.userData.y = W.sea - .9;
 }
 function travel(id, scene) {
@@ -314,7 +378,7 @@ function movePair(dt, t) {
     else { J.pos.copy(V(p.x, p.y, h)); const q = seg.mode === 'walk' && trip.s - seg.at > back ? along(seg, (trip.s - seg.at - back) / seg.cost) : { x: p.x - p.tx * back, y: p.y - p.ty * back }; F.pos.lerp(V(q.x, q.y, h), 1 - Math.exp(-dt * 14)); }
     goal.t.lerp(new T3.Vector3(J.pos.x, 1.2, J.pos.z), 1 - Math.exp(-dt * 1.1));
     if (trip.s >= trip.total) arrive(trip.id, trip.scene);
-  } else if (trip && trip.done) { trip.wait -= dt; if (trip.wait <= 0 && !trip.sent) { trip.sent = true; G.go(trip.scene || (trip.id === 'kitchen' && G.scenes.maggi) && 'maggi' || (trip.id === 'garden' && G.scenes.park && G.k3 && G.k3.ok ? 'park' : trip.id)); } }
+  } else if (trip && trip.done) { trip.wait -= dt; if (trip.wait <= 0 && !trip.sent) { trip.sent = true; G.go(trip.scene || (trip.id === 'garden' && G.scenes.park && G.k3 && G.k3.ok ? 'park' : trip.id)); } }
   const right = new T3.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
   for (const P of [J, F]) { const dx = P.pos.clone().sub(P.last), side = dx.dot(right); if (Math.abs(side) > .004) P.dir = side > 0 ? 1 : -1; P.last.copy(P.pos); P.walk = lerp(P.walk, moving, 1 - Math.exp(-dt * 10)); if (moving) P.phase += dt * 10.5;
     P.sp.position.copy(P.pos); if (onBoat) P.sp.position.y += Math.sin(t * 1.7) * .03;
@@ -334,19 +398,19 @@ function pickTap(e) { aim(e); const hit = ray.intersectObjects(X.taps.map(m => m
 /* the small things that answer when tapped: the taxi hoots, the van plays its tune, the windmill spins up, the balloon and the whale jump */
 function tap(m) {
   m.kick = 1; const p = m.o.getWorldPosition(new T3.Vector3()); burst('heart', p, 7, .5);
-  if (m.a.tap === 'night') { $('mapsky').click(); return; }
+  if (m.a.tap === 'night') { set('day', dayGoal > .85 ? .5 : 1); return; }
   if (m.a.tap === 'honk') { tone(392, .12, 'square', .04); tone(392, .2, 'square', .04, .17); } else if (m.a.tap === 'jingle') [523, 659, 784, 659, 523, 784].forEach((f, i) => tone(f, .16, 'triangle', .05, i * .15)); else if (m.a.tap === 'spin') { m.boost = 9; tone(330, .3, 'sine', .05); } else { tone(520, .12, 'sine', .06); tone(780, .2, 'sine', .05, .1); }
 }
-function clampGoal() { goal.ph = clamp(goal.ph, .28, 1.36); goal.d = clamp(goal.d, 5.5, Math.max(70, home.d * 1.25)); goal.t.x = clamp(goal.t.x, -24, 30); goal.t.z = clamp(goal.t.z, -13, 13); }
+function clampGoal() { goal.ph = clamp(goal.ph, .28, 1.36); goal.d = clamp(goal.d, 5.5, Math.max(70, home.d * 1.25)); goal.t.x = clamp(goal.t.x, -24, 30); goal.t.z = clamp(goal.t.z, -13, 19); }
 let touched = false; const keep = () => { touched = true; if (!trip) { home.th = goal.th; home.ph = goal.ph; home.d = goal.d; home.t.copy(goal.t); } };
-cv3.addEventListener('pointerdown', e => { if (!active) return; if (!G.started) { G.begin(); return; } cv3.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { x: e.clientX, y: e.clientY, moved: 0, pan: e.button === 2 || e.shiftKey, pinch: 0 }; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; drag.pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
+cv3.addEventListener('pointerdown', e => { if (!active) return; if (!G.started) { G.begin(); return; } cv3.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); drag = { x: e.clientX, y: e.clientY, moved: 0, pinch: 0 }; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; drag.pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
 cv3.addEventListener('pointermove', e => {
   if (!active || !ready) return; const p = ptrs.get(e.pointerId);
   if (!p || !drag) { if (e.pointerType === 'mouse' && !trip && G.started) { const id = pick(e); setHover(id); if (!id) cv3.style.cursor = pickTap(e) ? 'pointer' : 'grab'; } return; }
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (drag.pinch) goal.d *= drag.pinch / d; drag.pinch = d; }
   if (drag.moved > 6 && !trip) { cv3.style.cursor = 'grabbing';
-    if (drag.pan || ptrs.size === 2) { const k = goal.d * .0016, c = Math.cos(goal.th), s = Math.sin(goal.th); goal.t.x -= (dx * c + dy * s) * k; goal.t.z -= (-dx * s + dy * c) * k; } else { goal.th -= dx * .0055; goal.ph -= dy * .004; }
+    const k = goal.d * 2 * Math.tan(camera.fov * Math.PI / 360) / G.H; goal.t.x -= dx * k; goal.t.z -= dy * k / Math.cos(goal.ph);
     clampGoal(); keep(); }
 });
 const lift = e => { const was = drag; ptrs.delete(e.pointerId); if (!ptrs.size) drag = null; if (!active || !ready || !was) return; cv3.style.cursor = hover ? 'pointer' : 'grab'; if (was.moved <= 6 && e.type === 'pointerup' && !trip) { const m = pickTap(e), id = pick(e); if (m && (!id || m.id !== id)) tap(m); else if (id) travel(id); } };
@@ -355,7 +419,7 @@ cv3.addEventListener('contextmenu', e => e.preventDefault());
 cv3.addEventListener('wheel', e => { if (!active || !ready || trip) return; e.preventDefault(); goal.d *= Math.exp(clamp(e.deltaY, -120, 120) * .0016); clampGoal(); keep(); }, { passive: false });
 addEventListener('keydown', e => {
   if (!active || !ready || trip || e.metaKey || e.ctrlKey || (e.target && /^(BUTTON|INPUT|TEXTAREA)$/.test(e.target.tagName) && !/^Arrow/.test(e.key))) return;
-  const k = e.key; if (k === 'ArrowLeft') goal.th -= .22; else if (k === 'ArrowRight') goal.th += .22; else if (k === 'ArrowUp') goal.ph -= .1; else if (k === 'ArrowDown') goal.ph += .1; else if (k === '+' || k === '=') goal.d *= .88; else if (k === '-' || k === '_') goal.d *= 1.14; else return;
+  const k = e.key; if (k === 'ArrowLeft') goal.t.x -= goal.d * .06; else if (k === 'ArrowRight') goal.t.x += goal.d * .06; else if (k === 'ArrowUp') goal.t.z -= goal.d * .06; else if (k === 'ArrowDown') goal.t.z += goal.d * .06; else if (k === '+' || k === '=') goal.d *= .88; else if (k === '-' || k === '_') goal.d *= 1.14; else return;
   if (!G.started) G.begin(); e.preventDefault(); clampGoal(); keep();
 });
 
@@ -366,6 +430,7 @@ const FXK = {
   steam: { n: 3, life: [1.3, 2], v: [.03, .55, 0], jit: .06, s: [.16, .62], col: [1, 1, 1], a: .55, cell: 0, dark: 1 },
   jet: { n: 30, life: [.85, 1.15], v: [0, 1.55, 0], jit: .3, g: -3.6, s: [.075, .05], col: [.86, .95, 1], a: .9, cell: 1, dark: 1 },
   spout: { n: 18, life: [1, 1.4], v: [0, 1.5, 0], jit: .2, g: -2.6, s: [.1, .22], col: [1, 1, 1], a: .8, cell: 0, above: 1, dark: 1 },
+  snow: { n: 6, life: [3, 4], v: [.02, -.3, 0], jit: .03, s: [.06, .06], col: [1, 1, 1], a: .95, cell: 1, sway: .12 },
   petal: { n: 5, life: [5, 7], v: [.12, -.2, .05], jit: .07, s: [.11, .11], col: [1, .76, .85], a: .95, cell: 3, sway: .25, dark: 1 },
   leaf: { n: 1.1, life: [4, 6], v: [.1, -.26, .04], jit: .08, s: [.13, .13], cols: [[.92, .6, .2], [.86, .42, .2], [.95, .76, .3]], a: .95, cell: 6, sway: .3, dark: 1 },
   confetti: { n: 6, life: [3, 4.5], v: [0, -.36, 0], jit: .16, s: [.08, .08], cols: [[1, .35, .4], [1, .82, .2], [.3, .75, .85], [.7, .85, .2], [1, 1, 1], [1, .55, .75]], a: 1, cell: 5, sway: .3, dark: 1 },
@@ -438,34 +503,36 @@ let coarse = false;
 const level = n => { const c = n > 2; if (c === coarse || !X.sun) return; coarse = c; X.sun.shadow.mapSize.set(c ? 1024 : 2048, c ? 1024 : 2048); if (X.sun.shadow.map) { X.sun.shadow.map.dispose(); X.sun.shadow.map = null; } };
 function frame3(dt) {
   const t = G.time, still = G.RM ? 0 : 1; dt = Math.min(dt, .1);
-  if (Math.abs(night - nightGoal) > .001) { night = lerp(night, nightGoal, 1 - Math.exp(-dt * 2.2)); if (Math.abs(night - nightGoal) < .004) night = nightGoal; sky(); }
-  /* before she begins, the island turns slowly behind the title */
-  if (!G.started) { wasIntro = true; intro += dt * still; goal.th = Math.sin(intro * .11) * .5; goal.ph = .98; goal.d = home.d * .8; goal.t.set(0, 0, 0); cam.th = goal.th; }
+  const turning = Math.abs(day - dayGoal) + Math.abs(year - yearGoal) > .001; if (turning) { const k = G.RM ? 1 : 1 - Math.exp(-dt * 3.4); day = lerp(day, dayGoal, k); year = lerp(year, yearGoal, k); if (Math.abs(day - dayGoal) + Math.abs(year - yearGoal) < .004) { day = dayGoal; year = yearGoal; } sky(); }
+  /* before she begins, the picture drifts slowly past behind the title */
+  if (!G.started) { wasIntro = true; intro += dt * still; goal.th = home.th; goal.ph = home.ph; goal.d = home.d * .74; goal.t.set(Math.sin(intro * .09) * 5, 0, Math.cos(intro * .07) * 1.6); }
   else if (wasIntro) { wasIntro = false; goal.th = home.th; goal.ph = home.ph; goal.d = home.d; goal.t.copy(home.t); }
   movePair(dt, t);
+  X.twos = (X.twos == null ? 1 : X.twos) + dt; const tick = X.twos >= 1 / 12; if (tick) { X.step = Math.min(.2, X.twos); X.twos = 0; }
   const k = 1 - Math.exp(-dt * (trip ? 4 : 7)); cam.th = lerp(cam.th, goal.th, k); cam.ph = lerp(cam.ph, goal.ph, k); cam.d = lerp(cam.d, goal.d, k); cam.t.lerp(goal.t, k);
   camera.position.set(cam.t.x + Math.sin(cam.th) * Math.sin(cam.ph) * cam.d, cam.t.y + Math.cos(cam.ph) * cam.d, cam.t.z + Math.cos(cam.th) * Math.sin(cam.ph) * cam.d); camera.lookAt(cam.t); camera.updateMatrixWorld(); scene.fog.near = cam.d + 34; scene.fog.far = cam.d + 330;      /* the air is clear as far as the island, however far back she stands */
-  X.sun.target.position.set(0, 0, 0);
+  X.sun.target.position.set(0, 0, 2.5);
   /* water, foam, clouds, birds and boats */
   X.ocean.material.uniforms.sunDir.value.copy(X.sun.position).sub(X.sun.target.position).normalize(); X.far.material.uniforms.sunDir.value.copy(X.ocean.material.uniforms.sunDir.value);
-  { const p = X.ocean.geometry.attributes.position, b = X.ocean.userData.base, tt = t * still; for (let i = 0; i < p.count; i++) { const x = b[i * 3], z = b[i * 3 + 2], edge = clamp(Math.min(95 - Math.abs(x), 65 - Math.abs(z)) / 14, 0, 1); p.setY(i, (Math.sin(x * 1.05 + tt * 1.3) * .024 + Math.cos(z * 1.3 + tt) * .02 + Math.sin((x * .7 - z) * .9 + tt * .8) * .016) * edge); } p.needsUpdate = true; }
-  for (const c of X.clouds) { const u = c.userData; u.a += u.v * dt * still; c.position.set(Math.cos(u.a) * 37 * u.k, u.h, Math.sin(u.a) * 25 * u.k); c.rotation.y = -u.a; u.m.opacity = .93 * sm(clamp((c.position.distanceTo(camera.position) - 20) / 14, 0, 1)); c.visible = u.m.opacity > .01; u.m.color.copy(X.cloudMat.color); }
+  if (tick) { const p = X.ocean.geometry.attributes.position, b = X.ocean.userData.base, tt = t * still; for (let i = 0; i < p.count; i++) { const x = b[i * 3], z = b[i * 3 + 2], edge = clamp(Math.min(95 - Math.abs(x), 65 - Math.abs(z)) / 14, 0, 1); p.setY(i, (Math.sin(x * 1.05 + tt * 1.3) * .024 + Math.cos(z * 1.3 + tt) * .02 + Math.sin((x * .7 - z) * .9 + tt * .8) * .016) * edge); } p.needsUpdate = true; }
+  for (const c of X.clouds) { const u = c.userData; u.a += u.v * dt * still; c.position.set(Math.cos(u.a) * 40 * u.k, u.h, Math.sin(u.a) * 21 * u.k - 9); u.m.opacity = .93 * sm(clamp((c.position.distanceTo(camera.position) - Math.max(20, cam.d * .72)) / (cam.d * .22), 0, 1)); c.visible = u.m.opacity > .01; u.m.color.copy(X.cloudMat.color); }
   for (const b of X.gulls) { const u = b.userData; u.a += u.v * dt * still; b.position.set(u.cx + Math.cos(u.a) * u.rad, u.h + Math.sin(u.a * 3) * .5, u.cz + Math.sin(u.a) * u.rad * .6); b.rotation.y = -u.a - Math.PI / 2 + Math.PI / 2; const fl = Math.sin(t * 9 + u.rad) * .7 * still; u.l.rotation.z = fl; u.r.rotation.z = -fl; }
+  if (X.city) { const w = SEASON.value; X.city.frame(dt, t, still, w.z > .5 ? 2 : w.x > .5 ? 0 : 1, tone0.setRGB(1, 1, 1).lerp(DUSK, sm(clamp((Math.abs(day - .5) - .3) / .2, 0, 1)))); }
   X.beam.rotation.y = t * .7 * still;
-  /* the places: whichever is under the pointer rises a little, and its own small machine comes to life */
-  for (const id in places) { const P = places[id], want = hover === id || (trip && trip.id === id) ? 1 : 0; P.h = lerp(P.h, want, 1 - Math.exp(-dt * 9)); const s = 1 + P.h * .07; P.grp.scale.set(s, s, s); P.grp.position.y = W.top + P.h * 1.6; }
-  TIME.value = t * still;
+  /* the places: whichever is under the pointer is ringed in crayon, and its own small machine comes to life. What moves, moves as drawings do, a dozen times a second */
+  for (const id in places) { const P = places[id], want = hover === id || (trip && trip.id === id) ? 1 : 0; P.h = lerp(P.h, want, 1 - Math.exp(-dt * 9)); }
+  { const P = places[hover] || (trip && places[trip.id]) || null; if (G.k3.look && G.k3.look.ring) G.k3.look.ring(P ? P.h : 0, P && P.box, camera); }
+  TIME.value = Math.floor(t * 10) / 10 * still;
+  if (tick) { const dt = X.step;
   for (const m of X.movers) { const o = m.o, a = m.a, h = m.id ? places[m.id].h : 0; o.position.copy(m.p0); o.quaternion.copy(m.q0); m.kick = Math.max(0, m.kick - dt * 2); m.boost *= Math.exp(-dt * .9);
     if (a.orbit) { const [cx, cy, rx, ry, sp, hz] = a.orbit; m.u += dt * sp * still; const c = Math.cos(m.u), sn = Math.sin(m.u), d = sp < 0 ? -1 : 1; o.position.set(cx + c * rx, hz, -(cy + sn * ry)); o.quaternion.setFromAxisAngle(ax.y, Math.atan2(c * ry * d, -sn * rx * d)); }
     if (a.drive && m.path) { m.s = (m.s + dt * a.speed * still) % m.path.len; const q = along(m.path, m.s / m.path.len); let dth = Math.atan2(q.ty, q.tx) - m.th; while (dth > Math.PI) dth -= TAU; while (dth < -Math.PI) dth += TAU; m.th += dth * (1 - Math.exp(-dt * 8));
       o.position.set(q.x + q.ty * 1.6, W.top + .45, -(q.y - q.tx * 1.6)); o.quaternion.setFromAxisAngle(ax.y, m.th); }
-    if (a.lift) o.position.addScaledVector(v3.fromArray(a.lift), h);
     if (a.bob) o.position.y += Math.sin(t * a.bob[1] + a.bob[2]) * a.bob[0] * still;
     if (a.slide) o.position.addScaledVector(v3.fromArray(a.slide[0]), Math.sin(t * a.slide[2] + (a.slide[3] || 0)) * a.slide[1] * still);
-    if (m.kick) o.position.y += Math.sin(m.kick * Math.PI) * 3;
     if (a.spin) { m.ang += dt * (a.spin[1] * still + h * a.spin[2] + m.boost); o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.spin[0]), m.ang)); }
     if (a.swing) o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.swing[0]), Math.sin(t * a.swing[2] + a.swing[3]) * (a.swing[1] * still + h * a.swing[4])));
-    if (a.open) o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.open[0]), a.open[1] * h)); }
+    if (a.open) o.quaternion.multiply(qa.setFromAxisAngle(v3.fromArray(a.open[0]), a.open[1] * h)); } }
   FX.frame(dt, t, still, night, (W.sea + .6) * K);
   /* labels follow their places, and step aside for one another where they would overlap (the nearest keeps its spot) */
   const w = G.W, hh = G.H, shown = [], near = cam.d < home.d * .6;
@@ -479,8 +546,8 @@ function frame3(dt) {
     put.push({ x: cx, y, w: bw }); P.dy = lerp(P.dy || 0, y - P.sy, 1 - Math.exp(-dt * 12)); P.label.style.transform = `translate(${P.sx.toFixed(1)}px,${(P.sy + P.dy).toFixed(1)}px) translate(-50%,-100%)`; }
   for (const g of GAMES) { if (!g.label || g.label.style.display === 'none') continue; const P = places[g.at]; g.label.style.transform = `translate(${(P.sx + P.lw / 2 + 3 + g.off).toFixed(1)}px,${(P.sy + P.dy).toFixed(1)}px) translate(0,-100%)`; }
   /* shadows are redrawn every other frame: nothing here moves fast enough to show it, and it halves their cost */
-  if ((slow.f = (slow.f || 0) + 1) % 2 === 0 || night !== nightGoal) renderer.shadowMap.needsUpdate = true;
-  if (G.k3.look) { LOOKO.bloom = lerp(.14, .6, night); LOOKO.th = lerp(.92, .7, night); G.k3.look.render(scene, camera, LOOKO); } else renderer.render(scene, camera);      /* by night the lamps and windows glow */
+  if ((slow.f = (slow.f || 0) + 1) % 2 === 0 || turning) renderer.shadowMap.needsUpdate = true;
+  if (G.k3.look) { LOOKO.bloom = lerp(.14, .3, night); LOOKO.th = lerp(.92, .9, night); LOOKO.line = clamp(1.5 - cam.d / 42, .25, 1); G.k3.look.render(scene, camera, LOOKO); } else renderer.render(scene, camera);      /* by night the lamps and windows glow */
 }
 function size() { if (!renderer) return; renderer.setPixelRatio(G.k3.px ? G.k3.px() : Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(G.W, G.H, false); camera.aspect = G.W / G.H; camera.updateProjectionMatrix(); if (FX) FX.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); const th = !touched; if (th) { frameHome(); if (!trip) { goal.d = home.d; goal.ph = home.ph; goal.t.copy(home.t); } } }
 
@@ -494,13 +561,17 @@ function enter3(prev) {
   say();
 }
 function leave3() { active = false; lastMap = performance.now(); cv3.hidden = true; labels.hidden = true; G.cv.style.visibility = ''; $('mapui').hidden = true; $('title').hidden = true; $('mapsky').hidden = true; trip = null; }
-$('mapsky').addEventListener('click', () => { nightGoal = nightGoal ? 0 : 1; $('mapsky').textContent = nightGoal ? 'Day' : 'Night'; $('mapsky').setAttribute('aria-pressed', !!nightGoal); tone(nightGoal ? 440 : 660, .2, 'sine', .05); });
+/* the two sliders: the time of day, and the time of year */
+const SLIDE = { day: [$('mapday'), v => (v < .2 ? 'Sunrise' : v < .4 ? 'Morning' : v < .62 ? 'Midday' : v < .82 ? 'Afternoon' : 'Sunset')], year: [$('mapyear'), v => ['Summer', 'Fall', 'Winter', 'Spring'][Math.round(v)]] };
+function set(k, v) { if (k === 'day') dayGoal = v; else yearGoal = v; const [el, say] = SLIDE[k]; if (+el.value !== v) el.value = v; el.setAttribute('aria-valuetext', say(v)); el.style.setProperty('--at', v / +el.max); if (k === 'year') for (const b of $('mapsky').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.y === Math.round(v)); }
+for (const k in SLIDE) { let last = null; SLIDE[k][0].addEventListener('input', e => { if (!G.started) G.begin(); set(k, +e.target.value); const s = SLIDE[k][1](+e.target.value); if (s !== last) { last = s; tone({ Sunrise: 523, Morning: 587, Midday: 659, Afternoon: 784, Sunset: 440, Summer: 659, Fall: 494, Winter: 988, Spring: 784 }[s], .3, 'sine', .04); } }); set(k, k === 'day' ? day : year); }
+$('mapsky').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { set('year', +b.dataset.y); tone(700, .2, 'sine', .04); } });
 G.scenes.map = {
   frame(dt) { if (ready && !usingFlat) frame3(dt); else flat.frame(dt); },
   resize() { if (ready && !usingFlat) size(); else flat.resize(); },
   enter(o) { outer = true; const prev = location.hash.slice(1); if (ready) enter3(prev); else { usingFlat = true; flat.enter(o); } },
   leave() { outer = false; if (usingFlat) { usingFlat = false; flat.leave(); } else leave3(); },
-  debug: { PLACES: flat.debug.PLACES, visited, places, travel, route, cam, goal, home, X, tap, get info() { return renderer.info; }, get ready() { return ready; }, get failed() { return failed; }, get cur() { return cur; }, get trip() { return trip; }, set night(v) { nightGoal = v ? 1 : 0; }, project(id) { const P = places[id], v = new T3.Vector3(P.pos.x, 2, P.pos.z).project(camera); return [(v.x + 1) / 2 * G.W, (1 - v.y) / 2 * G.H]; } }
+  debug: { PLACES: flat.debug.PLACES, visited, places, travel, route, cam, goal, home, X, tap, get info() { return renderer.info; }, get ready() { return ready; }, get failed() { return failed; }, get cur() { return cur; }, get trip() { return trip; }, weather(d, y) { set('day', d); set('year', y); day = dayGoal; year = yearGoal; sky(); }, project(id) { const P = places[id], v = new T3.Vector3(P.pos.x, 2, P.pos.z).project(camera); return [(v.x + 1) / 2 * G.W, (1 - v.y) / 2 * G.H]; } }
 };
 try {
   renderer = new T3.WebGLRenderer({ canvas: cv3, antialias: true, powerPreference: 'high-performance' });

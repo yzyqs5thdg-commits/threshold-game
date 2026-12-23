@@ -92,6 +92,58 @@ const mHand = mat(`varying vec2 vUv; uniform sampler2D t; uniform highp sampler2
   { t: { value: null }, td: { value: null }, res: { value: new T3.Vector2() }, k: { value: 0 }, seed: { value: 0 }, time: { value: 0 }, dep: { value: 1 }, mode: { value: 1 } });
 const hand = { mode: 0, k: 1, hold: 0, on(name, k) { hand.mode = HANDS[name] || 0; hand.k = k == null ? 0 : k; hand.scene = null; }, scene: null, at: 0 };
 
+/* Some things are not to be drawn over: the girls' faces, photographs, falling snow. They are put down a second time, as they are, on top of the
+   finished drawing, wherever nothing stands in front of them (which the kept distances tell). */
+const CLEAN = { td: { value: null }, px: { value: new T3.Vector2() }, on: { value: 0 } }, BLANK = new T3.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, T3.RGBAFormat); BLANK.needsUpdate = true; CLEAN.td.value = BLANK; const lit = { scene: null, n: 0 };
+function clean(o) {
+  o.layers.enable(1); for (const m of [].concat(o.material)) { if (m.userData.clean) continue; m.userData.clean = true; const was = m.onBeforeCompile, key = m.customProgramCacheKey;
+    m.onBeforeCompile = (sh, rr) => { if (was) was.call(m, sh, rr); sh.uniforms.cTd = CLEAN.td; sh.uniforms.cPx = CLEAN.px; sh.uniforms.cOn = CLEAN.on; sh.fragmentShader = 'uniform highp sampler2D cTd; uniform vec2 cPx; uniform float cOn;\n' + sh.fragmentShader.replace(/void main\(\)\s*\{/, x => x + ' if (cOn > .5 && gl_FragCoord.z > texture2D(cTd, gl_FragCoord.xy * cPx).x + 4e-5) discard;'); };
+    m.customProgramCacheKey = () => 'clean' + (key ? key.call(m) : ''); m.needsUpdate = true; } return o;
+}
+/* what is being pointed at, for the crayon: a box in the scene, where it comes on the screen, and how far round the crayon has gone */
+const ringed = { k: 0, x: 0, y: 0, rx: 1, ry: 1 }, rv = new T3.Vector3();
+function ring(k, box, camera) {
+  ringed.k = 0; if (!(k > .01) || !box || box.isEmpty()) return; let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (let i = 0; i < 8; i++) { rv.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera); if (rv.z > 1) return; x0 = Math.min(x0, rv.x); x1 = Math.max(x1, rv.x); y0 = Math.min(y0, rv.y); y1 = Math.max(y1, rv.y); }
+  if (x1 - x0 > 1.3 || y1 - y0 > 1.5) return; ringed.k = k; ringed.x = (x0 + x1 + 2) / 4 * G.W; ringed.y = (2 - y0 - y1) / 4 * G.H; ringed.rx = (x1 - x0) / 4 * G.W * 1.16 + 8; ringed.ry = (y1 - y0) / 4 * G.H * 1.16 + 8;
+}
+/* what is kept for the top (layer 1): the two girls, who are drawings already and are never lit, hatched or darkened, and anything marked clean */
+function onTop(r, scene, camera, dt) {
+  if (lit.scene !== scene || !(lit.n++ % 60)) { lit.scene = scene; scene.traverse(q => { if (q.isLight) q.layers.enable(1); }); }
+  const mask = camera.layers.mask, bg = scene.background, ac = r.autoClear, sh = r.shadowMap.needsUpdate; CLEAN.td.value = dt || BLANK; CLEAN.px.value.set(1 / W, 1 / H); CLEAN.on.value = dt ? 1 : 0; r.setRenderTarget(null); scene.background = null; camera.layers.set(1); r.autoClear = false; r.clearDepth(); r.render(scene, camera);
+  r.autoClear = ac; camera.layers.mask = mask; scene.background = bg; CLEAN.on.value = 0; CLEAN.td.value = BLANK; r.shadowMap.needsUpdate = sh;
+}
+function plainly(r, scene, camera) { const m = camera.layers.mask; camera.layers.enable(1); r.setRenderTarget(null); r.render(scene, camera); camera.layers.mask = m; }
+/* ink: the whole picture as a drawing in brush pen over flat washes, which is how the map is always seen. The lines come from the distances (on a
+   flat wall they change evenly, so only an edge or a fold makes a line) and from where one colour stops and another starts; they are uneven, they
+   break off, and the colour does not quite keep inside them. */
+const mInk = mat(`varying vec2 vUv; uniform sampler2D t; uniform highp sampler2D td; uniform vec2 res; uniform sampler2D tp; uniform float S, boil, line, grow, rk; uniform vec4 ring; uniform vec3 wash, pen, rc;
+  float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
+  float lum(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
+  vec3 at(vec2 p) { return texture2D(t, p / res).rgb; }
+  float dz(vec2 p) { return texture2D(td, p / res).x; }
+  vec2 fold(vec2 p, float w) { float c = dz(p), a = dz(p + vec2(w, 0.)), b = dz(p - vec2(w, 0.)), d = dz(p + vec2(0., w)), f = dz(p - vec2(0., w)), n = max(1e-6, 1. - min(c, min(min(a, b), min(d, f)))); float e = (abs(a + b - 2. * c) + abs(d + f - 2. * c)) / n; return vec2(smoothstep(.0026, .01, e), smoothstep(.02, .06, e)); }
+  float hatch(vec2 p, float gap) { vec2 q = vec2(.82 * p.x + .57 * p.y, .82 * p.y - .57 * p.x); float y = q.y / gap + (vn(q * .03 / S) - .5) * 1.4; return smoothstep(.2, .1, abs(fract(y) - .5)) * smoothstep(.35, .6, vn(vec2(q.x * .035 / S, floor(y) * 3.7))); }
+  float stop_(vec2 p, float w) { vec3 a = at(p + vec2(w, 0.)) - at(p - vec2(w, 0.)), b = at(p + vec2(0., w)) - at(p - vec2(0., w)); return smoothstep(.2, .5, sqrt(dot(a, a) + dot(b, b))); }
+  void main() { vec2 p = vUv * res; vec2 wob = (vec2(vn(p / (17. * S) + boil), vn(p / (17. * S) + 40. + boil)) - .5) * 3.4 * S + (vec2(vn(p / (5. * S) + 7.), vn(p / (5. * S) + 90.)) - .5) * 1.1 * S;
+    /* the wash: a small patch of the picture at a time, keeping to whichever side of an edge is evener, then brought down to a few tones */
+    vec2 q = p + wob * 1.5 + vec2(.9, -.7) * S; vec3 best = at(q); float bv = 1e9; for (int k = 0; k < 4; k++) { vec2 d = vec2(k == 0 || k == 3 ? 1. : -1., k < 2 ? 1. : -1.) * S * 1.15; vec3 a = at(q), b = at(q + d * vec2(1., 0.)), c = at(q + d * vec2(0., 1.)), e = at(q + d), f = at(q + d * 2.), m = (a + b + c + e + f) * .2; vec3 v3 = abs(a - m) + abs(b - m) + abs(c - m) + abs(e - m) + abs(f - m); float v = v3.r + v3.g + v3.b; if (v < bv) { bv = v; best = m; } }
+    float l = lum(best), pool = vn(p / (46. * S)) * .6 + vn(p / (19. * S) + 5.) * .4, dry = vn(vec2(p.x + p.y * .4, p.y * 3.2 - p.x * .3) / (7. * S)), n = 7., st = floor(l * n + pool * .9) / n; vec3 col = best * mix(1., clamp((st + .02) / max(l, .04), .8, 1.25), .5);
+    col *= (.955 + .1 * pool) * (.975 + .05 * dry); col = mix(vec3(lum(col)), col, 1.04) * wash;
+    col *= 1. - .07 * smoothstep(.55, .95, vn(p / (1.15 * S)));                      /* the tooth of the paper */
+    /* the two of them are never painted darker than they are lit: no hatching, no grey in the wash (their materials leave a half in the picture's fourth channel) */
+    float who = smoothstep(.3, .06, abs(texture2D(tp, vUv).a - .5)); col = mix(col, max(col, best * 1.05), who);
+    /* the pen */
+    float press = vn(p / (26. * S) + 11.), skip = vn(p / (6.5 * S) + 3.); vec2 e1 = fold(p + wob, (.5 + .5 * press) * S), e2 = fold(p + wob + .6 * S, (.5 + .7 * press) * S); float thin = max(e1.x, stop_(p + wob, .6 * S) * .75) * smoothstep(.16, .42, skip) * (.55 + .4 * press), thick = max(e1.y, e2.y) * smoothstep(.04, .2, skip);
+    col *= 1. - .34 * hatch(p, 5.2 * S) * smoothstep(.34, .2, l) * (1. - who);
+    float ink = clamp(max(thin * mix(.55, 1., line), thick * mix(.35, 1., line)), 0., 1.) * (.88 + .12 * h(floor(p / S)));
+    vec3 paper = vec3(.985, .962, .91) * (1. - .05 * smoothstep(.55, .95, vn(p / (1.15 * S))));
+    /* coming into being: the pen goes across the paper first, and then the colour is laid in, spreading from pools with a darker rim as wet paint does */
+    if (grow < 1.) { float go = vUv.x * .5 + (1. - vUv.y) * .5 + (vn(p / (70. * S)) - .5) * .5, pn = smoothstep(go - .1, go + .02, grow * 2.1 - .1), wet = grow * 2.6 - .95 - (vn(p / (120. * S) + 21.) * .8 + vn(p / (34. * S) + 9.) * .3 + (1. - vUv.y) * .35), w = smoothstep(0., .05, wet); col = mix(paper, col * (1. - .2 * smoothstep(.16, .03, wet)), w); ink *= pn; }
+    /* what is pointed at is ringed in crayon, by hand: round once and a little over */
+    if (rk > .01) { vec2 d = (p + wob * 2.2 - ring.xy) / ring.zw; float a = fract(atan(d.y, d.x) / 6.28318 + .62), r = length(d) + (vn(vec2(a * 5., 3.)) - .5) * .1, w = (2.6 + 1.6 * vn(vec2(a * 9., 7.))) * S / min(ring.z, ring.w), on = smoothstep(w, w * .55, abs(r - 1. + a * .07 - .035)) * step(a, rk * 1.05), two = smoothstep(w, w * .55, abs(r - 1.05 + a * .12)) * step(a, rk * 1.5 - .95); col = mix(col, rc, max(on, two) * (.72 + .28 * vn(p / (1.6 * S)))); ink *= 1. - max(on, two) * .8; }
+    gl_FragColor = vec4(mix(col, pen + col * .06, ink), 1.); }`, { grow: { value: 1 }, rk: { value: 0 }, ring: { value: new T3.Vector4(0, 0, 1, 1) }, rc: { value: new T3.Vector3(.93, .2, .42) }, t: { value: null }, td: { value: null }, tp: { value: null }, res: { value: new T3.Vector2() }, S: { value: 1 }, line: { value: 1 }, boil: { value: 0 }, wash: { value: new T3.Vector3(1.01, .985, .94) }, pen: { value: new T3.Vector3(.1, .075, .085) } });
+
 /* under water. For every point of the picture the buffer also knows how far away it is, which is enough to put it back in the
    world, and so: a net of light crawls over whatever is near the surface, colour drains with distance (red first) into the blue
    of the water, and the sun comes down in shafts that the view passes through. */
@@ -123,7 +175,7 @@ function ripple() {
   g.putImageData(im, 0, 0); const t = new T3.CanvasTexture(c); t.wrapS = t.wrapT = T3.RepeatWrapping; t.minFilter = T3.LinearMipmapLinearFilter; t.magFilter = T3.LinearFilter; return t;
 }
 
-let handT = null, W = 0, H = 0, soft = null, deepT = null, wet = null, aoT = null, halves = [], caust = null, bad = false, deepOK = true; const size = new T3.Vector2(), DEF = { bloom: .16, th: .92, vig: .16, ao: .7, aor: .36, crisp: .85, clear: 1 };
+let handT = null, W = 0, H = 0, soft = null, deepT = null, wet = null, aoT = null, halves = [], caust = null, bad = false, deepOK = true; const size = new T3.Vector2(), DEF = { ink: 1, line: 1, bloom: .16, th: .92, vig: .16, ao: .7, aor: .36, crisp: .85, clear: 1 };
 const target = (w, h, o) => { const t = new T3.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), Object.assign({ minFilter: T3.LinearFilter, magFilter: T3.LinearFilter, format: T3.RGBAFormat, depthBuffer: false, stencilBuffer: false }, o)); t.texture.generateMipmaps = false; return t; };
 function fit() {
   r.getDrawingBufferSize(size); if (size.x === W && size.y === H) return; W = size.x; H = size.y;
@@ -145,7 +197,7 @@ function pace() {
 }
 function render(scene, camera, o) {
   if (pace()) { if (G.room3 && G.room3.cur) G.room3.cur.size(); else if (G.scenes.map.resize) G.scenes.map.resize(); }
-  if (bad) { r.setRenderTarget(null); r.render(scene, camera); return; }
+  if (bad) { plainly(r, scene, camera); return; }
   const drawn = hand.mode && hand.k < 1, now = G.time || 0;
   if (drawn && hand.hold && hand.scene === scene && r.domElement.width === W && r.domElement.height === H && now >= hand.at && now - hand.at < hand.hold) return;      /* a drawing is made a dozen times a second, not sixty, and stays up in between */
   if (drawn) { hand.scene = scene; hand.at = now; }
@@ -165,9 +217,10 @@ function render(scene, camera, o) {
     for (let i = 1; i < halves.length; i++) { u = mDown.uniforms; u.t.value = halves[i - 1].texture; u.px.value.set(1 / halves[i - 1].width, 1 / halves[i - 1].height); pass(mDown, halves[i]); }
     r.autoClear = false; for (let i = halves.length - 1; i > 0; i--) { u = mUp.uniforms; u.t.value = halves[i].texture; u.px.value.set(1 / halves[i].width, 1 / halves[i].height); u.k.value = 1; pass(mUp, halves[i - 1]); } r.autoClear = auto;
     u = mOut.uniforms; u.t.value = src; u.tg.value = halves[0].texture; u.bloom.value = o.bloom == null ? DEF.bloom : o.bloom; u.vig.value = o.vig == null ? DEF.vig : o.vig; u.crisp.value = o.crisp == null ? DEF.crisp : o.crisp; u.clear.value = o.clear == null ? DEF.clear : o.clear; u.time.value = G.RM ? 0 : t; u.res.value.set(W, H);
-    if (!drawn) { pass(mOut, null); return; }
-    if (!handT) handT = target(W, H); pass(mOut, handT); u = mHand.uniforms; u.t.value = handT.texture; u.td.value = dt || null; u.dep.value = dt ? 1 : 0; u.res.value.set(W, H); u.k.value = hand.k; u.time.value = G.RM ? 0 : t; u.seed.value = G.RM ? 1 : Math.floor(t * 8) % 97 + 1; u.mode.value = hand.mode; pass(mHand, null);
-  } catch (err) { bad = true; console.warn('The finishing pass could not be used; scenes are drawn plainly.', err); r.setRenderTarget(null); r.render(scene, camera); }
+    if ((o.ink == null ? DEF.ink : o.ink) && dt && !drawn) { if (!handT) handT = target(W, H); pass(mOut, handT); u = mInk.uniforms; u.t.value = handT.texture; u.tp.value = src; u.td.value = dt; u.res.value.set(W, H); u.S.value = Math.max(.8, H / G.H) * (G.W < 600 ? .8 : 1); u.line.value = o.line == null ? DEF.line : o.line; u.boil.value = G.RM ? 0 : Math.floor(t * 3) % 3 * 31; u.grow.value = k3.POP.value; u.rk.value = ringed.k; { const q = W / G.W; u.ring.value.set(ringed.x * q, H - ringed.y * q, Math.max(12, ringed.rx * q), Math.max(12, ringed.ry * q)); } pass(mInk, null); if (k3.POP.value < .62) return; onTop(r, scene, camera, dt); return; }
+    if (!drawn) { pass(mOut, null); onTop(r, scene, camera, dt); return; }
+    if (!handT) handT = target(W, H); pass(mOut, handT); u = mHand.uniforms; u.t.value = handT.texture; u.td.value = dt || null; u.dep.value = dt ? 1 : 0; u.res.value.set(W, H); u.k.value = hand.k; u.time.value = G.RM ? 0 : t; u.seed.value = G.RM ? 1 : Math.floor(t * 8) % 97 + 1; u.mode.value = hand.mode; pass(mHand, null); onTop(r, scene, camera, dt);
+  } catch (err) { bad = true; console.warn('The finishing pass could not be used; scenes are drawn plainly.', err); plainly(r, scene, camera); }
 }
 /* ------------------------------------------------------------------ under water, the things themselves
    A surface under the sea is not painted a colour: sand lies in ripples, rock is crusted and furred with weed where the light
@@ -314,5 +367,5 @@ const wetKit = {
   }
 };
 
-k3.look = { render, DEF, hand, HANDS, wet: wetKit, get on() { return !bad; } };
+k3.look = { render, clean, ring, DEF, hand, HANDS, wet: wetKit, get on() { return !bad; } };
 })();

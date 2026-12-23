@@ -2,16 +2,13 @@
    happen inside in cartoons. It is a fair fight: the same rules for both, and either can be knocked out. The player picks a corner
    and the other fights back on her own. Tap (or the button, or the space bar) to bonk; hold Guard to block. A bonk thrown into a
    guard is wasted and leaves whoever threw it dazed for a moment; a guard cannot be held for long. Whoever is about to swing
-   draws her glove back first, so it can be seen coming. Ten bonks land and it is a knockout: the loser lies down, sees stars,
-   and sticks her tongue out.
-   The ring and the two of them are modelled in world/rooms/ring.py: each fighter is a handful of parts made about its own joint
-   (body, head with its hair, legs, upper arms, forearms with their gloves), which this script puts together and moves; the face is
-   painted onto the head as ever, so it can change. A 3D-only game: where 3D is not available it says so. */
+   draws her glove back first, so it can be seen coming. Ten bonks land and it is a knockout: the loser sits down on the canvas and sees stars.
+   The ring is world/rooms/ring.py; the two of them are drawn (people3d.js, toon-girl.js). Where 3D is not available it says so. */
 (() => {
 'use strict';
 const G = window.G; if (!G) return;
 const { lerp, clamp, sm, TAU, tone } = G, NEED = 10, WORDS = ['Bonk.', 'Pow.', 'Boop.', 'Bap.', 'Thwack.', 'Oof.'], NAME = { f: 'Meher', j: 'Jana' }, OTHER = { f: 'j', j: 'f' };
-const HIP = 4.4, NECK = 4.75, HEAD_C = 2.45, HEAD_R = 2.6, SC = 1.15, LEAD = { f: 'R', j: 'L' }, SIDE = { L: 1, R: -1 };          /* the same measures the model was made to */
+const LEAD = { f: 'R', j: 'L' }, SIDE = { L: 1, R: -1 };
 let U = null, R3 = null, active = false, me = 'f', hold = false, keyHold = false;
 const S = { fin: -1, ko: 0, done: false, endT: -1, said: 0, lost: null };
 const mk = dir => ({ dir, hits: 0, punch: 0, landed: false, guard: 0, up: false, upT: 0, cool: 0, jolt: 0, stun: 0, wind: 0, ai: 'idle', at: 1.6, expr: 'smile' });
@@ -30,54 +27,31 @@ function reset() {
 function swing(q) { const a = F[q]; if (!R3 || S.done || S.fin >= 0 || a.punch > 0 || a.stun > 0 || a.up) return false; a.punch = .001; a.landed = false; a.wind = 0; tone(q === 'f' ? 300 : 340, .08, 'triangle', .04, 0, 1.8); return true; }
 const bonk = () => swing(me);
 
-/* ------------------------------------------------------------------ putting a fighter together out of the model's parts */
-function rig(who) {
-  const R = R3, T3 = R.T3, N = R.named, p = who + '_', root = new T3.Group(), hips = new T3.Group(), g = { root, hips, arm: {}, leg: {} };
-  const put = (o, parent, x, y, z) => { parent.add(o); o.position.set(x, y, z); o.rotation.set(0, 0, 0); return o; };
-  root.rotation.order = 'YXZ'; root.scale.setScalar(SC); R.root.add(root); hips.position.y = HIP; root.add(hips);
-  g.body = put(N[p + 'body'], hips, 0, 0, 0); g.head = put(N[p + 'head'], g.body, 0, NECK, 0);
-  for (const s of ['L', 'R']) { const up = put(N[p + 'arm' + s], g.body, SIDE[s] * 1.95, 3.4, 0), fo = put(N[p + 'fore' + s], up, 0, -2.2, 0); up.rotation.order = 'YXZ'; g.arm[s] = { up, fo }; g.leg[s] = put(N[p + 'leg' + s], root, SIDE[s] * .82, HIP, 0); }
-  /* the face: painted on a patch of sphere that sits just proud of the head, so the skin shows through round the features */
-  const c = document.createElement('canvas'); c.width = c.height = 256; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; tex.anisotropy = 4;
-  const face = new T3.Mesh(new T3.SphereGeometry(HEAD_R * 1.014, 28, 20, Math.PI / 2 - 1, 2, Math.PI / 2 - 1, 2), new T3.MeshStandardMaterial({ map: tex, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  face.position.y = HEAD_C; face.scale.y = .97; face.renderOrder = 3; g.head.add(face); g.face = { g: c.getContext('2d'), tex, key: '' };
-  g.say = new T3.Object3D(); g.say.position.set(0, HEAD_C + 4.4, 0); g.head.add(g.say); g.v = new T3.Vector3();
-  return g;
-}
-function paintFace(who, g, expr, blink) {
-  const key = expr + (blink ? 'b' : '') + (who === 'j' ? JSON.stringify(G.look) : ''); if (g.face.key === key) return; g.face.key = key;
-  const c = g.face.g; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 256, 256); c.translate(128, 128); G.faceFeatures(c, who, { r: 112, expr, blink }); g.face.tex.needsUpdate = true;
-}
+/* ------------------------------------------------------------------ how each of them stands, for what she is doing. The two are drawn (people3d.js) */
 function pose(who, t) {
-  const a = F[who], g = R3.my.rig[who], at = R3.my[who + '0'], d = a.dir, lead = LEAD[who], rear = lead === 'L' ? 'R' : 'L', tw = lead === 'R' ? 1 : -1, still = G.RM ? 0 : 1;
+  const a = F[who], d3 = R3.my.rig[who], st = d3.state, at = R3.my[who + '0'], d = a.dir, lead = LEAD[who], tw = lead === 'R' ? 1 : -1, still = G.RM ? 0 : 1;
   const ext = a.punch > 0 ? Math.sin(clamp(a.punch, 0, 1) * Math.PI) : 0, gd = a.guard * (1 - ext), wd = a.wind * (1 - ext), lost = S.done && who === S.lost, won = S.done && !lost, ko = lost ? sm(S.ko) : 0, bob = Math.sin(t * 7 + (who === 'j' ? 1.4 : 0)) * still;
-  /* where she stands and which way she is turned: three-quarters to the front always (so her face is never lost behind her hair), flat on her back at the end */
-  const lunge = ext * 3.3, yaw = lost ? lerp(d * .62, d * Math.PI / 2, ko) : won ? d * .3 : d * (.62 + .3 * ext + .16 * wd);
-  g.root.position.set(S.done ? (lost ? d * (G.W < 520 ? 1.2 : 3.6) : -d * (G.W < 520 ? 6.6 : 9)) : at.x + d * (lunge - a.jolt * 1.1 - a.wind * .7), at.y + ko * 1.7 + (won ? Math.abs(Math.sin(t * 6)) * .5 * still : 0), at.z + (lost ? .4 : 0)); g.root.rotation.set(-ko * Math.PI / 2, yaw, 0);
-  g.hips.position.y = HIP + (lost ? 0 : bob * .1); g.hips.rotation.set(lost ? 0 : .1 + ext * .1 - a.jolt * .35 - wd * .12, lost ? 0 : tw * (ext * .1 - wd * .35), lost ? 0 : -d * ext * .14);
-  g.head.rotation.set(-a.jolt * .35 + (won ? -.12 : 0), 0, lost ? 0 : Math.sin(t * 1.3 + d) * .04 * still);
-  /* arms: gloves up in a stance, higher in a guard, one drawn back, one thrown, both in the air, or flung out */
-  for (const s of ['L', 'R']) { const A = g.arm[s], k = SIDE[s], isLead = s === lead;
-    if (won) { A.up.rotation.set(0, 0, k * (2.55 + Math.sin(t * 9 + k) * .12 * still)); A.fo.rotation.set(-.3, 0, 0); }
-    else if (lost) { A.up.rotation.set(0, 0, k * lerp(.3, 1.35, ko)); A.fo.rotation.set(-.25, 0, 0); }
-    else if (isLead) { A.up.rotation.set(lerp(lerp(lerp(-.62, -1.02, gd), .7, wd), -2.05, ext), d * ext * .56, k * lerp(.24, .02, ext)); A.fo.rotation.set(lerp(lerp(lerp(-1.75, -2.05, gd), -2.15, wd), -.05, ext), 0, 0); }
-    else { A.up.rotation.set(lerp(lerp(-.5, -1.02, gd), -.2, ext), 0, k * .24); A.fo.rotation.set(lerp(lerp(-1.9, -2.05, gd), -2.2, ext), 0, 0); }
-    g.leg[s].rotation.set(lost ? 0 : (isLead ? -.2 : .16) - ext * (isLead ? .25 : -.2) + bob * .03, 0, k * (lost ? lerp(.06, .24, ko) : .07)); }
-  a.expr = S.done ? (lost ? 'tongue' : 'joy') : a.jolt > .25 ? 'o' : a.stun > 0 ? 'pout' : a.punch > 0 ? 'grin' : a.up ? 'smirk' : 'smile';
-  paintFace(who, g, a.expr, !G.RM && ((t + (who === 'f' ? 1.7 : 0)) % 3.6) < .12);
+  /* three-quarters to the front always, so her face is never lost; at the end one of them sits down on the canvas with her legs out in front */
+  const lunge = ext * 5.6, narrow = G.W < 520; d3.mesh.position.set(S.done ? (lost ? d * (narrow ? 1.6 : 3.6) : -d * (narrow ? 6.2 : 8)) : at.x + d * (lunge - a.jolt * 1.1 - a.wind * .7), at.y + (won ? Math.abs(Math.sin(t * 6)) * .5 * still : bob * .1 * (1 - ko)), at.z + (lost ? .4 : 0));
+  st.yaw = lost ? lerp(d * .7, d * .35, ko) : won ? d * .25 : d * (.78 + .3 * ext + .16 * wd) + (lost ? 0 : tw * (ext * .1 - wd * .35)); st.sit = ko; st.seat = 1; st.lean = lost ? -.16 * ko : won ? 0 : .12 + ext * .16 - a.jolt * .4 - wd * .14; st.roll = lost || won ? 0 : -d * ext * .1; st.look = [lost ? 0 : -d * .18, lost ? .14 * ko : -a.jolt * .3]; st.tilt = lost ? Math.sin(t * 2.2) * .16 * ko * still : 0;
+  for (const s of ['L', 'R']) { const k = SIDE[s], isLead = s === lead; let A, L;
+    if (won) A = [0, 2.6 + Math.sin(t * 9 + k) * .12 * still, -.35, 0];
+    else if (lost) A = [lerp(-.6, .35, ko), lerp(.3, .42, ko), -.2, 0];
+    else if (isLead) A = [lerp(lerp(lerp(-.62, -1.02, gd), .7, wd), -1.62, ext), lerp(.24, .02, ext), lerp(lerp(lerp(-1.95, -2.2, gd), -2.15, wd), -.05, ext), d * k * ext * .3];
+    else A = [lerp(lerp(-.5, -1.02, gd), -.2, ext), .24, lerp(lerp(-2.05, -2.2, gd), -2.2, ext), 0];
+    if (lost) L = [lerp(-.1, -1.5, ko), lerp(.2, .12, ko)]; else if (won) L = [0, 0]; else L = [(isLead ? -.42 : .2) - ext * (isLead ? .3 : -.25), (isLead ? .42 : .34) + bob * .05 + ext * (isLead ? .15 : -.2)];
+    st['arm' + s] = A; st['leg' + s] = L; }
+  st.expr = S.done ? (lost ? 'tongue' : 'joy') : a.jolt > .25 ? 'o' : a.stun > 0 ? 'sad' : a.punch > 0 ? 'grin' : a.up ? 'smirk' : 'smile';
+  d3.pose(1 / 60, t);
 }
-const headAt = who => R3.my.rig[who].head.getWorldPosition(R3.my.rig[who].v).add(R3.my.up);
+const headAt = who => R3.my.rig[who].say.getWorldPosition(R3.my.v2);
 
 function set3() {
   const R = R3, my = R.my, T3 = R.T3, col = c => new T3.Color(c).convertSRGBToLinear();
   R.tap = name => { if (name === 'bell') { tone(1568, .7, 'sine', .08); tone(2349, .5, 'sine', .04, .01); } };
   R.miss = () => bonk();
-  for (const m of R.mats) { if (/^beam_/.test(m.name)) m.opacity = .045;                     /* the lamps' beams, kept faint so the fight can be seen */
-    else if (m.name === 'plain_dcab82' || m.name === 'plain_f7d7bf') { m.roughness = .8; m.emissive.copy(m.color).multiplyScalar(.2); if (m.userData.det) m.userData.det.value = 0; }      /* skin stays smooth: no grain on it */
-    else if (/^plain_(17141d|241c24)$/.test(m.name)) { m.color.copy(col('#4a2b1c')); m.roughness = .34; m.emissive.copy(col('#2c1810')).multiplyScalar(.5); }      /* dark hair, with enough light in it to show its shape */
-    else if (/^plain_(4e4a66|5c3725|8a5632|b47a44|deaa70)$/.test(m.name)) { m.roughness = .4; m.emissive.copy(m.color).multiplyScalar(.3); }      /* hair has a sheen */      /* skin keeps its own colour in the shade */
-    else if (m.name === 'plain_7a2a5b' || m.name === 'plain_5a1e44') { const c = G.janaTop(); m.color.copy(col(c ? (m.name === 'plain_7a2a5b' ? c.top : c.leg || c.dark || c.top) : '#' + m.name.slice(6))); } }      /* Jana fights in whatever she chose in the wardrobe */
-  if (my.made) return; my.made = true; my.v = new T3.Vector3(); my.up = new T3.Vector3(0, HEAD_C * SC * R.K, 0); my.f0 = R.at('pf'); my.j0 = R.at('pj'); my.rig = { f: rig('f'), j: rig('j') };
+  for (const m of R.mats) if (/^beam_/.test(m.name)) m.opacity = .045;                     /* the lamps' beams, kept faint so the fight can be seen */
+  if (my.made) return; my.made = true; my.v = new T3.Vector3(); my.v2 = new T3.Vector3(); my.f0 = R.at('pf'); my.j0 = R.at('pj'); my.rig = {}; for (const q of ['f', 'j']) my.rig[q] = G.doll(R, q, { at: my[q + '0'], h: 17, state: { outfit: 'box', quick: true, hands: { L: 'fist', R: 'fist' } } });
   /* the cloud: a heap of puffs that will not keep still, and a glove of each colour somewhere in it */
   const puff = new T3.MeshStandardMaterial({ color: col('#f6f1e6'), roughness: 1 }), ico = new T3.IcosahedronGeometry(1, 2); my.cloud = new T3.Group(); my.cloud.position.set(0, my.f0.y + 6.4, my.f0.z); my.cloud.visible = false; R.root.add(my.cloud);
   my.puffs = Array.from({ length: 13 }, (q, i) => { const m = new T3.Mesh(ico, i % 4 === 3 ? new T3.MeshStandardMaterial({ color: col('#e2d8c6'), roughness: 1 }) : puff); m.castShadow = true; my.cloud.add(m); return m; });
@@ -113,7 +87,7 @@ function update(dt) {
   }
   if (S.fin < 0 && !S.done && dazed && F[me].stun <= .3) setStep();
   /* the end of it: the cloud, then one of them lying down */
-  const inCloud = S.fin >= 0 && !S.done; my.cloud.visible = inCloud; my.rig.f.root.visible = my.rig.j.root.visible = !inCloud;
+  const inCloud = S.fin >= 0 && !S.done; my.cloud.visible = inCloud; my.rig.f.mesh.visible = my.rig.j.mesh.visible = !inCloud;
   if (inCloud) { S.fin += dt; const r = G.R(7 + (G.RM ? 0 : Math.floor(t * 12)));
     my.puffs.forEach((m, i) => { const a = i / 13 * TAU + r() * .6, e = (r() - .5) * 1.6, d = i ? 2 + r() * 3.2 : 0, s = i ? 1.8 + r() * 1.5 : 3.6; m.position.set(Math.cos(a) * Math.cos(e) * d * 1.25, Math.sin(e) * d * .8, Math.sin(a) * Math.cos(e) * d * .7); m.scale.setScalar(s); });
     my.mitts.forEach(m => { const a = r() * TAU, e = (r() - .3) * 1.2; m.position.set(Math.cos(a) * 6.2, Math.sin(e) * 4.4, Math.sin(a) * 2.2 + 1.2); });

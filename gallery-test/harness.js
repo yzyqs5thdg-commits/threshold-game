@@ -26,7 +26,6 @@ exports.open = async ({ scene = 'map', size = [800, 450], touch = false, still =
   const step = (n = 1, dt = .05) => page.evaluate(([n, dt]) => window.__step(n, dt), [n, dt]);
   const errors = []; page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 300)); });
   page.on('pageerror', e => errors.push(e.message + ' @ ' + ((e.stack || '').split('\n')[1] || '').trim().replace(/https?:\/\/localhost:\d+\//, '')));
-  let peopleIn = false; page.on('requestfinished', q => { if (/world\/people\.json/.test(q.url())) peopleIn = true; });
   await page.goto(`http://localhost:${server.address().port}/#${scene}`);
 
   if (!film) await page.evaluate(() => G.film && G.film.stop());                       /* film: true leaves the opening on */
@@ -42,9 +41,7 @@ exports.open = async ({ scene = 'map', size = [800, 450], touch = false, still =
   const hot = (id, name, n = 0) => page.evaluate(([id, name, n]) => { const R = G.scenes[id].debug.R3, h = R && R.hots.filter(h => h.name === name)[n]; if (!h) return null;
     const v = new R.T3.Vector3(); h.proxy.getWorldPosition(v); v.project(R.camera); const r = G.k3.cv3.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, on: h.on }; }, [id, name, n]);
   const tap = (x, y) => touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
-  /* the two dolls' model fetched and built: what a visitor who has been anywhere at all already has by the time she opens a room */
-  const dolls = async (ms = 30000) => { await page.evaluate(() => G.doll.load()); const t = Date.now(); while (!peopleIn && Date.now() - t < ms) await page.waitForTimeout(200); await page.waitForTimeout(400); return peopleIn; };
   /* run a place's frames by hand, so that a test does not wait on the speed of software rendering */
   const frames = (id, n, dt = .05) => page.evaluate(([id, n, dt]) => { for (let i = 0; i < n; i++) G.scenes[id].frame(dt); }, [id, n, dt]);
-  return { page, errors, until, ticking, room, go, hot, tap, dolls, frames, step, close: async () => { await browser.close(); server.close(); } };
+  return { page, errors, until, ticking, room, go, hot, tap, frames, step, close: async () => { await browser.close(); server.close(); } };
 };

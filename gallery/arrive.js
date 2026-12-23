@@ -1,17 +1,17 @@
 /* arrive.js — how a place comes to be there, once the crossing (wipe.js) lifts: drawn in pencil and then painted in, plotted as a
-   blueprint, printed in dots, as an old film that finds its colours, or stood up out of the floor like a pop-up book.
+   blueprint, printed in dots, as an old film that finds its colours, or in pen that goes across the paper first, with the colour laid in after it.
    And the brush: a small button in every modelled place that has it drawn over by one hand after another, for as long as she likes.
-   The hands themselves are in look.js; the pop-up is in rooms3d.js. */
+   All of it is in look.js. */
 (() => {
 'use strict';
 const G = window.G, k3 = G && G.k3, L = k3 && k3.look; if (!L) return;
 const { hand } = L, { tone, clamp } = G;
 /* place: [hand, seconds before it gives way, seconds to give way], pop: seconds */
 const HOW = {
-  map: { hand: ['pencil', 0.33, 1.4] }, kitchen: { pop: 1.5 }, rooftop: { hand: ['paint', 0.54, 1.54] }, chai: { hand: ['pencil', 0.42, 1.4] }, dumplings: { pop: 1.5 }, medal: { hand: ['print', 0.48, 1.12] },
+  map: { pop: 2.2 }, kitchen: { pop: 1.9 }, rooftop: { hand: ['paint', 0.54, 1.54] }, chai: { hand: ['pencil', 0.42, 1.4] }, dumplings: { pop: 1.9 }, medal: { hand: ['print', 0.48, 1.12] },
   mexico: { hand: ['paint', 0.42, 1.26] }, bahamas: { hand: ['paint', 0.42, 1.4] }, frontdoor: { hand: ['pencil', 0.36, 1.26] }, city: { hand: ['film', 0.42, 1.26] }, un: { hand: ['blueprint', 0.36, 1.12] }, table: { hand: ['paint', 0.36, 1.26] },
-  garden: { hand: ['paint', 0.42, 1.68] }, park: { hand: ['pencil', 0.42, 1.82] }, wardrobe: { pop: 1.4 }, booth: { hand: ['film', 0.48, 1.26] }, tarot: { hand: ['glass', 0.6, 1.4] }, bar: { hand: ['glass', 0.48, 1.26] }, jail: { hand: ['film', 0.66, 1.68] },
-  lake: { hand: ['pencil', 0.42, 1.54] }, sled: { hand: ['print', 0.36, 1.12] }, cake: { pop: 1.6 }, flat: { hand: ['blueprint', 0.54, 1.4] }, sneak: { hand: ['film', 0.72, 1.54] }, ring: { hand: ['print', 0.6, 1.26] }, reef: { hand: ['squares', 0.42, 1.12] },
+  garden: { hand: ['paint', 0.42, 1.68] }, park: { hand: ['pencil', 0.42, 1.82] }, wardrobe: { pop: 1.8 }, booth: { hand: ['film', 0.48, 1.26] }, tarot: { hand: ['glass', 0.6, 1.4] }, bar: { hand: ['glass', 0.48, 1.26] }, jail: { hand: ['film', 0.66, 1.68] },
+  lake: { hand: ['pencil', 0.42, 1.54] }, sled: { hand: ['print', 0.36, 1.12] }, cake: { pop: 2 }, flat: { hand: ['blueprint', 0.54, 1.4] }, sneak: { hand: ['film', 0.72, 1.54] }, ring: { hand: ['print', 0.6, 1.26] }, reef: { hand: ['squares', 0.42, 1.12] },
   puntacana: { hand: ['print', 0.42, 1.26] }, walk: { hand: ['film', 0.42, 1.4] }, lib: { hand: ['pencil', 0.48, 1.54] }
 };
 const HOLD = { pencil: .084, blueprint: 0, print: .084, squares: .067, film: .055, paint: .1, glass: 0 }, ORDER = ['pencil', 'paint', 'print', 'film', 'glass', 'squares', 'blueprint'];
@@ -31,7 +31,7 @@ function set(id) {
   run = null; k3.POP.value = 1; const how = HOW[id], R = G.room3 && G.room3.cur, has = id === 'map' ? !!k3.ok : !!R; seen(); if (!has || !L.on) { plain(); return; }
   if (kept >= 0) { hand.on(ORDER[kept], 0); start({ wait: true, span: [0, 1], at() {} }); return; }
   plain(); if (!how || G.RM) return; const been = seenOnce.has(id) ? .55 : 1; seenOnce.add(id);        /* the second time round it is quicker about it */
-  if (how.pop && R) { k3.POP.value = 0; start({ wait: true, span: [.1, how.pop * (been + 1) / 2], at(k) { k3.POP.value = k; }, end() { k3.POP.value = 1; } }); }
+  if (how.pop) { k3.POP.value = 0; start({ wait: true, span: [.1, how.pop * (been + 1) / 2], at(k) { k3.POP.value = k; }, end() { k3.POP.value = 1; } }); }
   else if (how.hand) { hand.on(how.hand[0], 0); start({ wait: true, span: how.hand.slice(1).map(q => q * been), at(k) { hand.k = k * k * (3 - 2 * k) * .999; }, end: plain }); }
 }
 /* the brush is there wherever there is a model to draw */

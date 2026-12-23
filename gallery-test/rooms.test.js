@@ -20,7 +20,6 @@ test('photo booth: the room opens, and the two of them walk into the booth', T, 
 test('rooftop, opened from the map as a visitor does: it opens, and the bag unpacks', T, async () => {
   const X = await open({ scene: 'map' });
   try {
-    assert.ok(await X.dolls(), 'the dolls are loaded, as they are for anyone who has been on the map a moment');
     await X.page.evaluate(() => { G.room3.want('rooftop'); });                              /* the map fetches every room in turn; ask for this one now */
     assert.ok(await X.until(() => G.room3.ready('rooftop'), null, 60000), 'the rooftop model has arrived, as it has for anyone who has been on the map a while');
     assert.ok(await X.go('rooftop'), 'the rooftop opens'); clean(X);

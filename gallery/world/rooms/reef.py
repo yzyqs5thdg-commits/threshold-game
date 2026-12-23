@@ -2,7 +2,7 @@
 rising to rocky mounds and a pinnacle, loose boulders, an arch to swim through, and the steps of something very old. On it grow
 hard corals, sea fans and rods that sway, sponges, turtle grass and kelp; among it lie the ribs of a boat, a treasure chest and a
 giant clam with a pearl in it. What lives there (turtles, a manta ray, fish, jellyfish, an octopus) the page (reef.js) sets
-swimming, along with the two friends, who are modelled here in parts as they are for the ring.
+swimming, along with the two friends, who are drawn.
 
 Things are grouped into objects by what they are made of, because the page gives each kind its own surface: 'seabed', 'rocks',
 'ruin', 'coral', 'soft' (whatever sways), 'kelp', and 'room' for the rest. The page is also sent a table of how high the bottom
@@ -10,7 +10,6 @@ is everywhere (and how rocky), so that nobody swims through it and the plants kn
 from roomkit import *
 import roomkit, bmesh
 from mathutils import noise
-from rooms import ring
 
 SURF = 130                                                                    # the height of the water's surface
 ROCKS = []                                                                    # [x, up, front, radius] of whatever is solid besides the bed itself, for the page
@@ -21,6 +20,29 @@ RK = ['#6f6a62', '#7a746a', '#646058']
 RUIN = (-74, -98, .5)                                                         # where the old steps are, and how they are turned
 fbm = lambda x, y, z=0., o=4: noise.fractal(Vector((x, y, z)), 1.0, 2.0, o)                                                  # about -1 to 1
 rdg = lambda x, y, z=0.: min(1., noise.ridged_multi_fractal(Vector((x, y, z)), 1.0, 2.0, 4, 1.0, 2.0) / 1.7)                 # 0 to 1, in ridges
+def sweep(b, bands, pts, rad, seg=10, flat=1.0, steps=4):
+    """A smooth tube through pts whose thickness follows rad, closed to a point at each end.
+    bands is [(material, how far along it runs, 0 to 1), ...] so it can change colour down its length."""
+    P = [Vector(q) for q in pts]; n = len(P); S, W = [], []
+    for i in range(n - 1):
+        p0, p1, p2, p3 = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, n - 1)]
+        for k in range(steps):
+            t = k / steps; S.append(.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t)); W.append(rad[i] * (1 - t) + rad[i + 1] * t)
+    S.append(P[-1]); W.append(rad[-1]); m = len(S); rings = []
+    for j in range(m):
+        tan = (S[min(j + 1, m - 1)] - S[max(j - 1, 0)]).normalized(); side = tan.cross(Vector((0, 1, 0)))
+        if side.length < 1e-3: side = tan.cross(Vector((1, 0, 0)))
+        side.normalize(); nor = side.cross(tan).normalized()
+        rings.append([tuple(S[j] + (side * math.cos(q * TAU / seg) * flat + nor * math.sin(q * TAU / seg)) * W[j]) for q in range(seg)])
+    j0 = 0
+    for bi, (mat, u1) in enumerate(bands):
+        j1 = m - 1 if bi == len(bands) - 1 else max(j0 + 1, round(u1 * (m - 1))); V = [v for r in rings[j0:j1 + 1] for v in r]; F = []
+        for j in range(j1 - j0):
+            for q in range(seg): F.append((j * seg + q, j * seg + (q + 1) % seg, (j + 1) * seg + (q + 1) % seg, (j + 1) * seg + q))
+        if j0 == 0: V.append(tuple(S[0] - (S[1] - S[0]).normalized() * W[0] * .6)); F += [((q + 1) % seg, q, len(V) - 1) for q in range(seg)]
+        if j1 == m - 1: base = (j1 - j0) * seg; V.append(tuple(S[-1] + (S[-1] - S[-2]).normalized() * W[-1] * 1.2)); F += [(base + q, base + (q + 1) % seg, len(V) - 1) for q in range(seg)]
+        b.raw(mat, V, F); j0 = j1
+
 def ss(a, b, v): t = max(0., min(1., (v - a) / (b - a))); return t * t * (3 - 2 * t)
 _r = random.Random(41)
 MOUNDS = [(0, 30, 54, 30), (-30, 52, 30, 20), (36, 14, 30, 24), (122, -62, 27, 52), (62, -48, 18, 12), (-40, -72, 14, 8), (100, 110, 30, 16), (-120, 130, 34, 22), (-150, -60, 30, 18), (150, 30, 26, 20)]
@@ -106,7 +128,7 @@ def rods(b, rnd, x, y, z, c, s=1.):
     for k in range(rnd.randint(4, 7)):
         h = rnd.uniform(7, 15) * s; a = rnd.uniform(0, TAU); o = rnd.uniform(.3, 1.6); ph = rnd.uniform(0, 6); lean = rnd.uniform(.05, .3)
         pts = [(x + math.cos(a) * (o + u * h * lean) + math.sin(u * 4 + ph) * .5 * u, y + math.sin(a) * (o + u * h * lean) + math.cos(u * 3 + ph) * .5 * u, z + u * h - .5) for u in (i / 4 for i in range(5))]
-        ring.sweep(b, [(pl(c), 1)], pts, [.36, .34, .3, .26, .16], seg=5, steps=1)
+        sweep(b, [(pl(c), 1)], pts, [.36, .34, .3, .26, .16], seg=5, steps=1)
 def grasses(b, rnd, x, y, n=22, R=7.):
     for k in range(n):
         h = rnd.uniform(3, 8); a = rnd.uniform(0, TAU); d = R * math.sqrt(rnd.uniform(0, 1)); px, py = x + math.cos(a) * d, y + math.sin(a) * d
@@ -116,11 +138,11 @@ def kelp(b, rnd, x, y, z, k):
         h = rnd.uniform(46, 86); ph = rnd.uniform(0, 6); c = ('#5d7a2e', '#6f8a34')[(k + q) % 2]
         with b.at(x + rnd.uniform(-3, 3), y + rnd.uniform(-3, 3), z - .5, rz=rnd.uniform(0, PI)):
             pts = [(math.sin(u * 5 + ph) * 2.2 * u, math.cos(u * 4 + ph) * 1.2 * u, u * h) for u in (i / 9 for i in range(10))]
-            ring.sweep(b, [(pl(c), 1)], pts, [.4, .5, .55, .55, .55, .5, .5, .45, .4, .2], seg=4, steps=1)
+            sweep(b, [(pl(c), 1)], pts, [.4, .5, .55, .55, .55, .5, .5, .45, .4, .2], seg=4, steps=1)
             for i in range(1, 10):                                                                                      # blades off the stalk, each with its float
                 for sd in ((-1, 1) if i % 2 else (1,)):
                     p = pts[i]; ln = rnd.uniform(5, 9); a = sd * rnd.uniform(.7, 1.2); e = (p[0] + math.sin(a) * ln, p[1] + rnd.uniform(-1, 1), p[2] + math.cos(a) * ln * .7)
-                    ring.sweep(b, [(pl(c), 1)], [p, ((p[0] + e[0]) / 2, (p[1] + e[1]) / 2, (p[2] + e[2]) / 2 + .6), e], [.3, 1.1, .25], seg=4, flat=.16, steps=2); b.ball(pl('#a8a84a'), p[0] + sd * .5, p[1], p[2] + .2, .55, sub=1)
+                    sweep(b, [(pl(c), 1)], [p, ((p[0] + e[0]) / 2, (p[1] + e[1]) / 2, (p[2] + e[2]) / 2 + .6), e], [.3, 1.1, .25], seg=4, flat=.16, steps=2); b.ball(pl('#a8a84a'), p[0] + sd * .5, p[1], p[2] + .2, .55, sub=1)
 
 # ------------------------------------------------------------------ what swims (each made facing the front, about its own middle, in parts the page moves)
 def turtle():
@@ -151,7 +173,7 @@ def manta():
 def fish(name, L, H, w, body, fin, tail=None, bars=None, stripe=None, seg=8):
     """A fish, nose to the front: a body drawn through its cross-sections, fins and a forked tail."""
     b = Build(); prof = [(0, .2), (.1, .58), (.26, .92), (.45, 1), (.65, .8), (.84, .42), (1, .2)]; y = lambda u: -L + u * 1.75 * L
-    ring.sweep(b, [(pl(body), 1)], [(0, y(u), 0) for u, f in prof], [w * f for u, f in prof], seg=seg, flat=H / w, steps=2)
+    sweep(b, [(pl(body), 1)], [(0, y(u), 0) for u, f in prof], [w * f for u, f in prof], seg=seg, flat=H / w, steps=2)
     with b.at(rz=PI / 2):
         b.prism(pl(tail or fin), [(.72 * L, 0), (1.5 * L, H * 1.05), (1.22 * L, 0), (1.5 * L, -H * 1.05)], -w * .12, w * .24)
         if seg > 5: b.prism(pl(fin), [(-.5 * L, H * .9), (.05 * L, H * 1.5), (.5 * L, H * .62)], -w * .1, w * .2); b.prism(pl(fin), [(.05 * L, -H * .85), (.3 * L, -H * 1.3), (.52 * L, -H * .6)], -w * .1, w * .2)
@@ -164,32 +186,15 @@ def jelly():
     rnd = random.Random(5); b = Build(); b.lathe(gw('#ff9fd8'), 0, 0, 0, [(0, 3.2), (1.5, 2.9), (2.7, 1.9), (3.1, .6), (2.8, 0), (2, .5), (0, .9)], 14)
     for k in range(8):
         a = k * TAU / 8; ph = rnd.uniform(0, 6); ln = rnd.uniform(6, 9.5)
-        ring.sweep(b, [(pl('#ffe9f6'), 1)], [(math.cos(a) * 1.7 + math.sin(u * 5 + ph) * .5 * u, math.sin(a) * 1.7 + math.cos(u * 4 + ph) * .5 * u, .5 - u * ln) for u in (i / 5 for i in range(6))], [.2, .18, .15, .12, .09, .04], seg=4, steps=2)
+        sweep(b, [(pl('#ffe9f6'), 1)], [(math.cos(a) * 1.7 + math.sin(u * 5 + ph) * .5 * u, math.sin(a) * 1.7 + math.cos(u * 4 + ph) * .5 * u, .5 - u * ln) for u in (i / 5 for i in range(6))], [.2, .18, .15, .12, .09, .04], seg=4, steps=2)
     b.done('jelly', (0, 0, -60))
 def octopus(x, y, z):
     c, rnd = '#b8523e', random.Random(11); b = Build(); b.ball(pl(c), 0, .4, 3.5, 3, sz=1.18, sub=3); b.ball(pl(shade(c, .85)), 0, 0, 1.3, 2.6, sz=.5, sub=2)
     for sx in (-1, 1): b.ball(pl('#f2ead8'), sx * 1.15, -2.2, 3.5, .8, sub=2); b.ball(pl('#1c1c22'), sx * 1.2, -2.85, 3.5, .42, sub=1)
     for k in range(8):
         a = (k + .5) * TAU / 8; ca, sa = math.cos(a), math.sin(a); cu = rnd.uniform(-1.2, 1.2)
-        ring.sweep(b, [(pl(c), .7), (pl(shade(c, 1.3)), 1)], [(ca * 1.6, sa * 1.6, 1.6), (ca * 3.8, sa * 3.8, .9), (ca * 5.8 - sa * cu, sa * 5.8 + ca * cu, .5), (ca * 7 - sa * cu * 2.2, sa * 7 + ca * cu * 2.2, .9), (ca * 6.6 - sa * cu * 3, sa * 6.6 + ca * cu * 3, 1.8)], [.95, .78, .56, .36, .14], seg=6, steps=3)
+        sweep(b, [(pl(c), .7), (pl(shade(c, 1.3)), 1)], [(ca * 1.6, sa * 1.6, 1.6), (ca * 3.8, sa * 3.8, .9), (ca * 5.8 - sa * cu, sa * 5.8 + ca * cu, .5), (ca * 7 - sa * cu * 2.2, sa * 7 + ca * cu * 2.2, .9), (ca * 6.6 - sa * cu * 3, sa * 6.6 + ca * cu * 3, 1.8)], [.95, .78, .56, .36, .14], seg=6, steps=3)
     b.done('octo', (x, y, z), dict(bob=[.05, 1.3, 0]))
-
-# ------------------------------------------------------------------ the two of them, for swimming: the ring's build, without the gloves and with fins
-def swimmer(who):
-    L = ring.LOOKS[who]; sk = pl(L['skin']); P = who + '_'; park = (0, 0, -60); fin = pl('#f4a8c0' if who == 'j' else '#d8262c'); C, R = ring.HEAD_C, ring.HEAD_R
-    b = Build()
-    with b.at(0, 0, 0, sy=.76):
-        b.lathe(pl(L['shorts']), 0, 0, -.6, [(0, 0), (1.45, .12), (1.84, .9), (1.76, 2)], 22); b.lathe(pl(L['top']), 0, 0, 1.3, [(1.72, 0), (1.86, .9), (1.8, 1.8), (1.42, 2.36), (.86, 2.56), (0, 2.6)], 22); b.torus(pl(L['trim']), 0, 0, 1.38, 1.76, .17, 22, 6)
-    for sx in (-1, 1): b.ball(sk, sx * 1.7, 0, 3.4, .68, sub=2)
-    b.lathe(sk, 0, 0, 3.55, [(.7, 0), (.6, .5), (.58, 1.4)], 14); b.torus(mt(GOLD), 0, -.04, 3.98, .7, .045, 18, 4); b.done(P + 'body', park)
-    hd = Build(); hd.ball(sk, 0, 0, C, R, sz=.97, sub=4); hd.ball(sk, 0, -R + .06, C - .5, .17, sub=2)
-    for sx in (-1, 1): hd.ball(sk, sx * 2.5, .25, C - .3, .42, sub=1, sx=.5)
-    ring.hair(hd, L); hd.done(P + 'head', park)
-    for side, sx in (('L', 1), ('R', -1)):
-        g = Build(); g.lathe(sk, 0, 0, -3.7, [(.44, 0), (.52, 1.5), (.72, 3.7)], 12); g.ball(sk, 0, 0, -3.7, .46, sub=1)                                # a leg about the hip, and its fin
-        g.lathe(fin, 0, 0, -4.3, [(.5, 0), (.56, .8)], 10); g.frustum(fin, 0, -.1, -8.2, 2.3, .14, 4, .9, .6); g.done(P + 'leg' + side, park)
-        u = Build(); u.lathe(sk, 0, 0, -2.2, [(.46, 0), (.54, 2.2)], 12); u.ball(sk, 0, 0, -2.2, .47, sub=1); u.done(P + 'arm' + side, park)
-        f = Build(); f.lathe(sk, 0, 0, -1.9, [(.38, 0), (.46, 1.9)], 12); f.ball(sk, 0, 0, -2.25, .56, sub=2, sz=1.15); f.done(P + 'fore' + side, park)
 
 def build():
     global RUINZ
@@ -313,7 +318,7 @@ def build():
     for x, y in ((-30, 40), (20, 10), (118, -66), (-88, 2), (60, -52), (-6, 62), (rx0, ry0)): b.fx('bubble', x, y, ground(x, y) + 1)
     mark('start', 0, -150, 62); roomkit.DATA['rocks'] = ROCKS[:]; roomkit.DATA['surf'] = SURF
     b.done('room')
-    turtle(); manta(); jelly(); swimmer('f'); swimmer('j')
+    turtle(); manta(); jelly()
     fish('fish_a', 2.0, .78, .36, '#9fb0bc', '#c8a82c', tail='#d0ac28', stripe='#d4b030')             # silver, with a yellow line and tail
     fish('fish_b', 1.6, 1.08, .3, '#2a4f9a', '#27488c', tail='#d8b838')                              # deep blue and oval
     fish('fish_c', 1.4, .9, .3, '#c8c070', '#b0a860', bars=(.3, .44, .58, .72))                      # yellow-silver, barred dark
