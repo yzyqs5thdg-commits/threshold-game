@@ -70,6 +70,8 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 #title #tagain { margin-top: 6px; }
 #film { position: fixed; inset: 0; z-index: 7; background: #140a18; transition: opacity 1s ease; } #film canvas { width: 100%; height: 100%; display: block; }
 #tplay { position: absolute; left: 50%; top: 50%; width: clamp(92px, 17vmin, 150px); aspect-ratio: 1; margin: 0; padding: 0; translate: -50% -50%; border-radius: 50%; background: #f0508c; border: 5px solid #fff3dc; box-shadow: 0 6px 0 #a3205a, 0 12px 34px rgba(20, 5, 30, .5); cursor: pointer; animation: tbeat 1.2s ease-in-out infinite; } #tplay svg { width: 74%; height: 74%; display: block; margin: 13%; } #tplay path { fill: #fff; stroke: #fff; stroke-width: 9; stroke-linejoin: round; } #tplay:hover { background: #ff6aa2; } @keyframes tbeat { 50% { scale: 1.07; } } #film.on #tplay { display: none; }
+.trui .trhud { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 10px; padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px; }
+.trbar { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 14px; pointer-events: none; } .trbar button { pointer-events: auto; }
 #tskip { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: rgba(20, 10, 24, .55); color: #fff3dc; box-shadow: none; font-size: 15px; padding: 9px 18px; border-radius: 99px; }
 #mapui { transition: opacity .8s ease; }
 #title p { margin: 0; font-family: var(--display); font-size: clamp(17px, 2.6vw, 24px); color: var(--title); text-shadow: 0 1px 10px rgba(28, 39, 72, .6); }
@@ -588,26 +590,6 @@ button[id$="leave"], button.out { font-size: 0; padding: 8px 14px; } button[id$=
       <p class="keep">Keepsake found: the mugshot</p>
       <button id="jlmap" type="button">Back to the map</button>
       <button id="jlbarbtn" type="button" class="alt">Back to the bar</button>
-    </div>
-  </div>
-</div>
-
-<div id="qui" hidden>
-  <div class="over" id="qhud">
-    <p class="pill step" id="qstep" aria-live="polite"></p>
-    <div class="krow">
-      <button class="small" id="qsound" type="button" aria-pressed="true">Sound on</button>
-      <button class="small" id="qleave" type="button">Back to the map</button>
-    </div>
-  </div>
-  <div class="over" id="qbar"><button id="qdo" type="button">Shuffle the cards</button></div>
-  <div class="over sheet" id="qend" hidden>
-    <div class="paper">
-      <h2>The Sun, the Star, the Magician</h2>
-      <p class="keep">Keepsake found: the three cards</p>
-      <button id="qstay" type="button">Stay a while</button>
-      <button id="qagain" type="button" class="alt">Read again</button>
-      <button id="qback" type="button" class="alt">Back to the map</button>
     </div>
   </div>
 </div>
@@ -1312,7 +1294,6 @@ const G = window.G = {
 <script src="garden.js"></script>
 <script src="wardrobe.js"></script>
 <script src="booth.js"></script>
-<script src="tarot.js"></script>
 <script src="bar.js"></script>
 <script src="jail.js"></script>
 <script src="lake.js"></script>
@@ -1341,5 +1322,8 @@ const G = window.G = {
 <script src="arrive.js"></script>
 <script src="toon-cast.js"></script>
 <script src="toon.js"></script>
+<script src="toon-body.js"></script>
+<script src="toon-room.js"></script>
+<script src="tarot.js"></script>
 <script src="doodle.js"></script>
 <script>window.G.boot();</script>
