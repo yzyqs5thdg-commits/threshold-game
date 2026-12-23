@@ -1,123 +1,109 @@
-/* The ring: Meher and Jana have it out, and nobody is hurt. Big soft gloves, stars, and at the end the kind of dust cloud fights
-   happen inside in cartoons. It is a fair fight: the same rules for both, and either can be knocked out. The player picks a corner
-   and the other fights back on her own. Tap (or the button, or the space bar) to bonk; hold Guard to block. A bonk thrown into a
-   guard is wasted and leaves whoever threw it dazed for a moment; a guard cannot be held for long. Whoever is about to swing
-   draws her glove back first, so it can be seen coming. Ten bonks land and it is a knockout: the loser sits down on the canvas and sees stars.
-   The ring is world/rooms/ring.py; the two of them are drawn (people3d.js, toon-girl.js). Where 3D is not available it says so. */
+/* ring.js — the ring, painted: Meher and Jana have it out in front of a hall full of animals, and nobody is hurt. Big soft gloves, stars, and at the end the kind of
+   dust cloud fights happen inside in cartoons. It is a fair fight: the same rules for both, and either can be knocked out. The player picks a corner and the other
+   fights back on her own. Tap (or the button, or the space bar) to bonk; hold Guard to block. A bonk thrown into a guard is wasted and leaves whoever threw it dazed
+   for a moment; a guard cannot be held for long. Whoever is about to swing draws her glove back first, so it can be seen coming. Ten bonks land and it is a
+   knockout: the loser sits down on the canvas and sees stars. */
 (() => {
 'use strict';
-const G = window.G; if (!G) return;
-const { lerp, clamp, sm, TAU, tone } = G, NEED = 10, WORDS = ['Bonk.', 'Pow.', 'Boop.', 'Bap.', 'Thwack.', 'Oof.'], NAME = { f: 'Meher', j: 'Jana' }, OTHER = { f: 'j', j: 'f' };
-const LEAD = { f: 'R', j: 'L' }, SIDE = { L: 1, R: -1 };
-let U = null, R3 = null, active = false, me = 'f', hold = false, keyHold = false;
+const G = window.G, S0 = G && G.stage, A = G && G.park, X = G && G.dream, K = G && G.cast, T = G && G.toon, B = G && G.girl; if (!S0 || !X.guest) return;
+const { P, fill, rnd } = K, { box, dot, glow, lerp, gouache, star } = T, { el, inside } = X, { sh, pen, INK } = A, { clamp, sm } = S0, { sin, cos, max, min, abs, PI, floor } = Math, TAU = PI * 2, { tone } = G;
+const NEED = 10, WORDS = ['BONK!', 'POW!', 'BOOP!', 'BAP!', 'THWACK!', 'OOF!'], NAME = { f: 'Meher', j: 'Jana' }, OTHER = { f: 'j', j: 'f' }, V = S0.view(1240, 800, 1600), FLOOR = 292, KG = .5;
+let U = null, active = false, me = 'f', hold = false, key = false, L = null, bits = [], says = [], shake = 0, bell = 0, roar = 0;
 const S = { fin: -1, ko: 0, done: false, endT: -1, said: 0, lost: null };
-const mk = dir => ({ dir, hits: 0, punch: 0, landed: false, guard: 0, up: false, upT: 0, cool: 0, jolt: 0, stun: 0, wind: 0, ai: 'idle', at: 1.6, expr: 'smile' });
-const F = { f: mk(1), j: mk(-1) };
+const mk = dir => ({ dir, hits: 0, punch: 0, landed: false, guard: 0, up: false, upT: 0, cool: 0, jolt: 0, stun: 0, wind: 0, ai: 'idle', at: 1.6, arm: 0, x: 0, y: 0 }), F = { f: mk(1), j: mk(-1) };
 
 function setStep() {
-  if (!U) return; const you = F[me], her = NAME[OTHER[me]], live = R3 && !S.done && S.fin < 0;
-  U.pills.count.textContent = `Meher ${F.f.hits} · Jana ${F.j.hits}`; U.btn.hit.hidden = U.btn.guard.hidden = !live; U.btn.swap.hidden = !R3 || (S.fin >= 0 && !S.done); U.btn.swap.textContent = G.W < 520 ? 'Swap' : `Play as ${her}`; U.btn.swap.setAttribute('aria-label', `Play as ${her}`);
-  U.step.textContent = !R3 ? (G.k3 && G.k3.ok ? 'The ring is being put up…' : 'This game needs 3D, which is not available here.') : S.done ? 'Knockout.' : S.fin >= 0 ? 'Oh no.' : you.stun > .3 ? 'Dazed. Shake it off.' : `You are ${NAME[me]}. Tap to bonk. Hold Guard when ${her} draws her glove back. First to ${NEED}.`;
+  if (!U) return; const you = F[me], her = NAME[OTHER[me]], live = !S.done && S.fin < 0; U.pills.count.textContent = `Meher ${F.f.hits} · Jana ${F.j.hits}`; U.btn.hit.hidden = U.btn.guard.hidden = !live; U.btn.swap.hidden = S.fin >= 0 && !S.done; U.btn.swap.textContent = G.W < 520 ? 'Swap' : `Play as ${her}`; U.btn.swap.setAttribute('aria-label', `Play as ${her}`);
+  U.step.textContent = S.done ? 'Knockout.' : S.fin >= 0 ? 'Oh no.' : you.stun > .3 ? 'Dazed. Shake it off.' : 'Tap to bonk.';
 }
-function reset() {
-  Object.assign(S, { fin: -1, ko: 0, done: false, endT: -1, lost: null }); hold = keyHold = false;
-  for (const q of ['f', 'j']) Object.assign(F[q], { hits: 0, punch: 0, landed: false, guard: 0, up: false, upT: 0, cool: 0, jolt: 0, stun: 0, wind: 0, ai: 'idle', at: 1.2 + Math.random() });
-  if (U) U.end.root.hidden = true; if (R3) R3.hush(); setStep();
-}
-function swing(q) { const a = F[q]; if (!R3 || S.done || S.fin >= 0 || a.punch > 0 || a.stun > 0 || a.up) return false; a.punch = .001; a.landed = false; a.wind = 0; tone(q === 'f' ? 300 : 340, .08, 'triangle', .04, 0, 1.8); return true; }
-const bonk = () => swing(me);
+function reset() { Object.assign(S, { fin: -1, ko: 0, done: false, endT: -1, lost: null }); hold = key = false; bits = []; says = []; for (const q of ['f', 'j']) Object.assign(F[q], { hits: 0, punch: 0, landed: false, guard: 0, up: false, upT: 0, cool: 0, jolt: 0, stun: 0, wind: 0, ai: 'idle', at: 1.2 + Math.random() }); if (U) U.end.root.hidden = true; bell = 1; setStep(); }
+function swing(q) { const a = F[q]; if (S.done || S.fin >= 0 || a.punch > 0 || a.stun > 0 || a.up) return false; a.punch = .001; a.landed = false; a.wind = 0; a.arm = 1 - a.arm; tone(q === 'f' ? 300 : 340, .08, 'triangle', .04, 0, 1.8); return true; }
+const bonk = () => swing(me), say = (s, x, y, big) => says.push({ s, x, y, t: 0, big, a: (Math.random() - .5) * .5 }), burst = (x, y, n, v = 1) => { if (G.RM) return; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, u = (160 + Math.random() * 300) * v; bits.push({ x, y, vx: cos(a) * u, vy: sin(a) * u - 120, r: 7 + Math.random() * 11, a, t: 0, l: .5 + Math.random() * .5, c: ['#ffd23c', '#fff', '#ff7aa8', '#7ad8ff'][i % 4] }); } };
 
-/* ------------------------------------------------------------------ how each of them stands, for what she is doing. The two are drawn (people3d.js) */
-function pose(who, t) {
-  const a = F[who], d3 = R3.my.rig[who], st = d3.state, at = R3.my[who + '0'], d = a.dir, lead = LEAD[who], tw = lead === 'R' ? 1 : -1, still = G.RM ? 0 : 1;
-  const ext = a.punch > 0 ? Math.sin(clamp(a.punch, 0, 1) * Math.PI) : 0, gd = a.guard * (1 - ext), wd = a.wind * (1 - ext), lost = S.done && who === S.lost, won = S.done && !lost, ko = lost ? sm(S.ko) : 0, bob = Math.sin(t * 7 + (who === 'j' ? 1.4 : 0)) * still;
-  /* three-quarters to the front always, so her face is never lost; at the end one of them sits down on the canvas with her legs out in front */
-  const lunge = ext * 5.6, narrow = G.W < 520; d3.mesh.position.set(S.done ? (lost ? d * (narrow ? 1.6 : 3.6) : -d * (narrow ? 6.2 : 8)) : at.x + d * (lunge - a.jolt * 1.1 - a.wind * .7), at.y + (won ? Math.abs(Math.sin(t * 6)) * .5 * still : bob * .1 * (1 - ko)), at.z + (lost ? .4 : 0));
-  st.yaw = lost ? lerp(d * .7, d * .35, ko) : won ? d * .25 : d * (.78 + .3 * ext + .16 * wd) + (lost ? 0 : tw * (ext * .1 - wd * .35)); st.sit = ko; st.seat = 1; st.lean = lost ? -.16 * ko : won ? 0 : .12 + ext * .16 - a.jolt * .4 - wd * .14; st.roll = lost || won ? 0 : -d * ext * .1; st.look = [lost ? 0 : -d * .18, lost ? .14 * ko : -a.jolt * .3]; st.tilt = lost ? Math.sin(t * 2.2) * .16 * ko * still : 0;
-  for (const s of ['L', 'R']) { const k = SIDE[s], isLead = s === lead; let A, L;
-    if (won) A = [0, 2.6 + Math.sin(t * 9 + k) * .12 * still, -.35, 0];
-    else if (lost) A = [lerp(-.6, .35, ko), lerp(.3, .42, ko), -.2, 0];
-    else if (isLead) A = [lerp(lerp(lerp(-.62, -1.02, gd), .7, wd), -1.62, ext), lerp(.24, .02, ext), lerp(lerp(lerp(-1.95, -2.2, gd), -2.15, wd), -.05, ext), d * k * ext * .3];
-    else A = [lerp(lerp(-.5, -1.02, gd), -.2, ext), .24, lerp(lerp(-2.05, -2.2, gd), -2.2, ext), 0];
-    if (lost) L = [lerp(-.1, -1.5, ko), lerp(.2, .12, ko)]; else if (won) L = [0, 0]; else L = [(isLead ? -.42 : .2) - ext * (isLead ? .3 : -.25), (isLead ? .42 : .34) + bob * .05 + ext * (isLead ? .15 : -.2)];
-    st['arm' + s] = A; st['leg' + s] = L; }
-  st.expr = S.done ? (lost ? 'tongue' : 'joy') : a.jolt > .25 ? 'o' : a.stun > 0 ? 'sad' : a.punch > 0 ? 'grin' : a.up ? 'smirk' : 'smile';
-  d3.pose(1 / 60, t);
+/* ---- the hall: lamps, flags, benches going up into the dark; the ring standing in it */
+const CROWD = [['pigeon', 'cone'], ['rat', 'chain'], ['cat', 'bow'], ['raccoon', 'shades'], ['pigeon', 'crown'], ['swan', 'hearts'], ['turtle', 'cone'], ['squirrel', 'bow'], ['pup', 'shades'], ['pigeon', 'shades'], ['cat', 'crown'], ['raccoon', 'cone'], ['rat', 'hearts']];
+function hall(g, w, h) {
+  const t = -h / 2, q = g.createLinearGradient(0, t, 0, 260); ['#241a54', '#4c2a7c', '#8a3a7c'].forEach((c, i) => q.addColorStop(i / 2, c)); g.fillStyle = q; g.fillRect(-w / 2, t, w, h); const r = rnd(6);
+  /* a gallery with a rail, brick arches behind it, round windows with the city in them */ const y0 = L.gal; for (let x = -Math.ceil(w / 440) * 220; x < w / 2 + 220; x += 220) { const a = P(`M${x - 78} ${y0} V${y0 - 118} Q${x - 78} ${y0 - 206} ${x} ${y0 - 206} Q${x + 78} ${y0 - 206} ${x + 78} ${y0 - 118} V${y0} Z`); inside(g, a, () => { const u = g.createLinearGradient(0, y0 - 206, 0, y0); u.addColorStop(0, '#2a3a8c'); u.addColorStop(1, '#f0789c'); g.fillStyle = u; g.fillRect(x - 80, y0 - 210, 160, 220); for (let i = 0; i < 5; i++) { g.save(); g.translate(0, y0 + 10); A.slab(g, x - 84 + i * 34, 32, 60 + r() * 84, ['#6a4a9a', '#8a5aa0', '#5a4490'][i % 3], x + i * 9 + 900, { lit: .9 }); g.restore(); } }); pen(g, a, 13); pen(g, a, 8, '#b85a7c'); pen(g, `M${x} ${y0 - 204} V${y0} M${x - 78} ${y0 - 104} h156`, 5); }
+  sh(g, box(-w / 2 - 5, y0, w + 10, 26, 0, 2), '#e08a5c', 3); for (let x = -w / 2; x < w / 2; x += 22) pen(g, `M${x} ${y0 + 26} v34`, 5, '#3a2460'); sh(g, box(-w / 2 - 5, y0 + 58, w + 10, 15, 0, 3), '#e08a5c', 3); for (let x = -Math.ceil(w / 300) * 150; x < w / 2 + 150; x += 150) { const c = ['#f7c44c', '#ff6a9c', '#5ac8c0'][abs(x / 150) % 3], y = y0 + 73; sh(g, `M${x - 42} ${y} h84 v64 l-42 28 l-42 -28 Z`, c, 3); sh(g, star(x, y + 42, 20, .45, 5), '#fff8e0', 2.6); }
+  for (const k of [0, 1, 2]) { const y = L.seat[k] + 8; fill(g, box(-w / 2, y, w, 400, 0, 1), ['#4a2460', '#5a2a68', '#6a3070'][k]); pen(g, `M${-w / 2} ${y} H${w / 2}`, 3); pen(g, `M${-w / 2} ${y + 7} H${w / 2}`, 3, 'rgba(255,170,190,.35)'); }
 }
-const headAt = who => R3.my.rig[who].say.getWorldPosition(R3.my.v2);
+function lampRow(g, w) { const y = L.lamp; for (const x of L.lamps) { pen(g, `M${x} ${y - 900} V${y - 40}`, 5, '#1c1440'); sh(g, `M${x - 62} ${y} Q${x - 52} ${y - 46} ${x} ${y - 50} Q${x + 52} ${y - 46} ${x + 62} ${y} Z`, '#2f7f86', 3.4); pen(g, `M${x - 40} ${y - 14} q8 -20 26 -24`, 4, 'rgba(255,255,255,.55)'); sh(g, el(x, y, 62, 11), '#fff6d0', 3); } }
+function ringPic(g) {
+  const [W, T0, B0] = [L.half, L.back, L.front], bx = W * .82, c = P(`M${-bx} ${T0} H${bx} L${W} ${B0} H${-W} Z`); gouache(g, c, '#fbf0de', 4, { box: [-W, T0, W, B0], n: 3, pencil: 0 }); inside(g, c, () => { g.save(); g.translate(0, (T0 + B0) / 2 + 6); g.scale(1, .34); sh(g, el(0, 0, 170, 170), '#ff8ab0', 5); sh(g, el(0, 0, 138, 138), '#fff0dc', 4); g.fillStyle = '#ff8ab0'; g.fill(X.heart(0, 0, 80)); g.restore(); for (let i = 0; i < 9; i++) pen(g, `M${-W + i * W * .24} ${T0 + 20 + (i * 37) % 90} h${26 + i * 5}`, 2.4, 'rgba(150,90,110,.28)'); }); pen(g, c, 3.4);
+  /* the apron */ const ap = P(`M${-W - 4} ${B0} H${W + 4} V${B0 + 92} H${-W - 4} Z`); fill(g, ap, '#3a58c8'); inside(g, ap, () => { for (let x = -Math.ceil(W / 62) * 62; x < W + 40; x += 62) { sh(g, star(x, B0 + 50, 16, .45, 5), x / 62 % 2 ? '#ffd23c' : '#fff', 2.4); } g.fillStyle = 'rgba(20,10,70,.25)'; g.fillRect(-W - 4, B0, W * 2 + 8, 13); }); pen(g, ap, 3.4); sh(g, box(-W - 8, B0 - 6, W * 2 + 16, 15, 0, 1), '#ffd8a0', 3); fill(g, box(-3000, B0 + 92, 6000, 700, 0, 1), '#3a1c4c'); pen(g, `M-3000 ${B0 + 92} H3000`, 3);
+  /* posts at the back, and the ropes between */ const post = (x, y, k, c) => { sh(g, box(x - 9 * k, y - 190 * k, 18 * k, 196 * k, 0, 1), '#8a86a8', 3); sh(g, box(x - 15 * k, y - 176 * k, 30 * k, 128 * k, 0, 2), c, 3); for (const v of [140, 100]) pen(g, `M${x - 13 * k} ${y - v * k} h${26 * k}`, 2.4, 'rgba(60,10,50,.5)'); pen(g, `M${x - 7 * k} ${y - 168 * k} v${100 * k}`, 3, 'rgba(255,255,255,.55)'); sh(g, el(x, y - 194 * k, 13 * k, 10 * k), '#ffd23c', 2.8); }, rope = (x0, y0, x1, y1, c) => { const d = `M${x0} ${y0} Q${(x0 + x1) / 2} ${(y0 + y1) / 2 + 7} ${x1} ${y1}`; pen(g, d, 10); pen(g, d, 5.6, c); };
+  for (const [v, c] of [[162, '#ff5a7c'], [116, '#fff8ea'], [70, '#5a8af0']]) { rope(-bx, T0 - v * .92, bx, T0 - v * .92, c); for (const d of [-1, 1]) rope(d * bx, T0 - v * .92, d * W, B0 - v * 1.24, c); } post(-bx, T0, .92, '#ff5a7c'); post(bx, T0, .92, '#5a8af0'); post(-W, B0, 1.24, '#fff8ea'); post(W, B0, 1.24, '#fff8ea');
+  /* a stool in either corner, a bucket, a towel over the rope */ for (const [d, c] of [[-1, '#ff5a7c'], [1, '#5a8af0']]) { const x = d * (bx - 62), y = T0 + 44; pen(g, `M${x - 20} ${y} l-7 34 M${x + 20} ${y} l7 34 M${x - 24} ${y + 20} h48`, 6); sh(g, el(x, y, 32, 10), c, 3); sh(g, `M${d * bx * .6 - 24} ${T0 - 148} h48 l-4 62 h-40 Z`, '#fff', 2.8); pen(g, `M${d * bx * .6 - 22} ${T0 - 102} h44`, 5, c); }
+}
+function board(g) { const w = 206; for (const x of [-72, 72]) pen(g, `M${x} -330 V-42`, 4, '#1c1440'); sh(g, box(-w / 2 - 9, -46, w + 18, 102, 0, 2), '#ffd23c', 3.4); sh(g, box(-w / 2, -37, w, 84, 0, 1), '#2a1c54', 3); for (let i = 0; i < 20; i++) { const u = i / 20 * 2 * (w + 92), x = u < w ? u - w / 2 : u < w + 92 ? w / 2 + 4 : u < 2 * w + 92 ? w / 2 - (u - w - 92) : -w / 2 - 4, y = u < w ? -41 : u < w + 92 ? u - w - 41 : u < 2 * w + 92 ? 51 : 51 - (u - 2 * w - 92); dot(g, x, y, 3.6, '#fffbe0'); } }
 
-function set3() {
-  const R = R3, my = R.my, T3 = R.T3, col = c => new T3.Color(c).convertSRGBToLinear();
-  R.tap = name => { if (name === 'bell') { tone(1568, .7, 'sine', .08); tone(2349, .5, 'sine', .04, .01); } };
-  R.miss = () => bonk();
-  for (const m of R.mats) if (/^beam_/.test(m.name)) m.opacity = .045;                     /* the lamps' beams, kept faint so the fight can be seen */
-  if (my.made) return; my.made = true; my.v = new T3.Vector3(); my.v2 = new T3.Vector3(); my.f0 = R.at('pf'); my.j0 = R.at('pj'); my.rig = {}; for (const q of ['f', 'j']) my.rig[q] = G.doll(R, q, { at: my[q + '0'], h: 17, state: { outfit: 'box', quick: true, hands: { L: 'fist', R: 'fist' } } });
-  /* the cloud: a heap of puffs that will not keep still, and a glove of each colour somewhere in it */
-  const puff = new T3.MeshStandardMaterial({ color: col('#f6f1e6'), roughness: 1 }), ico = new T3.IcosahedronGeometry(1, 2); my.cloud = new T3.Group(); my.cloud.position.set(0, my.f0.y + 6.4, my.f0.z); my.cloud.visible = false; R.root.add(my.cloud);
-  my.puffs = Array.from({ length: 13 }, (q, i) => { const m = new T3.Mesh(ico, i % 4 === 3 ? new T3.MeshStandardMaterial({ color: col('#e2d8c6'), roughness: 1 }) : puff); m.castShadow = true; my.cloud.add(m); return m; });
-  my.mitts = ['#d8262c', '#2f62c0'].map(c => { const m = new T3.Mesh(ico, new T3.MeshStandardMaterial({ color: col(c), roughness: .5 })); m.scale.setScalar(1.3); m.castShadow = true; my.cloud.add(m); return m; });
+/* ---- how each of them stands, for what she is doing */
+const kit = who => { const own = G.closet && G.closet.worn && G.closet.worn(who), [w, h] = own || B.fit(who, { outfit: 'box' }); return [Object.assign({}, w, { glove: who === 'j' ? '#e2303c' : '#3a78e0' }, own ? {} : { shoes: { kind: 'sneaker', f: '#fffaf0', mark: who === 'j' ? '#d84a9c' : '#5a4ad0', big: 1 } }), h]; };
+function fighter(g, who, t) {
+  const a = F[who], d = a.dir, still = G.RM ? 0 : 1, ext = a.punch > 0 ? sin(clamp(a.punch, 0, 1) * PI) : 0, gd = a.guard, wd = a.wind, won = S.done && who !== S.lost, ph = t * 7 + (who === 'j' ? 1.4 : 0), bob = sin(ph) * still, [w, h] = kit(who), n = d > 0 ? ['L', 'R'] : ['R', 'L'];
+  let x = L.x * -d + d * (ext * 62 - wd * 26) - d * a.jolt * 34, J; if (won) x = -d * (L.tall ? 128 : 190); a.x = x; a.y = FLOOR - 340;
+  if (won) { J = B.stand({ turn: d * .3, bob: abs(sin(t * 6)) * 22 * still, hs: .82, ground: 1 }); B.put(J, 'L', 90 + sin(t * 9) * 12 * still, -170, 1, 'none'); B.put(J, 'R', -90 + sin(t * 9) * 12 * still, -170, -1, 'none'); }
+  else { J = B.stand({ turn: d * (.55 + .15 * ext), roll: d * (.05 + ext * .13 - a.jolt * .22 - wd * .08), bob: 6 + bob * 5, lL: [d > 0 ? -.22 - ext * .25 : .16 + ext * .14, .3 + bob * .06], lR: [d > 0 ? .16 + ext * .14 : -.22 - ext * .25, .3 - bob * .06], hs: .82, ground: 1 });
+    const [near, far] = a.arm ? [n[1], n[0]] : n, up = (k, q) => { const s = k === 'L' ? 1 : -1, inn = -s; return [lerp(d * (s === d ? 78 : 104), d * 56 + s * 16, q), lerp(-22 + bob * 7, -92, q)]; }, [ux, uy] = up(near, gd), [vx, vy] = up(far, max(gd, 0)); const px = lerp(lerp(ux, d * -40, wd), d * 218, ext), py = lerp(lerp(uy, -14, wd), -86, ext); B.put(J, near, px, py, d, 'none'); B.put(J, far, vx, vy, d, 'none'); J.arm[near].z = 40; J.arm[far].z = 20; }
+  const e = won ? 'joy' : a.jolt > .25 ? 'wow' : a.stun > 0 ? 'wow' : a.punch > 0 ? 'grin' : a.up ? 'smirk' : 'smile', f = Object.assign({ long: 1.1 }, S0.mood(e, t, who, d), h, { sway: -d * a.jolt * 40 + sin(ph) * 6 * still }); f.tilt = (f.tilt || 0) - d * a.jolt * .3; if (who === 'f' && !h.hair) f.hair = 'pony';
+  g.save(); g.translate(x, FLOOR); g.scale(KG, KG); g.translate(0, -B.FLOOR); B.paint(g, who, J, f, w); g.restore(); if (a.stun > .3 || a.jolt > .4) stars(g, x, FLOOR - 500, t);
+}
+const stars = (g, x, y, t, r = 62) => { for (let i = 0; i < 4; i++) { const a = t * 4 + i * TAU / 4; sh(g, star(x + cos(a) * r, y + sin(a) * r * .26, 12, .45, 5), '#ffd23c', 2.6); } };
+function sat(g, who, t) { const [w, h] = kit(who), u = sm(S.ko), x = -F[who].dir * (L.tall ? 112 : 130), arms = { [-1]: [[-94, 224], [-170, 330], [-190, 460]], 1: [[94, 224], [170, 330], [190, 460]] }, top = w.top || w.dress || {}; F[who].x = x; F[who].y = FLOOR - 230; g.save(); g.translate(x, FLOOR + 16 - (1 - u) * 90); g.scale(KG, KG); g.translate(0, -556); g.fillStyle = 'rgba(60,20,50,.24)'; g.fill(el(0, 552, 250, 24));
+  const mitt = g => { for (const d of [-1, 1]) { g.save(); g.translate(d * 192, 470); g.rotate(d * -.25); g.scale(d, 1); sh(g, 'M-27 2 C-48 12 -52 62 -34 86 C-16 106 28 106 42 82 C54 58 48 14 27 2 Z', w.glove, 4.2); sh(g, 'M-21 -30 Q0 -38 21 -30 L25 6 H-25 Z', '#fff8ee', 4); pen(g, 'M-20 24 Q-26 50 -14 70', 5, 'rgba(255,255,255,.5)'); g.restore(); } };
+  G.body.sit(g, who, Object.assign({ long: 1.1 }, S0.mood('dizzy', t, who, 0), h, { tilt: sin(t * 2.2) * .12 * (G.RM ? 0 : 1), arms, hands: { [-1]: 'fist', 1: 'fist' }, over: mitt }), { top: { neck: top.neck || 'tank', f: top.f, hem: 440 }, low: (w.low && w.low.f) || '#5a4ad0', neck: w.neck, ear: w.ear, sock: w.shoes && Array.isArray(w.shoes.f) ? w.shoes.f[0] : '#fff' }); g.restore(); stars(g, x, FLOOR - 312, t, 78); }
+/* the cloud: a heap of puffs that will not keep still, with a glove, a boot or a fist of hair sticking out of it */
+function cloud(g, t) { const n = G.RM ? 0 : floor(t * 12), r = rnd(7 + n), cx = 0, cy = FLOOR - 190, l = []; for (let i = 0; i < 15; i++) { const a = i / 15 * TAU + r() * .5; l.push([cx + cos(a) * (150 + r() * 60), cy + sin(a) * (104 + r() * 40), 66 + r() * 40]); }
+  for (let i = 0; i < 5; i++) { const a = (i / 5 + r() * .15) * TAU, x = cx + cos(a) * 250, y = cy + sin(a) * 180; g.save(); g.translate(x, y); g.rotate(a - PI / 2); if (i % 5 < 3) { pen(g, 'M0 -90 V0', 26); pen(g, 'M0 -90 V0', 19, K.CAST ? K.CAST[i % 2 ? 'f' : 'j'].skin : '#f7d7bf'); sh(g, 'M-27 2 C-48 12 -52 62 -34 86 C-16 106 28 106 42 82 C54 58 48 14 27 2 Z', i % 2 ? '#3a78e0' : '#e2303c', 4); sh(g, box(-25, -18, 50, 26, 0, 1), '#fff8ee', 3.4); } else { sh(g, 'M-20 -80 h40 V10 q30 4 38 24 q-20 16 -78 8 Z', i % 2 ? '#d84a9c' : '#3a3650', 4); pen(g, 'M-14 -50 h28 M-14 -30 h28', 4, '#fff'); } g.restore(); }
+  for (const [x, y, q] of l) { fill(g, el(x, y, q + 4, q * .86 + 4), INK); } fill(g, el(cx, cy, 190, 130), '#fff8ea'); for (const [x, y, q] of l) { fill(g, el(x, y, q, q * .86), '#fff8ea'); } for (const [x, y, q] of l) fill(g, el(x + q * .12, y + q * .34, q * .7, q * .4), 'rgba(222,190,206,.5)'); for (let i = 0; i < 5; i++) { const x = cx + (r() - .5) * 250, y = cy + (r() - .5) * 150, a = r() * 6; let d = ''; for (let k = 0; k < 22; k++) { const u = k * .5 + a; d += `${k ? 'L' : 'M'}${x + cos(u) * k * 1.500} ${y + sin(u) * k * 1.300}`; } pen(g, d, 4, 'rgba(110,60,100,.6)'); } }
+function draw(g) {
+  const t = G.time, w = V.right - V.left + 4, h = V.bottom - V.top + 4, still = G.RM ? 0 : 1, big = max(roar, S.done ? .9 : S.fin >= 0 ? .7 : 0); g.save(); if (shake > 0 && still) g.translate(sin(t * 90) * shake * 9, cos(t * 77) * shake * 6);
+  g.drawImage(V.sheet('hall', w + 30, h + 30, q => hall(q, w + 30, h + 30)), V.left - 17, -(h + 30) / 2 + (V.top + V.bottom) / 2, w + 30, h + 30);
+  /* the crowd, in three rows, up on their feet when something lands */ L.seat.forEach((y, k) => { const s = [.5, .58, .68][k], gap = 208 * s, n = Math.ceil(w / gap / 2) + 1; for (let i = -n; i <= n; i++) { const c = CROWD[(((i * 5 + k * 4) % 13) + 13) % 13], x = i * gap + (k % 2) * gap / 2, p = sin(t * 9 + i * 1.7 + k), up = big > .25 && p > -.3 ? 1 : 0; X.guest({ sheet: V.sheet, gk: .8 }, g, c[0], c[1], x, y + 60 * s - (up ? abs(p) * 22 * big * still : sin(t * 2 + i) * 2), s, up, i % 2 ? -1 : 1); } });
+  /* light coming down */ g.save(); g.globalCompositeOperation = 'lighter'; for (const x of L.lamps) { const q = g.createLinearGradient(0, L.lamp, 0, FLOOR); q.addColorStop(0, 'rgba(255,240,190,.34)'); q.addColorStop(1, 'rgba(255,220,170,.03)'); g.fillStyle = q; g.beginPath(); g.moveTo(x - 56, L.lamp); g.lineTo(x - 210, FLOOR + 40); g.lineTo(x + 210, FLOOR + 40); g.lineTo(x + 56, L.lamp); g.fill(); glow(g, x, L.lamp, 100, 'rgba(255,240,190,.7)'); } g.restore();
+  V.lay(g, 'lamps', [V.left - 4, V.top - 4, w + 8, L.lamp + 24 - V.top + 4], q => lampRow(q, w)); V.lay(g, 'ring', [V.left - 20, L.back - 240, w + 40, V.bottom - L.back + 260], ringPic);
+  /* the board */ g.save(); g.translate(0, L.board); g.drawImage(V.sheet('board', 236, 420, q => { q.translate(0, 130); board(q); }), -118, -340, 236, 420); for (const [who, y] of [['f', -17], ['j', 21]]) { g.font = '900 19px Nunito, system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = who === 'f' ? '#8ab8ff' : '#ff8a9c'; g.fillText(NAME[who], -95, y); for (let i = 0; i < NEED; i++) { const on = i < F[who].hits; dot(g, -18 + i * 12, y, on ? 5.2 : 3.6, on ? (who === 'f' ? '#5a9aff' : '#ff5a6c') : 'rgba(255,255,255,.28)'); } } g.restore();
+  /* the referee, who is a squirrel, and the bell */ if (S.fin < 0 || S.done) { const jump = F.f.jolt + F.j.jolt > .7 || S.done; X.guest({ sheet: V.sheet, gk: .9 }, g, 'squirrel', 'bow', L.tall ? 0 : 0, L.back + 62 - (S.done ? abs(sin(t * 7)) * 16 * still : 0), .74, jump ? 1 : 0, sin(t * .7) > 0 ? 1 : -1); }
+  if (S.fin >= 0 && !S.done) cloud(g, t); else { const o = F.f.punch > 0 ? ['j', 'f'] : ['f', 'j']; for (const q of o) if (S.done && q === S.lost) sat(g, q, t); else fighter(g, q, t); }
+  { const [x, y] = L.bell, a = bell > 0 ? sin(t * 40) * bell * .22 * still : 0; sh(g, box(x - 46, y + 40, 92, 13, 0, 1), '#c87a4c', 3); pen(g, `M${x} ${y + 40} V${y - 48} M${x} ${y - 46} h26`, 7); g.save(); g.translate(x, y - 44); g.rotate(a); sh(g, 'M-38 58 C-28 44 -34 6 0 2 C34 6 28 44 38 58 Z', '#ffd23c', 3.4); pen(g, 'M-18 46 Q-16 20 -4 14', 5, '#fff6c8'); sh(g, el(0, 62, 8, 8), '#e8a030', 2.8); g.restore(); if (bell > .3) for (const d of [-1, 1]) pen(g, `M${x + d * 50} ${y - 30} q${d * 12} 20 0 42`, 4, '#ffe68c'); }
+  for (const b of bits) { g.save(); g.globalAlpha = clamp((b.l - b.t) * 4, 0, 1); g.translate(b.x, b.y); g.rotate(b.a + b.t * 6); sh(g, star(0, 0, b.r, .45, 5), b.c, 2.4); g.restore(); }
+  for (const q of says) { const k = q.big ? S0.sm(q.t, 0, .12) * (1 + .12 * sin(q.t * 20) * still) : 1; g.save(); g.globalAlpha = clamp((.95 - q.t) * 5, 0, 1); if (!q.big) { S0.say(g, q.s, q.x, q.y, 1, 1.25); g.restore(); continue; } g.translate(q.x, q.y - q.t * 24); g.rotate(q.a); g.scale(k, k); g.font = '900 44px Nunito, system-ui, sans-serif'; const m = g.measureText(q.s).width / 2 + 34; let d = ''; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, e = i % 2 ? .78 : 1.14; d += `${i ? 'L' : 'M'}${cos(a) * m * e} ${sin(a) * 58 * e}`; } sh(g, d + 'Z', '#ffd23c', 4.4); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 9; g.strokeStyle = INK; g.strokeText(q.s, 0, 2); g.fillStyle = '#fff'; g.fillText(q.s, 0, 2); g.restore(); } g.restore();
 }
 /* q has landed one on the other */
 function hit(q) {
-  const R = R3, my = R.my, o = OTHER[q], a = F[q], b = F[o]; a.hits++; b.jolt = 1; b.stun = Math.max(b.stun, .3); b.wind = 0; b.up = false; if (o !== me) { b.ai = 'idle'; b.at = Math.max(b.at, .45); }
-  tone(180, .12, 'square', .07); tone(120, .16, 'triangle', .08, .03); tone(900 + a.hits * 60, .08, 'sine', .04, .06);
-  if (!G.RM) R.fx.burst('spark', headAt(o), 10, .9);
-  R.say(my.rig[o].say, WORDS[S.said++ % WORDS.length], .8);
-  if (a.hits >= NEED) { S.lost = o; S.fin = 0; R.hush(); for (const k of ['f', 'j']) Object.assign(F[k], { up: false, wind: 0 }); [220, 196, 174, 155].forEach((n, i) => tone(n, .2, 'sawtooth', .04, i * .1)); }
-  setStep();
+  const o = OTHER[q], a = F[q], b = F[o]; a.hits++; b.jolt = 1; b.stun = max(b.stun, .3); b.wind = 0; b.up = false; if (o !== me) { b.ai = 'idle'; b.at = max(b.at, .45); } shake = 1; roar = 1; tone(180, .12, 'square', .07); tone(120, .16, 'triangle', .08, .03); tone(900 + a.hits * 60, .08, 'sine', .04, .06); G.fx.noise(.35, .03, 'bandpass', 900); burst(b.x, b.y - 20, 12); says = says.filter(s => !s.big); say(WORDS[S.said++ % WORDS.length], clamp(b.x + b.dir * -40, V.left + 130, V.right - 130), FLOOR - 540, 1);
+  if (a.hits >= NEED) { S.lost = o; S.fin = 0; for (const k of ['f', 'j']) Object.assign(F[k], { up: false, wind: 0 }); [220, 196, 174, 155].forEach((n, i) => tone(n, .2, 'sawtooth', .04, i * .1)); } setStep();
 }
 function update(dt) {
-  const R = R3, my = R.my, t = G.time, k = 1 - Math.exp(-dt * 16), dazed = F[me].stun > .3;
-  if (S.frozen) { pose('f', t); pose('j', t); return; }                                    /* (held still, for looking at) */
+  const k = 1 - Math.exp(-dt * 16), dazed = F[me].stun > .3; shake = max(0, shake - dt * 5); bell = max(0, bell - dt); roar = max(0, roar - dt * 1.1); for (const b of bits) { b.t += dt; b.vy += 620 * dt; b.x += b.vx * dt; b.y += b.vy * dt; } bits = bits.filter(b => b.t < b.l); for (const q of says) q.t += dt; says = says.filter(q => q.t < .95);
   for (const q of ['f', 'j']) {
-    const a = F[q], o = OTHER[q], b = F[o]; a.jolt = Math.max(0, a.jolt - dt * 2.6); a.stun = Math.max(0, a.stun - dt); a.cool = Math.max(0, a.cool - dt); if (S.fin >= 0 || S.done) continue;
+    const a = F[q], o = OTHER[q], b = F[o]; a.jolt = max(0, a.jolt - dt * 2.6); a.stun = max(0, a.stun - dt); a.cool = max(0, a.cool - dt); if (S.fin >= 0 || S.done) continue;
     /* what she means to do: the player by hand, the other by herself (she gives a swing away by drawing her glove back) */
-    if (q === me) { const want = (hold || keyHold) && a.stun <= 0 && a.cool <= 0 && a.punch === 0; if (want && !a.up) { a.up = true; a.upT = 0; } else if (!want) a.up = false; }
-    else if (a.stun > 0) { a.ai = 'idle'; a.up = false; a.at = Math.max(a.at, .35); }
-    else { a.at -= dt;
-      if (a.ai === 'idle' && a.at <= 0) { if (Math.random() < .58) { a.ai = 'wind'; a.at = .46; R.say(my.rig[q].say, '!', .45); } else if (a.cool <= 0) { a.ai = 'guard'; a.up = true; a.upT = 0; a.at = .7 + Math.random() * .5; } else a.at = .3; }
-      else if (a.ai === 'wind' && a.at <= 0) { swing(q); a.ai = 'idle'; a.at = .9 + Math.random() * 1.3; }
-      else if (a.ai === 'guard' && (a.at <= 0 || !a.up)) { a.up = false; a.ai = 'idle'; a.at = .5 + Math.random() * 1.1; } }
+    if (q === me) { const want = (hold || key) && a.stun <= 0 && a.cool <= 0 && a.punch === 0; if (want && !a.up) { a.up = true; a.upT = 0; } else if (!want) a.up = false; }
+    else if (a.stun > 0) { a.ai = 'idle'; a.up = false; a.at = max(a.at, .35); }
+    else { a.at -= dt; if (a.ai === 'idle' && a.at <= 0) { if (Math.random() < .58) { a.ai = 'wind'; a.at = .46; say('!', a.x, FLOOR - 500); } else if (a.cool <= 0) { a.ai = 'guard'; a.up = true; a.upT = 0; a.at = .7 + Math.random() * .5; } else a.at = .3; } else if (a.ai === 'wind' && a.at <= 0) { swing(q); a.ai = 'idle'; a.at = .9 + Math.random() * 1.3; } else if (a.ai === 'guard' && (a.at <= 0 || !a.up)) { a.up = false; a.ai = 'idle'; a.at = .5 + Math.random() * 1.1; } }
     /* a guard tires: it cannot be held for long, and needs a moment before it can go up again */
-    if (a.up) { a.upT += dt; if (a.upT > 1.3) { a.up = false; a.cool = .9; } }
-    a.guard = lerp(a.guard, a.up ? 1 : 0, k); a.wind = lerp(a.wind, q !== me && a.ai === 'wind' ? 1 : 0, k);
-    if (a.punch > 0) { a.punch += dt / .3;
-      if (!a.landed && a.punch >= .5) { a.landed = true; if (b.guard > .55) { tone(140, .1, 'square', .05); tone(240, .1, 'square', .04, .08); R.say(my.rig[o].say, 'Ha.', .8); a.stun = .85; a.jolt = .6; if (q === me) setStep(); } else hit(q); }
-      if (a.punch >= 1) a.punch = 0; }
+    if (a.up) { a.upT += dt; if (a.upT > 1.3) { a.up = false; a.cool = .9; } } a.guard = lerp(a.guard, a.up ? 1 : 0, k); a.wind = lerp(a.wind, q !== me && a.ai === 'wind' ? 1 : 0, k);
+    if (a.punch > 0) { a.punch += dt / .3; if (!a.landed && a.punch >= .5) { a.landed = true; if (b.guard > .55) { tone(140, .1, 'square', .05); tone(240, .1, 'square', .04, .08); say('Ha.', b.x, FLOOR - 500); a.stun = .85; a.jolt = .6; if (q === me) setStep(); } else hit(q); } if (a.punch >= 1) a.punch = 0; }
   }
   if (S.fin < 0 && !S.done && dazed && F[me].stun <= .3) setStep();
-  /* the end of it: the cloud, then one of them lying down */
-  const inCloud = S.fin >= 0 && !S.done; my.cloud.visible = inCloud; my.rig.f.mesh.visible = my.rig.j.mesh.visible = !inCloud;
-  if (inCloud) { S.fin += dt; const r = G.R(7 + (G.RM ? 0 : Math.floor(t * 12)));
-    my.puffs.forEach((m, i) => { const a = i / 13 * TAU + r() * .6, e = (r() - .5) * 1.6, d = i ? 2 + r() * 3.2 : 0, s = i ? 1.8 + r() * 1.5 : 3.6; m.position.set(Math.cos(a) * Math.cos(e) * d * 1.25, Math.sin(e) * d * .8, Math.sin(a) * Math.cos(e) * d * .7); m.scale.setScalar(s); });
-    my.mitts.forEach(m => { const a = r() * TAU, e = (r() - .3) * 1.2; m.position.set(Math.cos(a) * 6.2, Math.sin(e) * 4.4, Math.sin(a) * 2.2 + 1.2); });
-    if (!G.RM && Math.random() < dt * 16) { tone(90 + Math.random() * 160, .07, 'square', .035); R.fx.burst('spark', R.world(my.v.set((Math.random() - .5) * 13, my.f0.y + 3 + Math.random() * 9, my.f0.z + 2)), 2, .6); }
-    if (S.fin > (G.RM ? .4 : 2.4)) { const w = OTHER[S.lost]; S.done = true; S.endT = 2.6; for (const q of ['f', 'j']) Object.assign(F[q], { guard: 0, punch: 0, wind: 0, jolt: 0, stun: 0 }); U.end.p.textContent = `${NAME[w]} wins. ${NAME[S.lost]} is only resting.`; tone(140, .3, 'triangle', .08); [523, 659, 784, 1047].forEach((n, i) => tone(n, .3, 'sine', .06, .3 + i * .12)); setStep(); } }
-  pose('f', t); pose('j', t);
-  if (S.done) { S.ko = Math.min(1, S.ko + dt * 2.4); if (!G.RM && S.ko >= 1 && Math.random() < dt * 6) { const a = t * 3, h = headAt(S.lost); h.x += Math.cos(a) * 1.8 * R.K; h.y += (2.4 + Math.sin(a) * .6) * R.K; R.fx.burst('spark', h, 1, .15); }
-    if (S.endT > 0) { S.endT -= dt; if (S.endT <= 0) { U.end.root.hidden = false; U.end.again.focus(); } } }
+  if (S.fin >= 0 && !S.done) { S.fin += dt; if (!G.RM && Math.random() < dt * 16) { tone(90 + Math.random() * 160, .07, 'square', .035); burst((Math.random() - .5) * 460, FLOOR - 190 + (Math.random() - .5) * 260, 2, .7); }
+    if (S.fin > (G.RM ? .4 : 2.4)) { const w = OTHER[S.lost]; S.done = true; S.endT = 2.6; for (const q of ['f', 'j']) Object.assign(F[q], { guard: 0, punch: 0, wind: 0, jolt: 0, stun: 0 }); U.end.p.textContent = `${NAME[w]} wins. ${NAME[S.lost]} is only resting.`; bell = 1; tone(1568, .7, 'sine', .07); tone(140, .3, 'triangle', .08); [523, 659, 784, 1047].forEach((n, i) => tone(n, .3, 'sine', .06, .3 + i * .12)); setStep(); } }
+  if (S.done) { S.ko = min(1, S.ko + dt * 2.4); if (S.endT > 0) { S.endT -= dt; if (S.endT <= 0) { U.end.root.hidden = false; U.end.again.focus(); } } }
 }
-function layout() { setStep(); if (R3) { R3.inset = { l: 0, t: 44, r: 0, b: 70 }; R3.size(); R3.my.cam = ''; } }
-function frame(dt) {
-  if (!R3) { const g = G.cx; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2a2038'; g.fillRect(0, 0, G.cv.width, G.cv.height); if (G.room3 && G.room3.ready('ring')) open3(); return; }
-  update(Math.min(dt, .05)); const tall = G.H > G.W * 1.05, want = tall ? 't' : 'w'; if (R3.my.cam !== want) { R3.my.cam = want; if (tall) R3.focus([0, R3.my.f0.y + 7.5, 0], .6, 0); else R3.home(); R3.snap(); }
-  R3.frame(dt);
-}
-function open3() { R3 = G.room3 ? G.room3.open('ring', 'A small boxing ring under bright lamps, with a row of pigeons in hats watching. Meher and Jana face each other in big soft gloves. Tap anywhere, or the Bonk button, to throw a bonk; hold the Guard button to block.') : null; if (R3) { set3(); layout(); } setStep(); }
+function layout() { const tall = G.H > G.W * 1.05; V.fit(0, 40, G.W, G.H - 66, tall ? 640 : 1240, tall ? 980 : 780); L = tall ? { tall, half: 330, back: 116, front: 366, x: 128, lamp: -352, lamps: [-170, 170], gal: -292, seat: [-128, -34, 66], board: -300, bell: [-238, 470] } : { tall, half: 540, back: 132, front: 352, x: 142, lamp: -318, lamps: [-370, 370], gal: -250, seat: [-116, -26, 70], board: -318, bell: [-V.right + 90, 372] }; setStep(); }
+V.grab({ active: () => active && U.end.root.hidden, down(x, y) { const [a, b] = L.bell; if (abs(x - a) < 56 && abs(y - b) < 64) { bell = 1; roar = max(roar, .5); tone(1568, .7, 'sine', .08); tone(2349, .5, 'sine', .04, .01); } else bonk(); return false; } });
 function build() {
-  U = G.stage.ui('rg', { pills: ['count'], bar: [['guard', 'Guard'], ['hit', 'Bonk'], ['swap', 'Play as Jana']], end: [['again', 'Rematch'], ['back', 'Back to the map', true]] }); U.end.h.textContent = 'Knockout'; U.bar.style.alignContent = 'flex-end'; U.bar.style.flexWrap = 'nowrap';
-  U.btn.hit.addEventListener('click', bonk);
-  const gb = U.btn.guard, down = e => { e.preventDefault(); hold = true; }, up = () => { hold = false; }; gb.addEventListener('pointerdown', down); gb.addEventListener('pointerup', up); gb.addEventListener('pointerleave', up); gb.addEventListener('pointercancel', up); gb.style.touchAction = 'none'; gb.style.userSelect = 'none';
-  gb.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); keyHold = true; } }); gb.addEventListener('keyup', () => { keyHold = false; });
-  U.btn.swap.addEventListener('click', () => { U.btn.swap.blur(); me = OTHER[me]; reset(); tone(660, .1, 'sine', .05); tone(880, .14, 'sine', .04, .08); });
-  addEventListener('keydown', e => { if (!active || e.metaKey || e.ctrlKey || (e.target && e.target.tagName === 'BUTTON')) return; if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); bonk(); } else if (e.key === 'ArrowDown' || e.key === 'g' || e.key === 'G' || e.key === 'Shift') { e.preventDefault(); keyHold = true; } });
-  addEventListener('keyup', e => { if (e.key === 'ArrowDown' || e.key === 'g' || e.key === 'G' || e.key === 'Shift') keyHold = false; }); addEventListener('blur', () => { hold = keyHold = false; });
+  U = S0.ui('rg', { pills: ['count'], bar: [['guard', 'Guard'], ['hit', 'Bonk'], ['swap', 'Play as Jana']], end: [['again', 'Rematch'], ['back', 'Back to the map', true]] }); U.end.h.textContent = 'Knockout'; U.bar.style.alignContent = 'flex-end'; U.bar.style.flexWrap = 'nowrap'; U.btn.hit.addEventListener('click', bonk);
+  const gb = U.btn.guard, up = () => { hold = false; }; gb.addEventListener('pointerdown', e => { e.preventDefault(); hold = true; }); for (const k of ['pointerup', 'pointerleave', 'pointercancel']) gb.addEventListener(k, up); gb.style.touchAction = 'none'; gb.style.userSelect = 'none'; gb.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); key = true; } }); gb.addEventListener('keyup', () => { key = false; });
+  U.btn.swap.addEventListener('click', () => { U.btn.swap.blur(); me = OTHER[me]; reset(); tone(660, .1, 'sine', .05); tone(880, .14, 'sine', .04, .08); }); const low = e => e.key === 'ArrowDown' || e.key === 'g' || e.key === 'G' || e.key === 'Shift';
+  addEventListener('keydown', e => { if (!active || e.metaKey || e.ctrlKey || (e.target && e.target.tagName === 'BUTTON')) return; if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); bonk(); } else if (low(e)) { e.preventDefault(); key = true; } }); addEventListener('keyup', e => { if (low(e)) key = false; }); addEventListener('blur', () => { hold = key = false; });
   U.end.again.addEventListener('click', () => { reset(); tone(1568, .5, 'sine', .07); }); U.end.back.addEventListener('click', () => G.go('map'));
 }
 G.scenes.ring = {
-  frame, resize: layout,
-  enter() { active = true; if (!U && G.room3) build(); if (!U) { setTimeout(() => G.go('map'), 0); return; } U.show(); reset(); open3(); if (R3) { tone(1568, .7, 'sine', .07); tone(2349, .5, 'sine', .035, .01); } },
-  leave() { active = false; hold = keyHold = false; if (U) U.hide(); if (R3) { R3.close(); R3 = null; } },
-  debug: { S, F, bonk, guard(v) { keyHold = !!v; }, get me() { return me; }, get R3() { return R3; } }
+  resize: layout, frame(dt) { update(min(dt, .05)); draw(V.on(G.cx)); G.cx.setTransform(1, 0, 0, 1, 0, 0); },
+  enter() { active = true; if (!U) build(); U.show(); layout(); reset(); G.cv.setAttribute('aria-label', 'A small boxing ring with a hall full of animals watching. Meher and Jana face each other in big soft gloves. Tap anywhere, or the Bonk button, to throw a bonk; hold the Guard button to block.'); tone(1568, .7, 'sine', .07); tone(2349, .5, 'sine', .035, .01); },
+  leave() { active = false; hold = key = false; U.hide(); V.clear(); }, debug: { S, F, V, bonk, guard(v) { key = !!v; }, get me() { return me; }, get bell() { return L.bell; } }
 };
 })();
