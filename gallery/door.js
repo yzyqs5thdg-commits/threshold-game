@@ -1,201 +1,145 @@
-/* The front door. The intercom buzzes, the little screen shows who is downstairs, and a swipe lets her in.
-   Four visits, each one a real still from the door camera. */
+/* door.js — the front door, painted after the pictures its own camera took: upstairs, Meher at the entry phone; downstairs, the lobby with its white panelling, the
+   scrolled iron door to the street, the round iron lantern and the mosaic floor. Jana comes in off the street and rings; tap the screen to see who it is, swipe,
+   and the inner door buzzes open and up she comes. Four visits, in what she had on each time, and each one's real still is hung on the wall afterwards. */
 (() => {
 'use strict';
-const G = window.G; if (!G) return;
-const { cv, cx, lerp, clamp, sm, TAU, R, dab, glow, tone } = G;
-const $ = id => document.getElementById(id);
-const UI = '"Nunito", "Avenir Next", system-ui, sans-serif';
-const INK = '#2c2a3d', PAPER = '#fbf3df';
+const G = window.G, S = G && G.stage, A = G && G.park, X = G && G.dream, K = G && G.cast, T = G && G.toon, B = G && G.girl; if (!S || !G.flat) return;
+const { P, fill, rnd } = K, { box, dot, glow, lerp, gouache } = T, { el, rr, inside } = X, { sh, pen, INK, slab, leaves } = A, { clamp, sm } = S, { sin, cos, max, min, abs, PI, floor, hypot } = Math, { tone } = G, $ = id => document.getElementById(id);
+const chain = B.FITS.out.j.neck, ring = B.FITS.out.j.ear, strap = (c, bag) => g => { pen(g, 'M66 184 Q96 330 104 470', 17); pen(g, 'M66 184 Q96 330 104 470', 11, c); if (bag) { sh(g, 'M58 452 H172 L182 560 Q116 574 48 560 Z', bag, 4); pen(g, 'M62 474 H168', 3, 'rgba(255,255,255,.4)'); } };
+const LOW = c => ({ f: c, k: 28, h: 24, len: 846 }), BOOT = { kind: 'boot', f: ['#26222c', 'leather'], up: 760 };
+/* the four visits, and what she wore to each */
 const VISITS = [
-  { id: 1, date: 'September 24, 8:28 PM', top: '#c8262c', coat: '#1c1a1e', says: "It's me!" },
-  { id: 2, date: 'October 3, 1:27 PM', top: '#5c3a2c', up: true, says: 'Finally.' },
-  { id: 3, date: 'October 17, 3:11 PM', top: '#2a2c2e', coat: '#f1ece0', up: true, bag: true, says: 'I brought things.' },
-  { id: 4, date: 'Front door', top: '#b9c86a', says: 'Hi.' }
+  { id: 1, date: 'SEPT 24  8:28 PM', night: 1, says: "It's me!", wear: { top: { neck: 'crew', f: '#cf2630', hem: 392 }, low: LOW('#2e2b38'), coat: { f: '#26222c', lapel: '#3a3544', hem: 452 }, shoes: BOOT, neck: chain, ear: ring }, face: {}, over: strap('#f2c230') },
+  { id: 2, date: 'OCT 3  1:27 PM', says: 'Finally.', wear: { top: { neck: 'v', f: ['#6b4030', 'cable', '#4c2a20'], x: 'collar', xc: '#5c3428', hem: 396 }, low: LOW('#4c5a7c'), shoes: BOOT, neck: chain, ear: ring }, face: { hair: 'bun' } },
+  { id: 3, date: 'OCT 17  3:11 PM', says: 'I brought things.', bag: 1, wear: { top: { neck: 'crew', f: ['#2c4238', 'cable', '#1c2c26'], hem: 392 }, low: LOW('#3c4660'), coat: { f: '#26242e', lapel: '#fbf2e2', collar: '#fbf2e2', hem: 470 }, shoes: BOOT, neck: chain, ear: ring }, face: { hair: 'braids' } },
+  { id: 4, date: 'FRONT DOOR', says: 'Hi.', wear: { top: { neck: 'scoop', f: ['#bcd24e', 'rib', '#98ae34'], x: 'buttons', xc: '#e8b84c', hem: 396 }, low: LOW('#3a3844'), shoes: BOOT, neck: chain, ear: ring }, face: {}, over: strap('#d8a878', '#d8a878') }
 ];
-let S = 1, VW = 0, VH = 0, L = null, active = false;
-const D = { i: 0, state: 'idle', t: 0, knob: 0, drag: false, open: 0, walk: 0, seen: 0, endShown: false };
-const says = [], moth = { x: 80, y: 200 };
-const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
-const ell = (g, x, y, rx, ry, a0 = 0, a1 = TAU) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, a0, a1); };
+const V = S.view(1480, 820, 1500), D = { i: 0, state: 'idle', t: 0, knob: 0, drag: false, open: 0, seen: 0, endShown: false }; let active = false, L = null, peek = 0, lit = 0, bits = [];
+const stills = VISITS.map(v => { const im = new Image(); im.onload = () => { im.ok = true; V.forget('up'); }; im.src = `media/fd_${v.id}.jpg`; return im; });
 
-function layout() {
-  S = Math.min(G.W / 430, G.H / 720); if (G.W / S >= 760) S *= 1.2; VW = G.W / S; VH = G.H / S; const wide = VW >= 760, fl = VH - (wide ? 110 : 150);
-  L = { wide, fl, ix: wide ? VW / 2 - 190 : 128, iy: fl - (wide ? 430 : 470), dx: wide ? VW / 2 + 200 : VW - 96, dw: wide ? 170 : 132, dh: wide ? 360 : 330 };
-  L.sx = L.ix - 92; L.sy = L.iy + 18; L.tx = L.ix - 86; L.ty = L.iy + 232; L.tw = 172;
-  if (R3) { R3.inset = { l: 0, t: G.W > G.H ? 46 : 84, r: 0, b: 0 }; R3.size(); R3.my.cam = ''; }
-  $('fui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
-}
-function setStep() {
-  const s = D.state;
-  $('fstep').textContent = s === 'idle' ? 'Quiet for now.' : s === 'ring' ? "Someone's at the front door. Tap the screen to see who." : s === 'live' ? "It's Jana. Swipe to open." : s === 'open' ? 'Buzzed in.' : 'Every visit logged.';
-  $('fcount').textContent = `Visits ${D.seen} of ${VISITS.length}`;
-}
+/* ---- two pictures on a page: beside each other, or one over the other */
+function layout() { const tall = G.H > G.W; if (tall) V.fit(0, 64, G.W, G.H - 8, 770, 1440); else V.fit(0, 54, G.W, G.H - 6); L = tall ? { tall, up: [-378, -712, 756, 668], down: [-378, -30, 756, 742], ph: [-190, 78, .96], her: 168, k: .74 } : { tall, up: [-733, -404, 600, 808], down: [-119, -404, 852, 808], ph: [-122, 70, 1], her: 158, k: .8 }; $('fui').style.fontSize = clamp(16 * min(G.W / 430, G.H / 720), 13, 18) + 'px'; }
+const mid = r => [r[0] + r[2] / 2, r[1] + r[3] / 2];
+function setStep() { const s = D.state; $('fstep').textContent = s === 'idle' ? 'Quiet for now.' : s === 'ring' ? 'Tap the screen to see who it is.' : s === 'live' ? "It's Jana. Swipe to open." : s === 'open' ? 'Buzzed in.' : 'Every visit, on the wall.'; $('fcount').textContent = `${D.seen} of ${VISITS.length}`; }
 function go(state) { D.state = state; D.t = 0; setStep(); }
-function answer() { if (D.state !== 'ring') return; touched = true; go('live'); D.knob = 0; tone(660, .1, 'sine', .06); }
-function unlock() { if (D.state !== 'live') return; go('open'); D.knob = 1; D.open = 0; D.walk = 0; tone(180, .5, 'sawtooth', .03); tone(220, .5, 'square', .02); tone(880, .12, 'sine', .05, .5); }
-function showCard() {
-  const v = VISITS[D.i]; D.seen = Math.max(D.seen, D.i + 1); $('fimg').src = `media/fd_${v.id}.jpg`; $('fimg').alt = 'Jana at the front door camera';
-  $('fno').textContent = '';
-  $('fclose').textContent = D.i < VISITS.length - 1 ? 'Close the door' : 'Close'; $('fview').hidden = false; $('fclose').focus(); setStep();
-}
-function closeCard() {
-  $('fview').hidden = true; $('fimg').removeAttribute('src'); if (peek) { peek = 0; return; }
-  if (D.i < VISITS.length - 1) { D.i++; D.open = 0; D.walk = 0; D.knob = 0; go('idle'); }
-  else { go('done'); if (!D.endShown) { D.endShown = true; $('fend').hidden = false; $('fstay').focus(); [523, 659, 784, 1047].forEach((f, i) => tone(f, .9, 'sine', .05, i * .22)); } }
-}
+function answer() { if (D.state !== 'ring') return; go('live'); D.knob = 0; tone(660, .1, 'sine', .06); }
+function unlock() { if (D.state !== 'live') return; go('open'); D.knob = 1; D.open = 0; D.said = 0; for (let i = 0; i < 4; i++) { tone(118, .15, 'sawtooth', .035, i * .13); tone(236, .15, 'square', .014, i * .13); } tone(880, .12, 'sine', .05, .6); }
+function show(n) { $('fimg').src = `media/fd_${VISITS[n - 1].id}.jpg`; $('fimg').alt = 'Jana at the front door camera'; $('fno').textContent = ''; $('fview').hidden = false; $('fclose').focus(); }
+function showCard() { D.seen = max(D.seen, D.i + 1); V.forget('up'); $('fclose').textContent = D.i < VISITS.length - 1 ? 'Close the door' : 'Close'; show(D.i + 1); setStep(); }
+function again(n) { if (busy() || D.state === 'open' || n > D.seen) return; peek = n; $('fclose').textContent = 'Close'; show(n); tone(660, .1, 'sine', .05); }
+function closeCard() { $('fview').hidden = true; $('fimg').removeAttribute('src'); if (peek) { peek = 0; return; } D.open = 0; if (D.i < VISITS.length - 1) { D.i++; D.knob = 0; go('idle'); } else { go('done'); if (!D.endShown) { D.endShown = true; $('fend').hidden = false; $('fstay').focus(); [523, 659, 784, 1047].forEach((f, i) => tone(f, .9, 'sine', .05, i * .22)); } } }
 
-/* what the door camera sees: the lobby through a fisheye, and her face very close */
-function camera(g, x, y, w, h, v, t) {
-  g.save(); rr(g, x, y, w, h, 8); g.clip();
-  const gr = g.createRadialGradient(x + w / 2, y + h * .4, 10, x + w / 2, y + h / 2, w * .7); gr.addColorStop(0, '#fdfcf6'); gr.addColorStop(1, '#b9bcc0'); g.fillStyle = gr; g.fillRect(x, y, w, h);
-  g.strokeStyle = 'rgba(150,150,150,.5)'; g.lineWidth = 1.2; for (const k of [-.5, 0, .5]) { g.beginPath(); g.ellipse(x + w / 2 + k * w * .5, y + h * .6, w * .13, h * .34, 0, 0, TAU); g.stroke(); }
-  g.fillStyle = '#17161a'; g.beginPath(); g.ellipse(x - 6, y + h * .6, 26, h * .5, .1, 0, TAU); g.fill(); g.beginPath(); g.ellipse(x + w + 6, y + h * .6, 26, h * .5, -.1, 0, TAU); g.fill();
-  g.strokeStyle = '#6f8fd8'; g.lineWidth = 1.5; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(x + w - 6, y + h * (.36 + i * .14), 7, 0, TAU); g.stroke(); }
-  g.fillStyle = '#2a2a30'; ell(g, x + w * .62, y - 4, w * .26, 16); g.fill(); g.fillStyle = '#fdfcf6'; ell(g, x + w * .62, y - 6, w * .2, 11); g.fill();
-  g.fillStyle = '#17161a'; g.fillRect(x, y + h - 8, w, 8);
-  /* her, close to the lens */
-  const cx0 = x + w / 2 + Math.sin(t * .9) * 3 * (G.RM ? 0 : 1), cy0 = y + h * .56 + Math.sin(t * 1.4) * 1.5 * (G.RM ? 0 : 1);
-  if (v.bag) { g.fillStyle = '#c9a67a'; g.beginPath(); g.moveTo(x + w - 44, y + h); g.lineTo(x + w - 40, y + h - 30); g.lineTo(x + w - 6, y + h - 34); g.lineTo(x + w, y + h); g.fill(); }
-  g.fillStyle = v.coat || v.top; g.beginPath(); g.moveTo(cx0 - 62, y + h + 4); g.quadraticCurveTo(cx0 - 58, cy0 + 30, cx0 - 22, cy0 + 24); g.lineTo(cx0 - 9, cy0 + 16); g.lineTo(cx0 + 9, cy0 + 16); g.lineTo(cx0 + 22, cy0 + 24); g.quadraticCurveTo(cx0 + 58, cy0 + 30, cx0 + 62, y + h + 4); g.fill();
-  g.fillStyle = v.top; g.beginPath(); g.moveTo(cx0 - 20, y + h + 4); g.lineTo(cx0 - 14, cy0 + 26); g.lineTo(cx0 + 14, cy0 + 26); g.lineTo(cx0 + 20, y + h + 4); g.fill();
-  g.fillStyle = G.people.j.skin; g.beginPath(); g.moveTo(cx0 - 11, cy0 + 16); g.quadraticCurveTo(cx0, cy0 + 42, cx0 + 11, cy0 + 16); g.fill();
-  g.save(); g.translate(cx0, cy0 - 16); g.scale(1.12, 1); G.headFront(g, 'j', { r: 30, len: v.up ? 0 : 62, up: v.up, blink: !G.RM && (t % 3.2) < .14 }); g.restore();
-  g.fillStyle = 'rgba(255,255,255,.22)'; ell(g, cx0 - 2, cy0 - 38, 16, 9); g.fill();
-  const vg = g.createRadialGradient(x + w / 2, y + h / 2, h * .4, x + w / 2, y + h / 2, w * .72); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); g.fillStyle = vg; g.fillRect(x, y, w, h);
-  g.fillStyle = 'rgba(0,0,0,.08)'; for (let yy = y; yy < y + h; yy += 3) g.fillRect(x, yy, w, 1);
-  g.font = `700 9.5px ${UI}`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = Math.sin(t * 5) > 0 ? '#ff5a4a' : 'rgba(255,90,74,.3)'; g.beginPath(); g.arc(x + 12, y + 12, 3.4, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.fillText('FRONT DOOR', x + 20, y + 12.5); g.fillText(v.date.toUpperCase(), x + 8, y + h - 16);
-  g.restore();
+/* ---- iron: a scroll, and the whole of the street door, flat; then anything flat put on a side wall, in strips that grow as they come nearer */
+const curl = (g, x, y, r, d, v = 1, w = 5, c = '#17141c') => { let s = ''; for (let i = 0; i <= 26; i++) { const a = i / 26 * PI * 3.1, q = r * (1 - i / 26 * .86); s += `${i ? 'L' : 'M'}${(x + d * (cos(a) * q - r)).toFixed(1)} ${(y + v * sin(a) * q).toFixed(1)}`; } pen(g, s, w, c); };
+const outdoors = (g, w, h, n) => { const q = g.createLinearGradient(0, -h, 0, 0); (n ? ['#151c4a', '#3a3a86', '#7a5494'] : ['#8cc4f0', '#cfe6f6', '#f4e8d4']).forEach((c, i) => q.addColorStop(i / 2, c)); g.fillStyle = q; g.fillRect(-w / 2, -h, w, h); g.save(); g.translate(0, -h * .2); for (const [x, a, b, c] of [[-w / 2, 74, h * .56, '#c8745c'], [-w / 2 + 76, 70, h * .62, '#d8a080'], [-w / 2 + 148, 80, h * .54, '#a85c54']]) slab(g, x, a, b, c, x + 900, { lit: n ? .8 : .3 }); g.restore(); if (n) { g.fillStyle = 'rgba(26,20,80,.42)'; g.fillRect(-w / 2, -h, w, h); } g.fillStyle = n ? '#4c4668' : '#d8ccc0'; g.fillRect(-w / 2, -h * .2, w, h * .2); pen(g, `M${-w / 2} ${-h * .2} H${w / 2}`, 2.4); pen(g, `M${w * .2} ${-h * .16} V${-h * .52}`, 9, '#5a3c34'); leaves(g, w * .2, -h * .62, 58, 60, n ? ['#22304e', '#2e4460', '#3e5a70', '#587890'] : ['#c8783c', '#e09a4c', '#f0bc5c', '#ffdc8c'], rnd(5), 60); if (n) { glow(g, -w * .22, -h * .56, 70, 'rgba(255,220,140,.9)'); pen(g, `M${-w * .22} ${-h * .2} V${-h * .55}`, 5); dot(g, -w * .22, -h * .57, 8, '#fff0b8'); } };
+function ironDoor(g, w, h, n, glass) {      /* its foot at (0, 0) */
+  if (glass) { g.save(); g.globalAlpha = .4; g.fillStyle = n ? '#3a4a9a' : '#b8d4f6'; g.fillRect(-w / 2, -h, w, h); g.restore(); fill(g, P(`M${-w * .3} ${-h} h${w * .2} l${-w * .3} ${h} h${-w * .2} Z`), 'rgba(255,255,255,.2)'); }
+  for (const x of [-1, 1]) { sh(g, box(x < 0 ? -w / 2 : w / 2 - 20, -h, 20, h, 0, 1), '#1c1922', 2.4); pen(g, `M${x * (w / 2 - 13)} ${-h + 6} V-8`, 2, 'rgba(255,255,255,.22)'); } for (const y of [-h, -h * .74, -h * .3, -24]) sh(g, box(-w / 2, y, w, y === -24 ? 24 : 11, 0, 1), '#1c1922', 2.2);
+  const m = -h * .515; for (const [a, b] of [[.33, .19], [.27, .155]]) pen(g, el(0, m, w * a, h * b), 6, '#17141c'); pen(g, `M${-w * .3} ${m} H${w * .3}`, 5, '#17141c'); for (const d of [-1, 1]) for (const v of [-1, 1]) { curl(g, d * w * .02, m + v * h * .075, w * .115, -d, v, 4.6); curl(g, d * w * .38, m + v * h * .19, w * .07, d, v, 4.4); }
+  for (const [y, k] of [[-h * .87, 1], [-h * .16, 1]]) { for (const d of [-1, 1]) for (const v of [-1, 1]) { curl(g, d * w * .03, y + v * h * .012, w * .15, -d, v, 5 * k); curl(g, d * w * .4, y + v * h * .05, w * .06, d, v, 4); } sh(g, el(0, y, 8, 11), '#2a2632', 2.4); pen(g, `M0 ${y - h * .11} V${y - 12} M0 ${y + 12} V${y + h * .1}`, 5, '#17141c'); } sh(g, el(-w / 2 + 28, -h * .44, 7, 7), '#e8b84c', 2.4);
+}
+function innerDoor(g, w, h) { fill(g, box(-w / 2, -h, w, h, 0, 1), 'rgba(255,240,206,.34)'); sh(g, box(-w / 2, -h - 74, w, 74, 0, 1), '#1c1922', 2.4); g.fillStyle = '#f6e8c4'; g.fillRect(-w / 2 + 14, -h - 62, w - 28, 48); for (let i = 0; i < 6; i++) pen(g, `M${-w / 2 + 14} ${-h - 56 + i * 8} H${w / 2 - 14}`, 3, '#17141c'); sh(g, `M0 ${-h - 58} l20 20 l-20 20 l-20 -20 Z`, '#fff4d4', 3, '#17141c'); for (const x of [-w / 2, w / 2 - 20]) sh(g, box(x, -h, 20, h, 0, 1), '#1c1922', 2.4); for (const y of [-h, -h * .4, -28]) sh(g, box(-w / 2, y, w, y === -28 ? 28 : 13, 0, 1), '#1c1922', 2.4); for (const d of [-1, 1]) { for (const o of [30, 40]) pen(g, `M${d * (w / 2 - o)} ${-h + 12} V${-h * .4} M${d * (w / 2 - o)} ${-h * .4 + 12} V-28`, 3.4, '#17141c'); for (const y of [-h + 42, -h * .4 - 26, -h * .4 + 42]) sh(g, `M${d * (w / 2 - 35)} ${y - 13} l9 13 l-9 13 l-9 -13 Z`, '#f2e4c8', 2.4, '#17141c'); }
+  /* what is taped to it */ for (const [x, y, a, b, c] of [[-32, -h * .82, 44, 56, '#fffdf6'], [18, -h * .8, 34, 44, '#fff8e4'], [-28, -h * .6, 38, 44, '#3a5a98']]) { sh(g, box(x, y, a, b, 0, 1), c, 1.8); for (let i = 1; i < 6; i++) pen(g, `M${x + 6} ${y + i * b / 6.5} h${a - 12 - (i % 3) * 5}`, 1.8, c === '#3a5a98' ? 'rgba(255,255,255,.7)' : 'rgba(90,70,90,.55)'); } sh(g, el(w / 2 - 28, -h * .4 - 24, 8, 8), '#e8b84c', 2.4); }
+const VX = 10, VY = -24, side = (x, a, b) => { const s = abs(x - VX) / 240; return [VY + a * s, VY + b * s]; };
+/* c: a painted sheet; x0 to x1 across the picture; a, b: its top and foot on the back wall, from the eye's height */
+function slant(g, c, x0, x1, a, b, grow = 0) { const n = max(6, Math.ceil(abs(x1 - x0) / 3)); for (let i = 0; i < n; i++) { const u = i / n, x = lerp(x0, x1, u), [p, q] = side(x, a, b), k = 1 + grow * u, uu = u; g.drawImage(c, uu * c.width, 0, c.width / n + 1, c.height, x0 < x1 ? x : x + (x1 - x0) / n, VY + (p - VY) * k, abs(x1 - x0) / n + .8, (q - p) * k); } }
+
+/* ---- the lobby */
+const CEIL = -168, FEET = 154;
+function lobby(g, n) {
+  const r = rnd(7), back = box(-230, VY + CEIL, 480, FEET - CEIL, 0, 1), cr = '#f8f3e8', near = (x, v) => side(x, v, v)[0];
+  /* the ceiling with its beams, the side walls, the back one */
+  const W = 560, quad = (x0, x1, a, b) => `M${x0} ${near(x0, a)} L${x1} ${near(x1, a)} L${x1} ${near(x1, b)} L${x0} ${near(x0, b)} Z`; gouache(g, box(-W, -560, W * 2, 520, 0, 1), '#eef0ee', 3, { box: [-W, -560, W, -100], n: 3, pencil: 0 });
+  for (const [a, b] of [[-150, -84], [36, 88]]) sh(g, `M${a} ${VY + CEIL} L${lerp(VX, a, 2.6)} ${VY + CEIL * 2.6} H${lerp(VX, b, 2.6)} L${b} ${VY + CEIL} Z`, '#fdfbf4', 2.2); for (const k of [1.32, 1.4]) pen(g, `M${VX - 240 * k} ${VY + CEIL * k} H${VX + 240 * k}`, k > 1.35 ? 2.4 : 9, k > 1.35 ? 'rgba(110,80,110,.5)' : '#fdfbf4');
+  for (const d of [-1, 1]) { const x0 = VX + d * 240, x1 = d * W, q = quad(x0, x1, CEIL, FEET); gouache(g, P(q), d < 0 ? '#ece6dc' : '#e4e2e2', 5 + d, { box: [min(x0, x1), -420, max(x0, x1), 360], n: 1, up: 1, pencil: 0 }); pen(g, q, 2.6); sh(g, quad(x0, x1, FEET - 21, FEET), '#1f1b24', 2.2); sh(g, quad(x0, x1, CEIL, CEIL + 17), '#fdfbf4', 2.2); pen(g, `M${x0} ${near(x0, CEIL + 25)} L${x1} ${near(x1, CEIL + 25)}`, 2, 'rgba(110,80,110,.5)'); }
+  gouache(g, back, cr, 6, { box: [-230, VY + CEIL, 250, VY + FEET], n: 1, up: 1, pencil: 0 }); pen(g, back, 2.6); sh(g, box(-232, VY + CEIL, 484, 15, 0, 1), '#fffdf6', 2.2); for (let x = -226; x < 248; x += 11) pen(g, `M${x} ${VY + CEIL + 4} v6`, 1.6, 'rgba(110,80,110,.45)'); pen(g, `M-230 ${VY + CEIL + 23} H250`, 2, 'rgba(110,80,110,.4)');
+  /* the panelling: three frames of moulding */ for (const [x, w] of [[-206, 104], [-84, 188], [122, 106]]) for (const [o, c, l] of [[0, 'rgba(120,90,110,.55)', 2.4], [5, '#fffdf8', 2.6], [8, 'rgba(120,90,110,.35)', 1.6]]) pen(g, box(x + o, VY + CEIL + 42 + o, w - o * 2, 224 - o * 2, 0, 1), l, c); sh(g, box(-230, VY + FEET - 21, 480, 21, 0, 1), '#1f1b24', 2.2);
+  /* the floor: small pale tiles, a border of black and ochre diamonds */
+  const fl = P(`M${-W} ${near(-W, FEET)} L-230 ${VY + FEET} H250 L${W} ${near(W, FEET)} V700 H${-W} Z`); fill(g, fl, '#efe4d0'); inside(g, fl, () => { const z = k => VY + FEET * k, tile = (u0, u1, k0, k1, c, d) => { const X = (u, k) => VX + u * k; const q = d ? `M${X((u0 + u1) / 2, k0)} ${z(k0)} L${X(u1, (k0 + k1) / 2)} ${z((k0 + k1) / 2)} L${X((u0 + u1) / 2, k1)} ${z(k1)} L${X(u0, (k0 + k1) / 2)} ${z((k0 + k1) / 2)} Z` : `M${X(u0, k0)} ${z(k0)} L${X(u1, k0)} ${z(k0)} L${X(u1, k1)} ${z(k1)} L${X(u0, k1)} ${z(k1)} Z`; fill(g, P(q), c); pen(g, q, 1.1, 'rgba(90,60,70,.45)'); };
+    const st = 1.12; let k = 1; for (let j = 0; j < 16; j++) { const k1 = k * 1.085; for (let i = -10; i < 10; i++) { const u = i * 24, edge = i === -10 || i === 9 || j === 0, in2 = i === -8 || i === 7 || j === 2; tile(u, u + 24, k, k1, edge ? '#2a2630' : in2 ? '#d8a848' : (i + j) % 2 ? '#f6eedf' : '#e6d8c0'); if (edge) tile(u + 4, u + 20, k + (k1 - k) * .15, k1 - (k1 - k) * .15, '#e8bc5c', 1); else if (in2) tile(u + 3, u + 21, k + (k1 - k) * .1, k1 - (k1 - k) * .1, '#2a2630', 1); else if ((i + j * 3) % 4 === 0) tile(u + 7, u + 17, k + (k1 - k) * .28, k1 - (k1 - k) * .28, '#7a94a8', 1); } k = k1; } });
+  pen(g, `M-230 ${VY + FEET} H250`, 2.4); { const q = g.createLinearGradient(0, VY + FEET, 0, VY + FEET + 60); q.addColorStop(0, 'rgba(50,20,50,.28)'); q.addColorStop(1, 'rgba(50,20,50,0)'); g.fillStyle = q; g.fillRect(-W, VY + FEET, W * 2, 60); }
+  /* light from the street door on the wall and the floor */ if (!n) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(150,190,255,.16)'; g.fill(P('M330 190 L150 210 L-60 330 L120 350 Z')); g.restore(); } else { g.save(); g.globalCompositeOperation = 'multiply'; const q = g.createRadialGradient(20, -120, 60, 20, -60, 620); q.addColorStop(0, '#fff6e0'); q.addColorStop(.5, '#e8d4dc'); q.addColorStop(1, '#8f80b8'); g.fillStyle = q; g.fillRect(-W, -600, W * 2, 1300); g.restore(); }
+  /* the brass plate she rings from, with the little eye that sees her */ sh(g, box(-222, -70, 34, 86, 0, 4), '#e0b45c', 2.4); sh(g, el(-205, -52, 9, 9), '#1f1b24', 2); dot(g, -207, -54, 3, '#b8d4f0'); for (let i = 0; i < 4; i++) { sh(g, el(-212, -32 + i * 11, 3.6, 3.6), '#fffaf0', 1.5); pen(g, `M-205 ${-32 + i * 11} h10`, 2, 'rgba(90,50,30,.6)'); }
+}
+/* the round iron lantern, hung on its chain */
+function lantern(g, t, n) { const a = G.RM ? 0 : sin(t * .9) * .02; g.save(); g.translate(20, -420); g.rotate(a); pen(g, 'M0 -120 V96', 7, '#17141c'); for (let y = -110; y < 90; y += 19) pen(g, el(0, y, 5, 9), 3, '#3a3644'); g.translate(0, 132); g.save(); g.globalCompositeOperation = 'lighter'; glow(g, 0, 30, 190, `rgba(255,226,160,${n ? .55 : .3})`); g.restore(); for (const x of [-92, -46, 46, 92]) pen(g, `M0 -36 L${x} 12`, 4.6, '#17141c'); sh(g, 'M-100 12 Q0 44 100 12 V44 Q0 78 -100 44 Z', '#fff2c4', 3); for (let i = -4; i < 5; i++) { const x = i * 23, y = 12 + 16 * (1 - (x / 100) ** 2); pen(g, `M${x} ${y} v33`, 4, '#17141c'); } for (const o of [0, 32]) { pen(g, `M-102 ${12 + o} Q0 ${44 + o} 102 ${12 + o}`, 11, '#17141c'); pen(g, `M-98 ${10 + o} Q0 ${42 + o} 98 ${10 + o}`, 2.4, 'rgba(255,255,255,.4)'); } for (let i = -3; i < 4; i++) { const x = i * 31, y = 60 * (1 - (x / 100) ** 2) * .27 + 44; sh(g, box(x - 8, y - 2, 16, 15, 0, 1), '#2a2632', 2.2); } sh(g, el(0, 78, 8, 11), '#2a2632', 2.4); g.restore(); }
+function moth(g, t) { const x = 74 + sin(t * .8) * 62, y = -262 + sin(t * 2.1) * 32, f = G.RM ? .6 : abs(sin(t * 17)); g.save(); g.translate(x, y); g.rotate(sin(t) * .3); for (const d of [-1, 1]) { sh(g, el(d * (3 + 7 * f), -3, 3 + 7 * f, 8), '#fff2d0', 1.6); sh(g, el(d * (2 + 5 * f), 6, 2 + 4 * f, 5), '#f2d8a8', 1.4); } sh(g, el(0, 0, 3, 7), '#c89a5c', 1.5); g.restore(); }
+
+/* ---- upstairs: the wall, its hooks, the stills in their frames */
+const FR = i => L.tall ? [-280 + i * 187, -238] : [i % 2 ? 176 : 12, i < 2 ? -318 : -200].map((v, k) => k ? v : v - 20 + (i % 2) * 6), FS = () => L.tall ? [150, 92] : [146, 90];
+function up(g, w, h) {
+  const r = rnd(9), y0 = -h / 2, fy = h / 2 - 78; gouache(g, box(-w / 2, y0, w, h, 0, 1), '#f3dcc6', 5, { box: [-w / 2, y0, w / 2, h / 2], n: 2, up: 1, pencil: 0 }); for (let x = -w / 2 + 14; x < w / 2; x += 44) { fill(g, box(x, y0, 20, h, 0, 1), 'rgba(224,140,120,.17)'); for (let y = y0 + 20 + (x % 88 ? 30 : 0); y < fy - 120; y += 62) { pen(g, `M${x + 10} ${y + 12} v-15`, 2, '#8aa880'); for (let i = 0; i < 5; i++) dot(g, x + 10 + cos(i * 1.26) * 5, y - 7 + sin(i * 1.26) * 5, 3.7, '#e88a90'); dot(g, x + 10, y - 7, 2.6, '#ffe6a0'); } }
+  /* panels below, and the floor */ gouache(g, box(-w / 2, fy - 118, w, 118, 0, 1), '#8fb0a4', 6, { box: [-w / 2, fy - 118, w / 2, fy], n: 8, pencil: 0 }); sh(g, box(-w / 2 - 4, fy - 128, w + 8, 14, 0, 1), '#fdf8ee', 2.4); for (let x = -w / 2 + 16; x < w / 2; x += 104) { pen(g, box(x, fy - 98, 84, 72, 0, 1), 2.2, 'rgba(40,70,66,.55)'); pen(g, box(x + 6, fy - 92, 72, 60, 0, 1), 1.4, 'rgba(255,255,255,.5)'); } sh(g, box(-w / 2 - 4, fy - 14, w + 8, 14, 0, 1), '#fdf8ee', 2.4); gouache(g, box(-w / 2, fy, w, 90, 0, 1), '#a8683c', 7, { box: [-w / 2, fy, w / 2, h / 2], n: 8 }); for (const y of [20, 46]) pen(g, `M${-w / 2} ${fy + y} H${w / 2}`, 2, 'rgba(60,20,30,.5)'); pen(g, `M${-w / 2} ${fy} H${w / 2}`, 2.6);
+  /* the frames */ const [fw, fh] = FS(); VISITS.forEach((v, i) => { const [x, y] = FR(i), on = D.seen > i; g.save(); g.translate(x, y); g.rotate([-.02, .025, .018, -.022][i]); fill(g, box(-fw / 2 - 5, -fh / 2 - 2, fw + 18, fh + 18, 0, 1), 'rgba(90,40,50,.25)'); sh(g, box(-fw / 2 - 9, -fh / 2 - 9, fw + 18, fh + 18, 0, i), ['#d8a848', '#3f7f78', '#c8505c', '#5a5a98'][i], 2.6); const q = box(-fw / 2, -fh / 2, fw, fh, 0, 1); fill(g, q, '#fbf2e2'); if (on && stills[i].ok) inside(g, q, () => { const im = stills[i], k = max(fw / im.naturalWidth, fh / im.naturalHeight) * 1.02; g.drawImage(im, -im.naturalWidth * k / 2, -im.naturalHeight * k / 2, im.naturalWidth * k, im.naturalHeight * k); }); else if (!on) { pen(g, 'M-14 -8 Q-14 -26 2 -24 Q18 -20 8 -4 Q1 2 1 12', 4, 'rgba(120,80,90,.35)'); dot(g, 1, 23, 3, 'rgba(120,80,90,.35)'); } pen(g, q, 2.2); g.restore(); });
+}
+/* what the little camera sees: the lobby bent round a lens, and her very close to it */
+function lens(g, w, h, n) { const q = g.createRadialGradient(0, -h * .1, 6, 0, 0, w * .62); q.addColorStop(0, '#fffdf6'); q.addColorStop(.7, n ? '#d8d4d0' : '#e8ece8'); q.addColorStop(1, '#a8a8b4'); g.fillStyle = q; g.fillRect(-w / 2, -h / 2, w, h); pen(g, `M${-w * .4} ${-h * .22} Q0 ${-h * .32} ${w * .4} ${-h * .22}`, 5, '#fff'); pen(g, `M${-w * .4} ${-h * .2} Q0 ${-h * .3} ${w * .4} ${-h * .2}`, 1.8, 'rgba(100,80,110,.5)'); for (const [a, b] of [[-.32, -.13], [-.1, .14], [.17, .33]]) pen(g, `M${a * w} ${-h * .17} Q${(a + b) / 2 * w} ${-h * .2} ${b * w} ${-h * .17} L${b * w * 1.03} ${h * .38} H${a * w * 1.03} Z`, 1.7, 'rgba(120,100,120,.5)');
+  g.save(); g.translate(w * .43, h * .5); g.transform(1, .14, 0, 1, 0, 0); g.scale(w * .0009, h * .0021); outdoors(g, 210, 400, n); ironDoor(g, 210, 400, n, 1); g.restore(); g.save(); g.translate(-w * .44, h * .5); g.transform(1, -.14, 0, 1, 0, 0); g.scale(w * .0008, h * .0019); innerDoor(g, 210, 380); g.restore(); g.fillStyle = '#1f1b24'; g.fillRect(-w * .36, h * .4, w * .72, 6); for (let i = -7; i < 8; i++) sh(g, `M${i * w * .05} ${h * .44} l7 5 l-7 5 l-7 -5 Z`, i % 2 ? '#e0b04c' : '#2a2630', 1);
+  g.save(); g.translate(w * .2, -h * .52); g.rotate(.1); for (const [a, b, c, l] of [[w * .22, h * .2, '#17141c', 15], [w * .22, h * .2, '#f2e6c8', 9]]) pen(g, el(0, 0, a, b), l, c); for (const x of [-.13, .1]) sh(g, box(x * w, h * .13, 11, 13, 0, 1), '#2a2632', 2); g.restore(); }
+function camera(g, w, h, v, t) {
+  g.drawImage(V.sheet('lens' + (v.night || 0), w, h, q => lens(q, w, h, v.night || 0), 1.3), -w / 2, -h / 2, w, h); const s = G.RM ? 0 : 1, x = sin(t * .9) * 4 * s, talk = (t % 4) > 2.6, J = B.stand({ turn: sin(t * .5) * .1, roll: sin(t * .8) * .02, hs: .95 }), k = .56;
+  if (v.bag) { g.save(); g.translate(w * .31, h * .5); sh(g, 'M-46 6 L-40 -40 L38 -48 L50 6 Z', '#d8b080', 3); pen(g, 'M-40 -40 L-4 -28 L38 -48 M-4 -28 V8', 2.4); g.restore(); }
+  g.save(); g.translate(x, h * .5 + 20 + sin(t * 1.4) * 2 * s); g.scale(k, k); g.translate(-J.neck[0], -J.neck[1] - 92); B.paint(g, 'j', J, Object.assign(S.mood(talk ? 'talk' : 'smile', t, 'j', 0), { t: sin(t * .7) * .12 }, v.face, { over: v.over }), v.wear); g.restore();
+  const q = g.createRadialGradient(0, 0, h * .5, 0, 0, w * .62); q.addColorStop(0, 'rgba(10,6,20,0)'); q.addColorStop(.75, 'rgba(10,6,20,.35)'); q.addColorStop(1, 'rgba(10,6,20,.95)'); g.fillStyle = q; g.fillRect(-w / 2, -h / 2, w, h); g.font = '800 13px Nunito, system-ui, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText(v.date, -w / 2 + 14, h / 2 - 15); if (sin(t * 5) > 0 || !s) dot(g, w / 2 - 17, -h / 2 + 16, 5, '#ff4a4a'); }
+/* the entry phone: the screen, the slide, the slots it speaks through. In its own measure, its middle at (0, 0) */
+const SC = [0, -74, 268, 188], TR = [0, 86, 244, 54];
+function phone(g, t) {
+  const s = D.state, bell = s === 'ring', on = s === 'live' || s === 'open' && D.t < 2.2, sk = bell && !G.RM ? sin(t * 40) * (D.t % 1.6 < .5 ? 3 : 0) : 0; g.save(); g.translate(sk, 0); fill(g, box(-148, -186, 314, 400, 0, 2), 'rgba(90,40,50,.28)'); const b = rr(-156, -196, 312, 396, 26); gouache(g, b, '#fbf6ec', 8, { box: [-156, -196, 156, 200], n: 1, up: 1, pencil: 0 }); pen(g, b, 3.2); pen(g, 'M-132 -186 H124', 4, '#fff'); pen(g, rr(-148, -188, 296, 380, 20), 1.6, 'rgba(110,70,80,.3)');
+  g.save(); g.translate(SC[0], SC[1]); const w = SC[2], h = SC[3]; fill(g, rr(-w / 2 - 7, -h / 2 - 7, w + 14, h + 14, 12), '#1f1b24'); const q = rr(-w / 2, -h / 2, w, h, 7); inside(g, q, () => { if (on) camera(g, w, h, VISITS[D.i], t); else { fill(g, q, bell && sin(t * 9) > 0 ? '#3f5fa8' : '#2a2a44'); fill(g, P(`M${-w * .4} ${-h / 2} h60 l-90 ${h} h-60 Z`), 'rgba(255,255,255,.07)'); if (bell) { for (let i = 0; i < 3; i++) { const u = (t * .9 + i / 3) % 1; g.globalAlpha = 1 - u; pen(g, el(0, -6, 26 + u * 74, 26 + u * 74), 4, '#ffd86c'); } g.globalAlpha = 1; g.save(); g.translate(0, -30); g.rotate(G.RM ? 0 : sin(t * 22) * .25); sh(g, 'M-29 28 C-22 14 -26 -26 0 -28 C26 -26 22 14 29 28 Z', '#ffd24c', 3); sh(g, el(0, 34, 8, 8), '#e8a838', 2.6); g.restore(); } else for (let i = 0; i < 3; i++) dot(g, -18 + i * 18, 0, 4, '#5a5a80'); } }); pen(g, q, 2.4); g.restore();
+  /* the slide */ const [tx, ty, tw, th] = TR, live = s === 'live', kx = lerp(-tw / 2 + th / 2, tw / 2 - th / 2, s === 'open' ? 1 : D.knob); fill(g, rr(tx - tw / 2, ty - th / 2, tw, th, th / 2), live ? '#2c2a44' : s === 'open' ? '#5aa86a' : '#ddd2c4'); if (live || s === 'open') { g.save(); g.beginPath(); g.roundRect(tx - tw / 2, ty - th / 2, kx - tx + tw / 2 + 24, th, th / 2); g.fillStyle = '#5aa86a'; g.fill(); g.restore(); } pen(g, rr(tx - tw / 2, ty - th / 2, tw, th, th / 2), 2.6); if (live) for (let i = 0; i < 4; i++) { const u = (t * .9 - i * .16) % 1; g.globalAlpha = clamp(sin(max(0, u) * PI), .15, 1) * (1 - D.knob); pen(g, `M${-22 + i * 24} ${ty - 9} l9 9 l-9 9`, 4.4, '#fff4d8'); } g.globalAlpha = 1; sh(g, el(kx, ty, 23, 23), live ? '#ffc24c' : '#fffdf6', 2.8); pen(g, `M${kx - 8} ${ty + 2} a8 8 0 0 1 16 0 M${kx - 10} ${ty + 2} h20 v11 h-20 Z`, 3, live || s === 'open' ? INK : '#b8aca0');
+  for (let i = 0; i < 3; i++) pen(g, `M-54 ${142 + i * 13} H54`, 5, 'rgba(110,70,80,.45)'); glow(g, 112, 156, 26, s === 'open' ? 'rgba(90,220,110,.9)' : bell ? 'rgba(255,190,80,.9)' : 'rgba(0,0,0,0)'); sh(g, el(112, 156, 8, 8), s === 'open' ? '#5ad46e' : bell ? '#ffc24c' : '#c8bcb0', 2.2); g.restore();
+}
+function lady(g, w, x, y, k, J, f, wear) { g.save(); g.translate(x, y); g.scale(k, k); g.translate(0, -B.FLOOR); B.paint(g, w, J, Object.assign({ long: 1.1 }, f), wear); g.restore(); }
+const walkJ = (d, ph, on) => B.stand({ turn: d * lerp(.45, .95, on), bob: abs(sin(ph)) * 14 * on, lL: [-.5 * sin(ph) * on, .8 * max(0, cos(ph)) * on], lR: [.5 * sin(ph) * on, .8 * max(0, -cos(ph)) * on], aL: [.5 * sin(ph) * on, .14, -.4 * on - .1], aR: [-.5 * sin(ph) * on, .14, -.4 * on - .1], hs: .8, ground: 1 });
+const parcel = (g, x, y, k) => { g.save(); g.translate(x, y); g.scale(k, k); sh(g, 'M-58 -46 L52 -54 L60 34 L-54 42 Z', '#d8b080', 3.6); pen(g, 'M-58 -46 L-2 -34 L52 -54 M-2 -34 V38', 2.6, 'rgba(110,60,30,.7)'); pen(g, 'M-56 0 L58 -8', 5, '#c8404c'); g.restore(); };
+function draw(g, t) {
+  const v = VISITS[min(D.i, 3)], s = D.state, n = s === 'done' ? 0 : v.night || 0, frame = (r, f) => { const [cx, cy] = mid(r); g.save(); fill(g, box(r[0] + 8, r[1] + 9, r[2], r[3], 0, 1), 'rgba(70,30,60,.28)'); const p = box(r[0], r[1], r[2], r[3], 1, 4); g.clip(p); g.translate(cx, cy); f(r[2], r[3]); g.restore(); pen(g, p, 5); };
+  /* the page */ V.lay(g, 'page', [V.left - 2, V.top - 2, V.right - V.left + 4, V.bottom - V.top + 4], q => { gouache(q, box(V.left - 4, V.top - 4, V.right - V.left + 8, V.bottom - V.top + 8, 0, 1), '#f7ead2', 3, { box: [V.left, V.top, V.right, V.bottom], n: 2 }); q.globalAlpha = .5; for (let y = V.top; y < V.bottom; y += 13) for (let x = V.left + (floor((y - V.top) / 13) % 2) * 6.5; x < V.right; x += 13) dot(q, x, y, 1.5, '#e8b8a0'); });
+  /* downstairs */
+  frame(L.down, (w, h) => {
+    const z = max(w / 860, h / 790); g.scale(z, z); g.translate(0, 38); const c = V.sheet('lobby' + n, 1130, 1130, q => lobby(q, n), z), cx = c; g.drawImage(cx, -565, -565, 1130, 1130);
+    const st = V.sheet('street' + n, 220, 420, q => { q.translate(0, 210); outdoors(q, 220, 420, n); }, 1.4), iron = V.sheet('iron' + n, 220, 420, q => { q.translate(0, 210); ironDoor(q, 218, 418, n, 1); }, 1.4), hall = V.sheet('hall', 220, 494, q => { q.translate(0, 247); const u = q.createLinearGradient(0, -494, 0, 0); u.addColorStop(0, '#ffe8b8'); u.addColorStop(1, '#e8a878'); q.fillStyle = u; q.fillRect(-110, -494, 220, 494); for (let i = 0; i < 8; i++) sh(q, box(-110 + i * 17, -34 - i * 34, 230, 36, 0, 1), i % 2 ? '#c86a5c' : '#d87c6c', 2.4); pen(q, 'M-96 -120 L60 -430', 9, '#7a4430'); }, 1.4), inner = V.sheet('inner', 220, 494, q => { q.translate(0, 247); innerDoor(q, 218, 418); }, 1.4);
+    /* the street door on the right, open while she comes in off the street */
+    const a = s === 'idle' ? clamp(D.t / 2.6, 0, 1) : 1, sw = s === 'idle' ? sm(D.t, .15, .7) * (1 - sm(D.t, 1.5, 2.2)) : 0; slant(g, st, 292, 408, -126, 150); const comes = s === 'idle' && D.i < 4 && D.t > .55, u = sm(D.t, .55, 2.5), jx = lerp(345, -112, u), jy = lerp(196, 262, sm(u, 0, .5)), jk = lerp(.3, .37, sm(u, 0, .5));
+    const jana = (x, y, k, d, ph, on, e) => { const J = walkJ(d, ph, on); if (!on && s !== 'open') { const arm = d < 0 ? 'R' : 'L'; if (s === 'ring' || s === 'live') B.put(J, arm, d * 172, -6, d, 'point', .2); } if (v.bag) { for (const k2 of ['L', 'R']) B.put(J, k2, (k2 === 'L' ? -60 : 60) + d * 60, 150, k2 === 'L' ? 1 : -1, 'flat'); } lady(g, 'j', x, y, k, J, Object.assign(S.mood(e, t, 'j', d), v.face, { over: v.over }), v.wear); if (v.bag) parcel(g, x + d * 24, y - B.FLOOR * k * .56, k * 1.7); };
+    if (comes && u < .22) jana(jx, jy, jk, -1, t * 9, 1, 'smile'); slant(g, iron, 292, lerp(408, 330, sw), -126, 150, .3 * sw); { const [p0, q0] = side(292, -126, 150), [p1, q1] = side(408, -126, 150); pen(g, `M292 ${q0} V${p0} L408 ${p1} V${q1}`, 9, '#17141c'); }
+    /* the inner door on the left */
+    const io = s === 'open' ? sm(D.t, .25, .8) * (1 - sm(D.t, 1.9, 2.4)) : 0; slant(g, hall, -272, -396, -150, 150); if (s === 'open' && D.t < 2.2) { const u2 = sm(D.t, .6, 1.95), [p0, q0] = side(-272, -150, 150), [p1, q1] = side(-396, -150, 150); g.save(); if (u2 > .3) g.clip(P(`M-272 ${q0} V${p0} L-396 ${p1} V${q1} Z`)); jana(lerp(-112, -470, u2), lerp(262, 196, u2), .37, -1, t * 9, D.t > .5 ? 1 : 0, 'joy'); g.restore(); } slant(g, inner, -272, lerp(-396, -300, io), -150, 150, .22 * io); { const [p0, q0] = side(-272, -150, 150), [p1, q1] = side(-396, -150, 150); pen(g, `M-272 ${q0} V${p0} L-396 ${p1} V${q1}`, 9, '#17141c'); }
+    if (comes && u >= .22) jana(jx, jy, jk, -1, t * 9, u < .985 ? 1 : 0, 'smile'); if (s === 'ring' || s === 'live') jana(-112, 262, .37, -1, 0, 0, s === 'live' ? 'talk' : 'smile');
+    lantern(g, t, n); moth(g, t); if (s === 'ring' && !G.RM) for (let i = 0; i < 3; i++) { const u3 = (t * 1.2 + i / 3) % 1; g.globalAlpha = 1 - u3; pen(g, `M${-226 - u3 * 26} ${-60 - u3 * 14} q-9 20 0 ${40 + u3 * 28}`, 4, '#ffb03c'); } g.globalAlpha = 1;
+  });
+  /* upstairs */
+  frame(L.up, (w, h) => {
+    g.drawImage(V.sheet('up', w, h, q => up(q, w, h)), -w / 2, -h / 2, w, h); const [px, py, pk] = L.ph; g.save(); g.translate(px, py); g.scale(pk, pk); phone(g, t); g.restore();
+    const foot = h / 2 + 938 * L.k * .36, tw = s === 'open' ? sm(D.t, 1.9, 2.7) : 0, away = s === 'open' ? sm(D.t, 1.7, 2.5) : 0, hug = s === 'open' && D.t > 2.7, mx = lerp(L.her, L.her - (L.tall ? 92 : 158), away), d = s === 'open' && D.t > 1.2 ? 1 : -1, hop = hug && !G.RM ? abs(sin(t * 7)) * 14 : 0;
+    { const e = s === 'ring' ? 'wow' : s === 'live' ? 'grin' : s === 'open' ? 'joy' : 'smile', J = B.stand({ turn: d * .4, roll: d * -.03, bob: sin(t * 1.7) * 2.5 + hop, hs: .8 }); if (hug) { B.put(J, 'L', 176, -20, 1, 'open'); B.put(J, 'R', -120, -140, -1, 'up'); } else if (s === 'live' || s === 'ring') { B.relax(J, 'f', -1); B.put(J, 'R', -150, s === 'live' ? -26 + sin(t * 8) * 12 : 60, -1, s === 'live' ? 'open' : 'point'); } else B.relax(J, 'f', d); const [c, f] = S.wear('f', 'home'); lady(g, 'f', mx, foot, L.k, J, Object.assign(S.mood(e, t, 'f', d), f), c); }
+    if (tw > 0) { const x = lerp(w / 2 + 150, L.her + (L.tall ? 82 : 26), tw), J = tw < 1 ? walkJ(-1, t * 9, 1) : B.stand({ turn: -.4, roll: .03, bob: -hop, hs: .8 }); if (v.bag) { B.put(J, 'L', -50, 150, 1, 'flat'); B.put(J, 'R', -10, 150, -1, 'flat'); } else if (hug) { B.put(J, 'R', -170, -10, -1, 'open'); B.put(J, 'L', 110, -150, 1, 'up'); } lady(g, 'j', x, foot, L.k, J, Object.assign(S.mood('joy', t, 'j', -1), v.face, { over: v.over }), v.wear); if (v.bag) parcel(g, x - 26, foot - B.FLOOR * L.k * .555, L.k * 1.5);
+      if (hug) S.say(g, v.says, x - 6, foot - B.FLOOR * L.k - 58, min(1, (D.t - 2.7) * 5), 1.25); }
+    for (const b of bits) { g.save(); g.globalAlpha = clamp((1.6 - b.t) * 2, 0, 1); g.translate(b.x + sin(b.t * 4 + b.s) * 6, b.y); sh(g, 'M0 11 C-20 -3 -13 -18 0 -8 C13 -18 20 -3 0 11 Z', b.c, 2.6); g.restore(); }
+  });
 }
 function update(dt) {
-  const t = G.time; D.t += dt;
-  if (D.state === 'idle' && D.t > 1.3 && $('fview').hidden && $('fend').hidden) { go('ring'); }
-  if (D.state === 'ring' && !G.RM && (D.t % 1.6) < dt) { tone(784, .16, 'square', .035); tone(988, .22, 'square', .035, .16); }
-  if (D.state === 'live' && !D.drag) D.knob = Math.max(0, D.knob - dt * 3);
-  if (D.state === 'open') { D.open = Math.min(1, D.open + dt / .7); if (D.t > .5) D.walk = Math.min(1, D.walk + dt / 1.7); if (D.walk >= 1 && !D.said) { D.said = true; says.push({ text: VISITS[D.i].says, life: 2.2 }); tone(660, .1, 'sine', .05); } if (D.t > 4 && $('fview').hidden) { D.said = false; showCard(); } }
-  for (let i = says.length - 1; i >= 0; i--) { says[i].life -= dt; if (says[i].life <= 0) says.splice(i, 1); }
-  moth.x = lerp(moth.x, L.ix + 130 + Math.sin(t * .8) * 12, 1 - Math.exp(-dt * 2)); moth.y = lerp(moth.y, L.iy + 60 + Math.sin(t * 2.1) * 10, 1 - Math.exp(-dt * 2));
+  const t = G.time; D.t += dt; if (D.state === 'idle' && D.t > 2.9 && $('fview').hidden && $('fend').hidden) go('ring'); if (D.state === 'idle' && D.t > .2 && D.t - dt <= .2) { tone(90, .16, 'triangle', .07); tone(1500, .05, 'sine', .02); }
+  if (D.state === 'ring' && (D.t % 1.6) < dt) { tone(784, .16, 'square', .035); tone(988, .22, 'square', .035, .16); } if (D.state === 'live' && !D.drag) D.knob = max(0, D.knob - dt * 3);
+  if (D.state === 'open') { if (D.t > 2.7 && !D.said) { D.said = 1; tone(660, .1, 'sine', .05); tone(880, .14, 'sine', .05, .1); if (!G.RM) for (let i = 0; i < 9; i++) bits.push({ x: L.her - 50 + (Math.random() - .5) * 260, y: -190 - Math.random() * 60, v: 50 + Math.random() * 60, t: -Math.random() * .7, s: i, c: ['#ff5a7c', '#ffb0c0', '#ffc24c'][i % 3] }); } if (D.t > 5 && $('fview').hidden) showCard(); }
+  for (const b of bits) { b.t += dt; if (b.t > 0) b.y -= b.v * dt; } bits = bits.filter(b => b.t < 1.6);
 }
-/* ------------------------------------------------------------------ the same hallway as a stage set (rooms3d.js)
-   The model is the hallway, the entry phone and the door. This adds what changes: what the little screen shows (painted as ever,
-   on the real screen), the slider and its light, the door swinging in, Jana walking through it, and each visit's still
-   hung in its frame on the wall once that visit has happened, where it can be opened again. */
-let R3 = null, touched = false, peek = 0;
-function moth3(g, w, h, t) {
-  g.translate(w / 2, h / 2); g.scale(w / 98, h / 98); g.globalCompositeOperation = 'lighter'; glow(g, 0, 0, 46, '255,214,130', .34 + .08 * Math.sin(t * 6)); g.globalCompositeOperation = 'source-over';
-  const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill();
-}
-function screen3(g, t) {                                                        /* the screen, 184 by 140 as it is painted, at twice the size */
-  const s = D.state, ring = s === 'ring'; g.setTransform(2, 0, 0, 2, 0, 0); g.globalAlpha = 1; g.fillStyle = '#17161a'; g.fillRect(0, 0, 184, 140);
-  if (s === 'live' || s === 'open') { camera(g, 0, 0, 184, 140, VISITS[D.i], t); return; }
-  g.fillStyle = ring && Math.sin(t * 9) > 0 ? '#2f4a7a' : '#1f2230'; rr(g, 0, 0, 184, 140, 8); g.fill(); if (!ring) return;
-  g.save(); g.translate(92, 62); g.rotate(Math.sin(t * 22) * .25); g.fillStyle = '#f2cf62'; g.beginPath(); g.moveTo(-16, 8); g.quadraticCurveTo(-14, -18, 0, -20); g.quadraticCurveTo(14, -18, 16, 8); g.closePath(); g.fill(); g.beginPath(); g.arc(0, 12, 5, 0, TAU); g.fill(); g.restore();
-  g.fillStyle = '#fff'; g.font = `700 11px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FRONT DOOR', 92, 106); g.fillText('Tap to answer', 92, 122);
-  const pu = .5 + .5 * Math.sin(t * 5); g.strokeStyle = `rgba(255,250,220,${.5 + .4 * pu})`; g.lineWidth = 3.5; rr(g, 3, 3, 178, 134, 7); g.stroke();
-}
-function track3(g, w, h, t) {                                                   /* the track the knob slides along, with its words */
-  g.scale(2, 2); const live = D.state === 'live', tx = 12, ty = 12, tw = 172;
-  g.fillStyle = live ? '#2c2a3d' : '#cfc8ba'; rr(g, tx, ty, tw, 34, 17); g.fill(); g.fillStyle = live ? 'rgba(251,243,223,.8)' : 'rgba(255,255,255,.6)'; g.font = `700 11.5px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(D.state === 'open' ? 'Open' : 'Swipe to open', tx + tw / 2 + 10, ty + 17.5);
-  if (live && !D.drag && D.knob < .05) { const pu = .5 + .5 * Math.sin(t * 5); g.strokeStyle = `rgba(255,250,220,${.5 + .4 * pu})`; g.lineWidth = 3.5; rr(g, tx - 5 - pu * 2, ty - 5 - pu * 2, tw + 10 + pu * 4, 44 + pu * 4, 22); g.stroke(); }
-}
-function again(n) {                                                             /* a still on the wall, opened again in the same card; closing it changes nothing */
-  if (busy() || D.state === 'open' || n > D.seen) return; peek = n; $('fimg').src = `media/fd_${VISITS[n - 1].id}.jpg`; $('fimg').alt = 'Jana at the front door camera'; $('fno').textContent = ''; $('fclose').textContent = 'Close'; $('fview').hidden = false; $('fclose').focus(); tone(660, .1, 'sine', .05);
-}
-function set3() {
-  const R = R3, my = R.my, T3 = R.T3, col = c => new T3.Color(c).convertSRGBToLinear(); my.key = ''; my.open = D.open; my.pressed = false; my.cam = '';
-  if (my.made) return; my.made = true; my.col = { amber: col('#f2b45c'), cream: col('#ece7dc'), ink: col('#2c2a3d'), grey: col('#b9b2a4'), green: col('#5fc86a') };
-  my.screen = document.createElement('canvas'); my.screen.width = 368; my.screen.height = 280; R.hang('screen', my.screen, { tip: 'The screen', tap: () => { if (!busy()) answer(); } });
-  const tr = R.at('track'), led = R.at('led'), mo = R.at('moth');
-  my.track = R.actor({ at: [tr.x, tr.y - 58 / 30, tr.z], w: 196 / 15, h: 58 / 15, cw: 392, ch: 116, face: false, shadow: false, draw: track3 });
-  const knob = my.knob = new T3.Group(), disc = new T3.Mesh(new T3.CylinderGeometry(.93, .93, .5, 24).rotateX(Math.PI / 2), new T3.MeshStandardMaterial({ roughness: .5 })); disc.castShadow = true; knob.add(disc); my.disc = disc.material;
-  my.chev = new T3.MeshBasicMaterial({ toneMapped: false }); for (const sg of [-1, 1]) { const bar = new T3.Mesh(new T3.BoxGeometry(.52, .13, .06), my.chev); bar.position.set(.03, sg * .17, .27); bar.rotation.z = -sg * .72; knob.add(bar); }
-  my.x0 = tr.x - 69 / 15; my.x1 = tr.x + 69 / 15; knob.position.set(my.x0, tr.y, tr.z + .3); R.root.add(knob);
-  my.slide = R.hot(knob, { name: 'knob', tip: 'Swipe to open', pad: 1.7, grow: .12,
-    tap: () => { if (busy() || D.state !== 'live') return; if (my.pressed) { my.pressed = false; D.knob = Math.max(D.knob, .3); tone(520, .06, 'sine', .04); } else unlock(); },      /* a touch only nudges it; from the keyboard it opens */
-    drag: { start: () => { my.pressed = true; if (D.state === 'live' && !busy()) D.drag = true; }, move: (h, q) => { if (!D.drag || !q || D.state !== 'live') return; D.knob = clamp((q.x - my.x0) / (my.x1 - my.x0), 0, 1); if (D.knob > .92) { D.drag = false; my.pressed = false; unlock(); } }, end: () => { D.drag = false; } } });
-  my.led = new T3.Mesh(new T3.SphereGeometry(.47, 16, 10), new T3.MeshBasicMaterial({ toneMapped: false })); my.led.position.copy(led); R.root.add(my.led);
-  my.jana = R.person('j', { at: R.at('out'), h: 17.4, turn: .5, state: { dir: -1, outfit: 'coat', expr: 'joy' } }); my.jana.mesh.visible = false;
-  my.moth = R.actor({ at: [mo.x, mo.y - 6.45, mo.z], w: 12.9, h: 12.9, cw: 128, ch: 128, shadow: false, turn: 1, draw: moth3 }); my.moth.mesh.material.alphaTest = .01; my.moth.mesh.material.depthWrite = false; my.moth.mesh.renderOrder = 7;
-}
-function frame3(dt) {
-  const R = R3, my = R.my, t = G.time, s = D.state, live = s === 'live', c = my.col;
-  /* the entry phone: its screen, the slider, the little light */
-  const key = s + D.i; if (key !== my.key || s === 'ring' || live || s === 'open') { my.key = key; screen3(my.screen.getContext('2d'), t); R.frames.screen.tex.needsUpdate = true; }
-  R.frames.screen.hot.on = s === 'ring'; my.slide.on = live; my.knob.position.x = lerp(my.x0, my.x1, s === 'open' ? 1 : D.knob); my.disc.color.copy(live ? c.amber : c.cream); my.chev.color.copy(live ? c.ink : c.grey); my.led.material.color.copy(s === 'open' ? c.green : s === 'ring' ? c.amber : c.grey);
-  /* the door, and Jana coming in through it */
-  my.open = lerp(my.open, sm(D.open), 1 - Math.exp(-dt * 10)); R.mover('door').open = my.open;
-  const a = my.jana, on = s === 'open' && D.walk > 0; if (a.mesh.visible && !on) R.hush(); a.mesh.visible = on; if (on) { a.mesh.position.lerpVectors(R.at('out'), R.at('in'), sm(D.walk)); a.state.walk = D.walk < 1 ? 1 : 0; a.state.phase = D.walk * 16; }
-  for (const q of says) if (!q.s3) { q.s3 = true; R.say(a, q.text, 2.2); }
-  /* on a tall screen the view goes where things are happening: in to the entry phone when it rings, across to the door as she comes in, and back out */
-  { const want = G.H < G.W * 1.1 ? 'home' : s === 'ring' || live ? 'phone' : s === 'open' ? 'door' : 'home'; if (want !== my.cam) { my.cam = want; if (want === 'home') R.home(); else if (want === 'phone') R.focus(R.at('phone'), .47); else R.focus([15.5, 12.5, -8], .56); if (G.RM) R.snap(); } }
-  /* every visit that has happened hangs on the wall */
-  for (let n = 1; n <= D.seen; n++) { if (!R.frames['log' + n]) R.hang('log' + n, `media/fd_${VISITS[n - 1].id}.jpg`, { tip: VISITS[n - 1].date, tap: () => again(n) }); R.frames['log' + n].hot.on = s !== 'open'; }
-  { const mo = R.at('moth'), m = my.moth.mesh.position; m.x = mo.x + Math.sin(t * .8) * 1.2; m.y = mo.y - 6.45 + Math.sin(t * 2.1) * 1; }
-  R.frame(dt);
-}
-function frame(dt) {
-  if (!L) return; if (!R3 && !touched && D.state !== 'open' && $('fview').hidden && $('fend').hidden && G.room3 && G.room3.ready('frontdoor')) { G.scenes.frontdoor.leave(); G.scenes.frontdoor.enter(); return; }
-  update(dt); if (R3) { frame3(dt); return; }
-  const t = G.time, g = cx, fl = L.fl, v = VISITS[D.i]; g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  /* hallway: striped wallpaper, wainscot, floorboards */
-  let gr = g.createLinearGradient(0, 0, 0, fl); gr.addColorStop(0, '#e9d8b8'); gr.addColorStop(1, '#f3e6cc'); g.fillStyle = gr; g.fillRect(0, 0, VW, fl);
-  g.fillStyle = 'rgba(190,150,110,.16)'; for (let x = (VW / 2 % 44) - 44; x < VW; x += 44) g.fillRect(x, 0, 22, fl);
-  const r = R(9); for (let i = 0; i < VW * .3; i++) dab(g, r() * VW, r() * fl, 14 + r() * 40, 5 + r() * 10, 0, r() < .5 ? '#f8eed8' : '#dcc49c', .12); g.globalAlpha = 1;
-  g.fillStyle = '#7fa094'; g.fillRect(0, fl - 120, VW, 120); g.fillStyle = '#f6eede'; g.fillRect(0, fl - 126, VW, 8); g.fillRect(0, fl - 10, VW, 10);
-  g.strokeStyle = 'rgba(40,70,60,.3)'; g.lineWidth = 1.3; for (let x = (VW / 2 % 110) - 110; x < VW; x += 110) { rr(g, x + 12, fl - 106, 86, 82, 3); g.stroke(); }
-  gr = g.createLinearGradient(0, fl, 0, VH); gr.addColorStop(0, '#b9834e'); gr.addColorStop(1, '#8f5f36'); g.fillStyle = gr; g.fillRect(0, fl, VW, VH - fl); g.strokeStyle = 'rgba(70,40,16,.35)'; g.lineWidth = 1.2; for (let k = 1; k < 4; k++) { const y = fl + (VH - fl) * Math.pow(k / 4, 1.5); g.beginPath(); g.moveTo(0, y); g.lineTo(VW, y); g.stroke(); }
-  /* the door, and what is behind it when it opens */
-  const dx = L.dx, dw = L.dw, dh = L.dh, o = sm(D.open);
-  g.fillStyle = '#5a3a26'; rr(g, dx - dw / 2 - 10, fl - dh - 10, dw + 20, dh + 10, 6); g.fill();
-  gr = g.createLinearGradient(0, fl - dh, 0, fl); gr.addColorStop(0, '#f6d9a0'); gr.addColorStop(1, '#d8a868'); g.fillStyle = gr; g.fillRect(dx - dw / 2, fl - dh, dw, dh);
-  if (D.state === 'open' && D.walk > 0 && D.walk < 1) { const wx = lerp(dx, L.wide ? VW / 2 + 10 : VW / 2 + 30, sm(D.walk)); G.figure(g, wx, fl + 22 * sm(D.walk), 'j', { dir: -1, phase: D.walk * 16, walk: 1, outfit: 'coat', sc: lerp(1.05, 1.4, sm(D.walk)), expr: 'joy' }); }
-  const pw = dw * (1 - .8 * o); g.fillStyle = '#8a4a34'; g.fillRect(dx + dw / 2 - pw, fl - dh, pw, dh);
-  g.strokeStyle = 'rgba(40,16,10,.4)'; g.lineWidth = 1.6; for (const [a, b, c, d2] of [[.14, .06, .72, .36], [.14, .5, .72, .42]]) { g.strokeRect(dx + dw / 2 - pw + pw * a, fl - dh + dh * b, pw * c, dh * d2); }
-  g.fillStyle = '#f2cf62'; g.beginPath(); g.arc(dx + dw / 2 - pw + pw * .14, fl - dh * .48, 5, 0, TAU); g.fill();
-  g.fillStyle = '#6e4628'; rr(g, dx - dw / 2 - 8, fl + 10, dw + 16, 16, 4); g.fill(); g.fillStyle = '#f3e6cc'; g.font = `800 10px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('WELCOME', dx, fl + 18.5);
-  if (D.state === 'open' && D.walk >= 1) G.figure(g, L.wide ? VW / 2 + 10 : VW / 2 + 30, fl + 22, 'j', { dir: -1, outfit: 'coat', sc: 1.4, expr: 'joy' });
-  /* hooks and a picture, so the wall is lived in */
-  if (L.wide) { g.fillStyle = '#6e4628'; rr(g, VW / 2 - 470, fl - 330, 150, 10, 4); g.fill(); for (let i = 0; i < 3; i++) { g.fillStyle = '#c9a45c'; g.beginPath(); g.arc(VW / 2 - 445 + i * 50, fl - 318, 5, 0, TAU); g.fill(); } g.fillStyle = '#cdb48e'; rr(g, VW / 2 - 462, fl - 316, 34, 120, 12); g.fill(); g.fillStyle = '#27305a'; rr(g, VW / 2 - 412, fl - 316, 34, 130, 12); g.fill(); }
-  /* the intercom */
-  const ix = L.ix, iy = L.iy, ring = D.state === 'ring';
-  g.fillStyle = 'rgba(60,40,20,.25)'; rr(g, ix - 104, iy + 6, 216, 290, 16); g.fill(); g.fillStyle = '#ece7dc'; rr(g, ix - 108, iy, 216, 290, 16); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; rr(g, ix - 104, iy + 3, 208, 5, 3); g.fill();
-  g.fillStyle = '#17161a'; rr(g, L.sx - 4, L.sy - 4, 192, 148, 10); g.fill();
-  if (D.state === 'live' || D.state === 'open') camera(g, L.sx, L.sy, 184, 140, v, t);
-  else { g.fillStyle = ring && Math.sin(t * 9) > 0 ? '#2f4a7a' : '#1f2230'; rr(g, L.sx, L.sy, 184, 140, 8); g.fill(); if (ring) { g.save(); g.translate(ix, L.sy + 62); g.rotate(Math.sin(t * 22) * .25); g.fillStyle = '#f2cf62'; g.beginPath(); g.moveTo(-16, 8); g.quadraticCurveTo(-14, -18, 0, -20); g.quadraticCurveTo(14, -18, 16, 8); g.closePath(); g.fill(); g.beginPath(); g.arc(0, 12, 5, 0, TAU); g.fill(); g.restore(); g.fillStyle = '#fff'; g.font = `700 11px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FRONT DOOR', ix, L.sy + 106); g.fillText('Tap to answer', ix, L.sy + 122); } }
-  g.fillStyle = '#b9b2a4'; for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(ix - 60 + i * 9, iy + 180 + j * 9, 2, 0, TAU); g.fill(); } g.fillStyle = D.state === 'open' ? '#5fc86a' : ring ? '#f2b45c' : '#b9b2a4'; g.beginPath(); g.arc(ix + 70, iy + 189, 7, 0, TAU); g.fill();
-  /* the swipe track */
-  const live = D.state === 'live', kx = L.tx + 17 + D.knob * (L.tw - 34);
-  g.fillStyle = live ? '#2c2a3d' : '#cfc8ba'; rr(g, L.tx, L.ty, L.tw, 34, 17); g.fill(); g.fillStyle = live ? 'rgba(251,243,223,.8)' : 'rgba(255,255,255,.6)'; g.font = `700 11.5px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(D.state === 'open' ? 'Open' : 'Swipe to open', L.tx + L.tw / 2 + 10, L.ty + 17.5);
-  g.fillStyle = live ? '#f2b45c' : '#ece7dc'; g.beginPath(); g.arc(kx, L.ty + 17, 14, 0, TAU); g.fill(); g.strokeStyle = live ? '#2c2a3d' : '#b9b2a4'; g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(kx - 3, L.ty + 12); g.lineTo(kx + 3, L.ty + 17); g.lineTo(kx - 3, L.ty + 22); g.stroke();
-  const pu = .5 + .5 * Math.sin(t * 5); g.strokeStyle = `rgba(255,250,220,${.5 + .4 * pu})`; g.lineWidth = 3.5; if (ring) { rr(g, L.sx - 8 - pu * 3, L.sy - 8 - pu * 3, 200 + pu * 6, 156 + pu * 6, 12); g.stroke(); } else if (live && !D.drag && D.knob < .05) { rr(g, L.tx - 5 - pu * 2, L.ty - 5 - pu * 2, L.tw + 10 + pu * 4, 44 + pu * 4, 22); g.stroke(); }
-  for (const q of says) { const x = (L.wide ? VW / 2 + 10 : VW / 2 + 30) - 10, y = fl - 190; g.font = `700 15px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(q.text).width + 26; g.globalAlpha = Math.min(1, q.life * 2); g.fillStyle = PAPER; rr(g, x - w / 2, y - 15, w, 30, 15); g.fill(); g.beginPath(); g.moveTo(x - 6, y + 14); g.lineTo(x + 2, y + 26); g.lineTo(x + 8, y + 14); g.fill(); g.fillStyle = INK; g.fillText(q.text, x, y + .5); g.globalAlpha = 1; }
-  g.globalCompositeOperation = 'lighter'; if (o > 0) glow(g, dx, fl - dh / 2, 260, '255,214,150', .3 * o); glow(g, moth.x, moth.y, 46, '255,214,130', .34 + .08 * Math.sin(t * 6)); g.globalCompositeOperation = 'source-over';
-  { const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(moth.x + d * (2 + 4.5 * f), moth.y - 2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(moth.x + d * (1.5 + 3 * f), moth.y + 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, moth.x, moth.y, 2.2, 4.6); g.fill(); }
-  G.paper(g, .34);
-}
+function frame(dt) { if (!L) return; update(min(dt, .05)); draw(V.on(G.cx), G.time); G.cx.setTransform(1, 0, 0, 1, 0, 0); }
 
-const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S]; };
-const busy = () => !active || !$('fview').hidden || !$('fend').hidden;
-cv.addEventListener('pointerdown', e => {
-  if (busy()) return; const [x, y] = pt(e);
-  if (D.state === 'ring' && x > L.sx - 14 && x < L.sx + 198 && y > L.sy - 14 && y < L.sy + 154) { answer(); return; }
-  if (D.state === 'live' && x > L.tx - 10 && x < L.tx + L.tw + 10 && y > L.ty - 14 && y < L.ty + 48) { D.drag = true; D.knob = clamp((x - L.tx - 17) / (L.tw - 34), 0, 1); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* fine without capture */ } e.preventDefault(); }
-});
-cv.addEventListener('pointermove', e => { if (!active || !D.drag) return; D.knob = clamp((pt(e)[0] - L.tx - 17) / (L.tw - 34), 0, 1); if (D.knob > .92) { D.drag = false; unlock(); } });
-const letGo = () => { D.drag = false; }; cv.addEventListener('pointerup', letGo); cv.addEventListener('pointercancel', letGo);
+/* ---- fingers: the screen, the slide, the frames */
+const busy = () => !active || !$('fview').hidden || !$('fend').hidden, onPhone = (x, y) => { const [cx, cy] = mid(L.up), [a, b, k] = L.ph; return [(x - cx - a) / k, (y - cy - b) / k]; }, knobAt = X => clamp((X + TR[2] / 2 - TR[3] / 2) / (TR[2] - TR[3]), 0, 1);
+V.grab({ active: () => active && !busy(), down(x, y) { const [X, Y] = onPhone(x, y); if (abs(X) < SC[2] / 2 + 14 && abs(Y - SC[1]) < SC[3] / 2 + 14 && D.state === 'ring') { answer(); return false; } if (D.state === 'live' && abs(X) < TR[2] / 2 + 14 && abs(Y - TR[1]) < 46) { D.drag = true; D.knob = min(.85, knobAt(X)); return true; }
+  const [cx, cy] = mid(L.up), [w, h] = FS(); for (let i = 0; i < D.seen; i++) { const [a, b] = FR(i); if (abs(x - cx - a) < w / 2 + 9 && abs(y - cy - b) < h / 2 + 9) { again(i + 1); return false; } } return false; },
+  move(x, y) { if (!D.drag) return; D.knob = knobAt(onPhone(x, y)[0]); if (D.knob > .9) { D.drag = false; unlock(); } }, up() { D.drag = false; } });
 addEventListener('keydown', e => { if (busy() || e.metaKey || e.ctrlKey || (e.key !== ' ' && e.key !== 'Enter') || (e.target && e.target.tagName === 'BUTTON')) return; e.preventDefault(); if (D.state === 'ring') answer(); else if (D.state === 'live') unlock(); });
 const soundLabel = () => { $('fsound').textContent = G.sound ? 'Sound on' : 'Sound off'; $('fsound').setAttribute('aria-pressed', G.sound); };
-$('fsound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); });
-$('fleave').addEventListener('click', () => G.go('map'));
-$('fclose').addEventListener('click', closeCard);
-$('fstay').addEventListener('click', () => { $('fend').hidden = true; });
-$('fagain').addEventListener('click', () => { $('fend').hidden = true; D.i = 0; D.open = 0; D.walk = 0; D.knob = 0; go('idle'); });
-$('fback').addEventListener('click', () => { $('fend').hidden = true; G.go('map'); });
+$('fsound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); }); $('fleave').addEventListener('click', () => G.go('map')); $('fclose').addEventListener('click', closeCard);
+$('fstay').addEventListener('click', () => { $('fend').hidden = true; }); $('fagain').addEventListener('click', () => { $('fend').hidden = true; D.i = 0; D.open = 0; D.knob = 0; go('idle'); }); $('fback').addEventListener('click', () => { $('fend').hidden = true; G.go('map'); });
 
 G.scenes.frontdoor = {
   frame, resize: layout,
-  enter() { active = true; touched = false; $('fui').hidden = false; R3 = G.room3 ? G.room3.open('frontdoor', 'The front door, from inside the hallway, as a small stage set. The screen of the entry phone, its slider, and the stills on the wall can be tapped.') : null; layout(); if (R3) set3(); if (D.state !== 'done') go(D.state === 'open' ? 'idle' : D.state); setStep(); soundLabel(); moth.x = L.ix + 130; moth.y = L.iy + 60; if (document.fonts && document.fonts.load) document.fonts.load('700 11px Nunito'); },
-  leave() { active = false; D.drag = false; peek = 0; $('fview').hidden = true; $('fend').hidden = true; $('fui').hidden = true; if (R3) { R3.close(); R3 = null; } },
-  debug: { D, get L() { return L; }, get S() { return S; }, get R3() { return R3; }, answer, unlock, again }
+  enter() { active = true; bits = []; $('fui').hidden = false; layout(); G.cv.setAttribute('aria-label', 'The front door: Meher upstairs at the entry phone, and the lobby downstairs.'); if (D.state !== 'done') go('idle'); D.drag = false; setStep(); soundLabel(); },
+  leave() { active = false; D.drag = false; peek = 0; $('fview').hidden = true; $('fend').hidden = true; $('fui').hidden = true; V.clear(); },
+  debug: { D, V, get L() { return L; }, answer, unlock, again, phoneAt: (X, Y) => { const [cx, cy] = mid(L.up), [a, b, k] = L.ph; return [cx + a + X * k, cy + b + Y * k]; }, frameAt: i => { const [cx, cy] = mid(L.up), [a, b] = FR(i); return [cx + a, cy + b]; } }
 };
 })();

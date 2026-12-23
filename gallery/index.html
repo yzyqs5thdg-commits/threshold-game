@@ -164,6 +164,7 @@ button[id$="leave"], button.out { font-size: 0; padding: 8px 14px; } button[id$=
 .chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .chip { display: inline-flex; align-items: center; gap: 8px; background: none; box-shadow: none; color: var(--ink); border: 1.5px solid var(--ink-soft); padding: .5em .9em; font-size: .86em; text-align: left; }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.chips.pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } .pics .chip { flex-direction: column; justify-content: flex-end; gap: 3px; padding: 6px 4px 7px; border-radius: 14px; font-size: .76em; line-height: 1.15; text-align: center; } .pics canvas { width: 64px; height: 52px; }
 .chip .sw { flex: none; width: 1.05em; height: 1.05em; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .7); box-shadow: 0 0 0 1px rgba(44, 42, 61, .35); }
 #ppanel[hidden], #pbar[hidden] { display: none; }
 #pbody, #zbody { flex: 1; }
@@ -1251,12 +1252,10 @@ const G = window.G = {
 <script src="medal.js"></script>
 <script src="museum.js"></script>
 <script src="bahamas.js"></script>
-<script src="door.js"></script>
 <script src="subway.js"></script>
 <script src="garden.js"></script>
 <script src="lake.js"></script>
 <script src="sled.js"></script>
-<script src="flat.js"></script>
 <script src="sneak.js"></script>
 <script src="ring.js"></script>
 <script src="reef.js"></script>
@@ -1299,6 +1298,9 @@ const G = window.G = {
 <script src="city-paint.js"></script>
 <script src="city.js"></script>
 <script src="rooftop.js"></script>
+<script src="flat-paint.js"></script>
+<script src="flat.js"></script>
+<script src="door.js"></script>
 <script src="bar.js"></script>
 <script src="jail.js"></script>
 <script src="un.js"></script>

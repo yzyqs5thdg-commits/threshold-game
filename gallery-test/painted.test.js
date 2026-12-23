@@ -38,3 +38,30 @@ test('the cake: frosting from a bowl, sprinkles and a candle by hand, a wish, a 
   await tap(0, -56); await step(2); assert.ok(await C(() => G.scenes.cake.debug.C.dots.length > 5 && G.scenes.cake.debug.C.dots.every(q => q.tier === 2)), 'sprinkles land on the top tier'); await p.click('#ckui >> text="Toppings"'); await p.click('text="Candle"'); await tap(20, -50); await tap(-170, 150); assert.deepEqual(await C(() => G.scenes.cake.debug.C.tops.map(t => [t.kind, t.tier])), [['candle', 2], ['candle', 0]]);
   await p.click('text="Light the candles"'); await step(12); assert.ok(await C(() => G.scenes.cake.debug.C.lit)); await p.click('text="Blow them out"'); await step(6); await p.click('text="Cut a slice"'); await step(70); assert.ok(await p.isVisible('text="Bake another"'), 'a slice each');
 }));
+
+test('the flat: furnished, dragged, turned, painted, and all of it still there next time', T, () => play('flat', async ({ X, p, d, tap, step }) => {
+  const F = () => d(() => { const q = G.scenes.flat.debug; return { on: Object.keys(q.S.on).length, sofa: q.S.on.sofa, wall: q.S.wall, act: q.act && q.act.stage, id: q.act && q.act.id, light: q.light, sel: q.sel, M: { ...q.M } }; }), press = t => p.click(`#flui button:has-text("${t}")`);
+  const spot = id => d(id => { const q = G.scenes.flat.debug, [x, y, k] = q.at(...q.S.on[id]); return [x, y - 50 * k]; }, id);
+  assert.equal((await F()).on, 0, 'it starts empty'); await press('Sofa'); await step(20); assert.equal((await F()).sel, 'sofa');
+  /* drag it, turn it, put it away */
+  const a = await spot('sofa'), [x0, y0] = await d(([x, y]) => G.scenes.flat.debug.V.px(x, y), a), was = (await F()).sofa; await p.mouse.move(x0, y0); await p.mouse.down(); await p.mouse.move(x0 + 60, y0 + 50, { steps: 4 }); await p.mouse.up(); await step(3); const now = (await F()).sofa; assert.ok(now[0] > was[0] + 2 && now[1] > was[1] + 3, 'it went with the finger'); await press('Turn it'); assert.ok(Math.sin((await F()).sofa[2]) < -.3, 'turned'); await press('Put it away'); assert.equal((await F()).on, 0);
+  await press('Furnish it for me'); await step(60); assert.equal((await F()).on, 12); await tap(-190, -280); await step(30); assert.equal((await F()).light, 1, 'the window moves the day on');
+  await press('Paint'); await press('Sage'); await step(4); assert.equal((await F()).wall, 2);
+  await d(() => G.go('map')); await X.until(() => G.scene === 'map'); await d(() => G.go('flat')); await step(8); assert.equal((await d(() => Object.keys(JSON.parse(localStorage.getItem('jg.flat')).on).length)), 12, 'remembered');
+}));
+
+for (const part of [0, 1]) test('the flat, lived in: each thing they can do, seen through to its end, ' + (part + 1) + ' of 2', T, () => play('flat', async ({ p, d, step }) => {
+  const F = () => d(() => { const q = G.scenes.flat.debug; return { act: q.act && q.act.stage, id: q.act && q.act.id, light: q.light, M: { ...q.M } }; }), press = t => p.click(`#flui button:has-text("${t}")`); await press('Furnish it for me'); await step(40); const m0 = (await F()).M;
+  await press('Live in it'); const list = await p.$$eval('#flui .g3body .chip', L => L.map(b => b.textContent)); assert.equal(list.length, 9);
+  for (const t of list.filter((_, i) => i % 2 === part)) { await press(t); let did = false, z = 0; for (let k = 0; k < 60; k++) { await step(6); const s = await F(); if (s.act === 'do') did = true; if (s.act === 'do' && s.id === 'bed') z = Math.max(z, s.light); if (!s.act) break; } const s = await F(); assert.ok(did && !s.act, t); if (t === 'Go to bed') assert.ok(z === 2 && s.light === 0, 'night falls, and it is morning after'); }
+  const m = (await F()).M; assert.ok(Object.keys(m).some(k => m[k] > m0[k]), 'they are better for it: ' + JSON.stringify(m));
+}));
+
+test('the front door: four visits, each seen on the screen, swiped in, and hung on the wall', T, () => play('frontdoor', async ({ p, d, step }) => {
+  const state = () => d(() => G.scenes.frontdoor.debug.D.state), at = async (x, y) => p.evaluate(([x, y]) => { const q = G.scenes.frontdoor.debug; return q.V.px(...q.phoneAt(x, y)); }, [x, y]), swipe = async to => { await p.mouse.move(...await at(-95, 86)); await p.mouse.down(); await p.mouse.move(...await at(to, 86), { steps: 6 }); await p.mouse.up(); };
+  for (let i = 0; i < 4; i++) {
+    await step(64); assert.equal(await state(), 'ring', 'visit ' + (i + 1)); await p.mouse.click(...await at(0, -74)); assert.equal(await state(), 'live', 'she is on the screen');
+    if (!i) { await swipe(0); await step(10); assert.equal(await state(), 'live', 'half a swipe is not enough'); } await swipe(110); assert.equal(await state(), 'open', 'buzzed in'); await step(104); assert.ok(await p.isVisible('#fview'), 'the real picture'); await p.click('#fclose'); await step(2);
+  }
+  assert.ok(await p.isVisible('#fend'), 'the spare key'); await p.click('#fstay'); await p.mouse.click(...await d(() => { const q = G.scenes.frontdoor.debug; return q.V.px(...q.frameAt(1)); })); assert.ok(await p.isVisible('#fview'), 'a picture on the wall opens again'); await p.click('#fclose'); assert.equal(await state(), 'done');
+}));
