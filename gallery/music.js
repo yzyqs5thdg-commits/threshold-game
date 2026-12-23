@@ -37,6 +37,10 @@ const TUNES = {
   bahamas: { style: 'calypso', key: 0, bpm: 118, lead: 'pan', comp: 'guitar' },
   mexico: { style: 'latin', key: 2, minor: true, bpm: 96, lead: 'trumpet', comp: 'guitar' },
   maggi: { style: 'waltz', key: 5, bpm: 100, lead: 'piano', comp: 'piano', wet: .42 },
+  /* the three records in the listening room: a slow one with the room full of echo, a waltz at closing time, a drive after dark */
+  rec1: { style: 'haze', key: 3, bpm: 66, lead: 'echo', comp: 'echo', wet: .7, A: '0:maj7 | 0:maj7 | 4:m7 | 4:m7 | 5:maj7 | 5:maj7 | 5:m6 | 0:maj7', B: '9:m7 | 5:maj7 | 0:maj7 | 7:sus | 9:m7 | 5:maj7 | 2:m7 | 7:sus' },
+  rec2: { style: 'saloon', key: 7, bpm: 156, lead: 'harp', comp: 'piano', wet: .26, A: '0:6 | 9:m7 | 2:m7 | 7:7 | 0:6 | 4:7 | 9:m7 | 7:7', B: '5:maj7 | 5:m6 | 4:m7 | 9:7 | 2:7 | 2:7 | 7:sus | 7:7' },
+  rec3: { style: 'desert', key: 4, minor: true, bpm: 74, lead: 'twang', comp: 'twelve', wet: .4, A: '0:m7 | 10:7 | 8:maj7 | 7:7 | 0:m7 | 3:maj7 | 5:m7 | 7:7b9', B: '8:maj7 | 10:7 | 0:m7 | 0:m7 | 8:maj7 | 5:m7 | 7:7 | 7:7b9' },
   reef: { style: 'dream', key: 4, bpm: 70, lead: 'vibes', comp: 'vibes', wet: .55 },
   puntacana: { style: 'calypso', key: 5, bpm: 126, lead: 'pan', comp: 'piano' },
   wardrobe: { style: 'funk', key: 3, bpm: 108, lead: 'vibes', comp: 'rhodes' },
@@ -105,6 +109,11 @@ const INST = {
     const s = AC.createBufferSource(); s.buffer = NOISE; const bp = filt('bandpass', f * 1.5, 2), ng = gain(0); adsr(ng.gain, t, .05, v * .14, .2, .5, d, .1); s.connect(bp); bp.connect(ng); ng.connect(ch); s.start(t, Math.random()); s.stop(end); } },
   sax: { k: .8, lo: 48, hi: 76, play(ch, t, m, d, v) { const f = mtof(m), g = gain(0), end = adsr(g.gain, t, .05, v, .4, .8, d, .12), o = osc('sawtooth', f, t, end), lp = filt('lowpass', f * 2, 2);
     lp.frequency.setValueAtTime(f * 2, t); lp.frequency.linearRampToValueAtTime(f * 5, t + .07); lp.frequency.setTargetAtTime(f * 3, t + .07, .25); vib(o, f, t, end, .008, 5.2, Math.min(.4, d)); o.connect(lp); lp.connect(g); g.connect(ch); } } };
+Object.assign(INST, {
+  echo: { k: .5, lo: 55, hi: 81, trem: [4.4, .2], play(ch, t, m, d, v) { const f = mtof(m), g = gain(0), lp = filt('lowpass', f * 4.4, .5), end = adsr(g.gain, t, .012, v, 2.2, .3, d + .3, .7); osc('triangle', f * 1.0025, t, end).connect(lp); osc('triangle', f * .9975, t, end).connect(lp); lp.connect(g); g.connect(ch); ping(ch, t + .34, 'triangle', f, 0, .3, v * .16, 1.2); } },
+  harp: { k: .34, lo: 62, hi: 86, play(ch, t, m, d, v) { const f = mtof(m), g = gain(0), end = adsr(g.gain, t, .05, v, .3, .82, d, .09), bp = filt('bandpass', 1500, .7), lp = filt('lowpass', 3600, .5); for (const k of [1, 1.004]) { const o = osc('sawtooth', f, t, end); o.frequency.setValueAtTime(f * k * .975, t); o.frequency.setTargetAtTime(f * k, t, .03); vib(o, f, t, end, .008, 5.4, .22); o.connect(bp); } bp.connect(lp); lp.connect(g); g.connect(ch); } },
+  twelve: { k: .4, lo: 48, hi: 84, play(ch, t, m, d, v) { INST.guitar.play(ch, t, m, d, v); INST.guitar.play(ch, t + .008, m + 12, d * .8, v * .42); ping(ch, t, 'triangle', mtof(m) * 3.01, 0, .03, v * .12, .2); } },
+  twang: { k: .5, lo: 55, hi: 81, play(ch, t, m, d, v) { const f = mtof(m), g = gain(0), end = adsr(g.gain, t, .004, v, 1.2, .4, d, .2), o = osc('sawtooth', f, t, end), lp = filt('lowpass', f * 6, 2.2); o.frequency.setValueAtTime(f * .955, t); o.frequency.setTargetAtTime(f, t, .035); vib(o, f, t, end, .007, 5.2, .28); lp.frequency.setTargetAtTime(f * 2.6, t, .2); o.connect(lp); lp.connect(g); g.connect(ch); } } });
 const DRUM = {
   ride: (c, t, v) => { nz(c, t, .7, 'bandpass', 8200, .6, v); nz(c, t, .05, 'highpass', 5000, .7, v * .5); },
   hat: (c, t, v, open) => nz(c, t, open ? .25 : .045, 'highpass', 7500, .8, v),
@@ -142,7 +151,7 @@ function phrase(R, T, bars, busy) {
   const steps = k => { const out = []; for (let i = 0; i < k; i++) out.push(pick(R, [-2, -1, -1, 0, 1, 1, 2, 3, -3, 1, -1])); return out; };
   const plan = [];
   if (busy) for (let i = 0; i < n; i++) plan.push(i % 8 === 7 || i === n - 1 ? cell([C.pickup, []]) : cell(C.busy));
-  else { const head = T.style === 'ballad' || T.style === 'dream' ? C.head.filter(c => c.length <= 4) : C.head;
+  else { const head = /ballad|dream|haze|desert/.test(T.style) ? C.head.filter(c => c.length <= 4) : C.head;
     for (let i = 0; i < n; i += 8) { const a = cell(head), b = cell(head), c = cell(head), d = cell(head);
       const blk = n - i === 12 ? [a, b, a, b, a, b, c, d, c, d, { notes: C.long }, { notes: [] }] : [a, b, a, b, c, d, { notes: C.long }, { notes: R() < .5 ? C.pickup : [] }]; for (const x of blk) if (plan.length < n) plan.push(x); } }
   const out = []; let cur = mid, k = 0;
@@ -164,9 +173,10 @@ function voicing(c, prev) {
 }
 function build(id, alt) {
   const T = Object.assign({ wet: .22 }, TUNES[id] || TUNES.map), R = rng(hash(id + (alt ? '#' + alt : '')));
-  T.bpb = T.style === 'waltz' || T.style === 'dream' ? 3 : 4; T.swing = T.style === 'swing' || T.style === 'waltz' || T.style === 'stride' || T.swing ? (T.bpm > 160 ? .6 : .65) : T.style === 'funk' ? .53 : .5;
+  T.bpb = T.style === 'waltz' || T.style === 'dream' || T.style === 'saloon' ? 3 : 4; T.swing = T.style === 'swing' || T.style === 'waltz' || T.style === 'stride' || T.swing ? (T.bpm > 160 ? .6 : .65) : T.style === 'funk' ? .53 : .5;
   let sec;
-  if (T.form === 'blues') sec = { A: parse(pick(R, PROG[T.minor ? 'mblues' : 'blues'])) }, T.order = ['A'];
+  if (T.A) sec = { A: parse(T.A), B: parse(T.B) }, T.order = ['A', 'A', 'B', 'A'];
+  else if (T.form === 'blues') sec = { A: parse(pick(R, PROG[T.minor ? 'mblues' : 'blues'])) }, T.order = ['A'];
   else if (T.style === 'funk') sec = { A: parse(pick(R, PROG[T.minor ? 'mfunkA' : 'funkA'])), B: parse(pick(R, PROG[T.minor ? 'mfunkB' : 'funkB'])) }, T.order = ['A', 'A', 'B', 'A'];
   else if (T.style === 'calypso') sec = { A: parse(pick(R, PROG.calyA)), B: parse(pick(R, PROG.calyB)) }, T.order = ['A', 'B', 'A', 'B'];
   else if (T.style === 'dream') sec = { A: parse(PROG.dreamA[0]), B: parse(PROG.dreamB[0]) }, T.order = ['A', 'B'];
@@ -200,6 +210,9 @@ Band.prototype.barAt = function (t0) {
   else if (st === 'stride') { for (const p of [1, 3]) { DRUM.chick(D, at(p), .12); DRUM.tap(D, at(p), .05); } for (const p of [0, 2]) DRUM.kick(D, at(p), .14); }
   else if (st === 'calypso') { for (let p = 0; p < 4; p += .5) DRUM.shaker(D, at(p), p % 1 ? .06 : .1); for (const [p, h] of [[1, 0], [1.5, 1], [2.5, 1], [3, 0], [3.5, 1]]) DRUM.conga(D, at(p), h ? 330 : 220, .2); for (const p of [0, 2]) DRUM.kick(D, at(p), .25); }
   else if (st === 'latin') { for (const p of alt ? [1, 2] : [0, 1.5, 3]) DRUM.clave(D, at(p), .12); for (let p = 0; p < 4; p += .5) DRUM.shaker(D, at(p), .06); for (const [p, h] of [[.5, 1], [1.5, 1], [2, 0], [3.5, 1]]) DRUM.conga(D, at(p), h ? 360 : 240, .15); DRUM.kick(D, at(0), .2); }
+  else if (st === 'haze') { DRUM.kick(D, at(0), .34); DRUM.kick(D, at(2.5), .2); for (const p of [1, 3]) { DRUM.tap(D, at(p), .16); DRUM.rim(D, at(p), .05); } for (let p = 0; p < 4; p += .5) DRUM.hat(D, at(p), p % 1 ? .022 : .04); }
+  else if (st === 'saloon') { DRUM.kick(D, at(0), .16); for (const p of [1, 2]) DRUM.brush(D, at(p), beat * .5, .06); if (this.bar % 4 === 3) DRUM.tap(D, at(2.5), .07); }
+  else if (st === 'desert') { DRUM.kick(D, at(0), .32); DRUM.kick(D, at(1.75), .16); DRUM.kick(D, at(2.5), .22); for (const p of [1, 3]) DRUM.snare(D, at(p), .13); for (let p = 0; p < 4; p += .5) DRUM.shaker(D, at(p), p % 1 ? .07 : .045); if (this.bar % 8 === 7) for (const [p, f] of [[3, 200], [3.25, 170], [3.5, 140], [3.75, 110]]) DRUM.conga(D, at(p), f, .2); }
   else if (st === 'dream' && this.bar % 2 === 0) DRUM.shaker(D, at(0), .03);
   /* bass */
   for (const [i, pt] of parts.entries()) {
@@ -208,6 +221,9 @@ Band.prototype.barAt = function (t0) {
     if (st === 'stride') { for (let j = 0; j < pt.n; j += 2) play('bass', pt.p + j, j % 4 ? fifth : r0, .8, .9); }
     else if (st === 'swing' || st === 'waltz' || (st === 'ballad' && T.swing > .55)) { const line = pt.n >= 4 ? [r0, pick(R, [third, fifth]), pick(R, [fifth, r0 + 12 > 52 ? r0 + 2 : r0 + 9, third + 2]), appr] : pt.n === 3 ? [r0, pick(R, [third, fifth]), appr] : pt.n === 2 ? [r0, appr] : [r0];
       if (st === 'ballad') play('bass', pt.p, r0, pt.n * .9, .9); else line.forEach((m, j) => play('bass', pt.p + j, m, .95, j === 0 ? .95 : .8)); }
+    else if (st === 'haze') { for (let j = 0; j < pt.n; j++) play('bass', pt.p + j, r0, .9, j ? .62 : .85); }
+    else if (st === 'saloon') play('bass', pt.p, this.bar % 2 ? fifth : r0, .9, .9);
+    else if (st === 'desert') [[0, 1.4, r0], [1.75, .6, r0], [2.5, 1, fifth], [3.5, .5, appr]].forEach(([p, l, m]) => { if (p < pt.n) play('bass', pt.p + p, m, l, .85); });
     else if (st === 'ballad' || st === 'dream') { play('bass', pt.p, r0, pt.n > 2 ? 2 : pt.n, .9); if (pt.n >= 4) play('bass', pt.p + 2, R() < .5 ? fifth : appr, 2, .75); }
     else if (st === 'bossa' || st === 'latin') { if (pt.n >= 4) [[0, 1.5, r0], [1.5, .5, fifth], [2, 1.5, fifth], [3.5, .5, appr]].forEach(([p, l, m]) => play('bass', pt.p + p, m, l, .85)); else [[0, 1.5, r0], [1.5, .5, fifth]].forEach(([p, l, m]) => play('bass', pt.p + p, m, l, .85)); }
     else if (st === 'funk') { const pat = alt ? [[0, .4, r0], [.75, .2, r0 + 12], [1.5, .4, r0 + 10], [2.5, .2, r0], [3, .4, fifth], [3.75, .2, r0 + 12]] : [[0, .6, r0], [1, .2, r0], [1.75, .2, r0 + 12], [2.5, .4, r0 + 10], [3.25, .2, fifth], [3.5, .4, appr]]; for (const [p, l, m] of pat) if (p < pt.p + pt.n && p >= pt.p - .01 || parts.length === 1) play('bass', p, m > 55 ? m - 12 : m, l, .9); }
@@ -224,6 +240,9 @@ Band.prototype.barAt = function (t0) {
     else if (st === 'funk') for (const [p, l] of within(alt ? [[0, .2], [.75, .15], [1.5, .2], [2.75, .15], [3.5, .3]] : [[.5, .15], [1, .2], [2, .2], [2.5, .15], [3.25, .2]])) hit(pt.p + p, l, c, .55);
     else if (st === 'stride') for (let j = 1; j < pt.n; j += 2) hit(pt.p + j, .4, c, .5);
     else if (st === 'calypso') for (const [p, l] of within([[0, .25], [.75, .25], [1.5, .4], [2.5, .25], [3, .25], [3.5, .4]])) hit(pt.p + p, l, c, .45, true);
+    else if (st === 'saloon') { hit(pt.p + 1, .5, c, .46); hit(pt.p + 2, .5, c, .4); if (alt) { const vo = voicing(c, this.prev); CI.play(ch.comp, at(pt.p + 2.5), vo[3] + 12, beat * .5, .3 * CI.k); } }
+    else if (st === 'haze') { const vo = voicing(c, this.prev), arp = [vo[0], vo[2], vo[3], vo[1], vo[2], vo[3], vo[2], vo[1]]; for (let j = 0; j < pt.n * 2; j++) CI.play(ch.comp, at(pt.p + j / 2), arp[j % 8], beat * 1.4, .34 * CI.k); }
+    else if (st === 'desert') { const vo = voicing(c, this.prev), arp = [vo[0] - 12, vo[1], vo[2], vo[3], vo[1], vo[2], vo[0], vo[2], vo[0] - 12, vo[2], vo[3], vo[1], vo[2], vo[3], vo[2], vo[1]]; for (let j = 0; j < pt.n * 4; j++) CI.play(ch.comp, at(pt.p + j / 4), arp[j % 16], beat * .9, (j % 4 ? .3 : .44) * CI.k); }
     else if (st === 'latin' || st === 'dream') { const vo = voicing(c, this.prev), arp = [vo[0] - 12, vo[0], vo[1], vo[2], vo[3], vo[2], vo[1], vo[0]]; for (let j = 0; j < pt.n * 2; j++) CI.play(ch.comp, at(pt.p + j / 2), arp[j % arp.length], beat * (st === 'dream' ? 1.6 : .7), (st === 'dream' ? .32 : .45) * CI.k); }
   }
   /* the tune, or a chorus of something new */
