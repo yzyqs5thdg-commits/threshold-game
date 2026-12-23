@@ -150,8 +150,8 @@ button[id$="leave"], button.out { font-size: 0; padding: 8px 14px; } button[id$=
 .paper .xnav button { margin: 0; padding: .45em 1em; font-size: .85em; background: none; color: var(--ink); border: 1.5px solid var(--ink-soft); }
 .paper .xnav button:disabled { opacity: .35; cursor: default; }
 #xhud .krow, #bhud .krow, #fhud .krow, #shud .krow, #uhud .krow, #tbhud .krow, #ghud .krow, #maphud .krow, #phud .krow, #qhud .krow, #zhud .krow, #jlhud .krow { flex: 0 1 auto; align-items: center; }
-#xhud .step, #bhud .step, #fhud .step, #shud .step, #uhud .step, #tbhud .step, #ghud .step, #phud .step, #qhud .step, #zhud .step, #jlhud .step { flex: 1 1 9em; min-width: 9em; }
-#maphud .step { flex: 0 1 auto; }
+#xhud .step, #bhud .step, #fhud .step, #shud .step, #uhud .step, #tbhud .step, #phud .step, #qhud .step, #zhud .step, #jlhud .step { flex: 1 1 9em; min-width: 9em; }
+#maphud .step, #ghud .step { flex: 0 1 auto; }
 #tomap { align-self: flex-end; }
 #whud { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 10px; padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px; }
 #ppanel, #zpanel { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(64px + env(safe-area-inset-top, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: min(24em, 42vw); background: var(--paper); color: var(--ink); border-radius: 16px; box-shadow: 0 18px 50px rgba(28, 39, 72, .4); display: flex; flex-direction: column; min-height: 0; }
@@ -482,12 +482,11 @@ button[id$="leave"], button.out { font-size: 0; padding: 8px 14px; } button[id$=
   <div class="over" id="ghud">
     <p class="pill step" id="gstep" aria-live="polite"></p>
     <div class="krow">
-      <span class="pill" id="gcount">Memories 0 of 13</span>
+      <span class="pill" id="gcount">0 of 13</span>
       <button class="small" id="gsound" type="button" aria-pressed="true">Sound on</button>
       <button class="small" id="gleave" type="button">Leave</button>
     </div>
   </div>
-  <div class="over" id="gbar"><button id="glook" type="button" hidden>Look closer</button></div>
   <div class="over sheet" id="gview" hidden>
     <div class="paper xcard">
       <img id="gimg" alt="" hidden>
@@ -1247,7 +1246,6 @@ const G = window.G = {
 })();
 </script>
 <script src="people.js"></script>
-<script src="garden.js"></script>
 <script src="reef.js"></script>
 <script src="walk.js"></script>
 <script src="paper.js"></script>
@@ -1299,7 +1297,9 @@ const G = window.G = {
 <script src="chai.js"></script>
 <script src="medal.js"></script>
 <script src="subway.js"></script>
+<script src="wild.js"></script>
 <script src="lake.js"></script>
+<script src="garden.js"></script>
 <script src="puntacana.js"></script>
 <script src="sneak.js"></script>
 <script src="bar.js"></script>

@@ -44,7 +44,7 @@ FITS.swim = { j: Object.assign({ top: { neck: 'cami', f: ['#f77fb0', 'gingham', 
 cuts.dress = cuts.skirt; const made = new Map();
 /* → [clothes, extras for the face (hair, make-up), a name for the whole of it] */
 function fit(who, st = {}) {
-  const kit = /^(swim|box)$/.test(st.outfit), own = !kit && !st.colors && G.closet && G.closet.worn && G.closet.worn(who); if (own) return own;
+  const kit = /^(swim|box)$/.test(st.outfit), own = !kit && !st.colors && G.closet && G.closet.worn && G.closet.worn(who); if (own) return own; if (st.wear) return st.wear;
   const lk = !kit && who === 'j' && !st.colors && G.look && G.look.outfit !== 'auto' ? G.wardrobe.outfit.find(q => q.id === G.look.outfit) : null, kind = lk ? (lk.kind === 'top' ? 'run' : lk.kind) : st.outfit === 'run' && st.bib === false && !st.run ? 'out' : st.outfit || 'coat', c = lk ? lk.c : st.colors || st.base, hair = who === 'j' && G.look ? { straight: 'straight', pony: 'pony', bun: 'bun', braid: 'braids' }[st.hair || G.look.hair] : 0;
   const key = [who, kind, lk ? lk.id : '', c ? c.top + c.leg + c.shoe : '', hair || '', who === 'j' && G.look ? G.look.lips + G.look.mascara : ''].join('|'); let r = made.get(key); if (r) return r;
   const w = lk && lk.spots ? Object.assign({}, FITS.coat[who], { coat: { f: '#c99a5a', fur: ['#c99a5a', '#5a3418', '#e8c088'], hem: 540 } }) : lk && lk.scarf ? Object.assign({}, FITS.coat[who], { coat: { f: '#22222a', fur: ['#22222a', '#0f0f14', '#4a4a58'], hem: 540 } }) : c ? cuts[kind === 'out' ? 'run' : kind](who, c, lk || {}) : FITS[kind][who];
@@ -190,9 +190,9 @@ const swing = (o, t, who) => { const walk = o.cheer ? 0 : o.run ? 1 : o.walk || 
 function figure(g, x, y, who, o = {}) {
   const t = o.t == null ? G.time || 0 : o.t, dir = o.dir || 1, { walk, ph } = swing(o, t, who), run = !!o.run, still = G.RM, [w, f] = fit(who, o), one = p => o.cheer ? [0, 0] : !run && !o.air && walk < .05 ? (p === ph ? [-.16, .3, .02] : [.02, 0, -.075]) : o.air ? [p === ph ? -.95 : .55, 1.1] : run ? [-.78 * sin(p) - .1, .3 + max(0, cos(p + .4)) * 1.15] : [-.5 * sin(p) * walk, .8 * max(0, cos(p)) * walk], arm = p => o.cheer ? [0, 2.55 + (still ? 0 : sin(t * 9 + p) * .12), -.3] : run ? [.95 * sin(p), .12, -1.45] : [.5 * sin(p) * walk, .14, -.22 - .25 * walk];
   const idle = !run && !o.cheer && walk < .05, J = stand({ turn: dir * (o.cheer ? .2 : run ? 1.1 : lerp(.42, .95, clamp(walk, 0, 1))), lean: run && !o.cheer ? .16 : .04 * walk, bob: o.cheer ? abs(sin(t * 6)) * 24 : walk > .05 ? abs(sin(ph)) * 16 * walk : 0, lL: one(ph), lR: one(ph + PI), aL: arm(ph), aR: arm(ph + PI), roll: idle ? dir * -.045 : 0, hip: idle ? dir * -14 : 0, hs: o.hs || .77, how: o.cheer ? 'up' : 'rest', ground: 1 });
-  if (idle) relax(J, who, dir);
+  if (idle) relax(J, who, dir); if (o.pose) o.pose(J);
   const s = Object.assign({ t: dir * .55, tilt: still ? 0 : sin(t * 1.3 + (who === 'f' ? 2 : 0)) * .03, wob: still ? 0 : t * .5, sway: -dir * 42 * walk * (run ? 1.7 : 1) + (still ? 0 : sin(t * 1.6) * 5), long: f.short || 1.12, pony: -dir }, f, look(o.expr || (o.cheer ? 'joy' : 'smile'), t, who, still), { over: over({ bib: (o.outfit === 'run' && o.bib !== false && !o.colors), medal: o.medal }) }), k = .114 * (o.sc || 1.3);
-  g.save(); g.translate(x, y); g.scale(k, k); g.translate(0, -FLOOR); paint(g, who, J, s, w); g.restore();
+  g.save(); g.translate(x, y); g.scale(k, k); g.translate(0, -FLOOR); paint(g, who, J, s, w); if (o.after) o.after(g, J); g.restore();
 }
 /* only a head, for a place that draws the rest itself. r: how big the old round head was */
 function heads(g, who, o, t) {
