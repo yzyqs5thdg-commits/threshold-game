@@ -129,8 +129,7 @@ button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
 button.quiet { background: none; box-shadow: none; color: var(--title); font-weight: 500; font-size: 15px; padding: 8px 14px; text-decoration: underline; text-underline-offset: 4px; text-shadow: 0 1px 10px rgba(28, 39, 72, .7); }
 #fade { background: var(--night); opacity: 0; transition: opacity .6s ease; z-index: 5; }
 #fade.on { opacity: 1; }
-/* kitchen */
-#khud { align-items: flex-end; gap: 8px; padding-block: calc(12px + env(safe-area-inset-top, 0px)) 12px; }
+/* shared by the rooms */
 .krow { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .pill { font-size: .9em; font-weight: 700; color: var(--ink); background: var(--paper); border-radius: 999px; padding: .45em 1em; box-shadow: 0 4px 14px rgba(28, 39, 72, .28); font-variant-numeric: tabular-nums; }
 button.small { font-size: .85em; padding: .5em 1em; box-shadow: 0 4px 14px rgba(28, 39, 72, .28); }
@@ -233,33 +232,6 @@ button[id$="leave"], button.out { font-size: 0; padding: 8px 14px; } button[id$=
   <button class="small" id="tomap" type="button">Map</button>
   <div id="hint">Tap or hold ahead of her to walk. On a keyboard, use the arrow keys.</div>
   <button id="enter" type="button">Back to the map</button>
-</div>
-
-<div id="kui" hidden>
-  <div class="over" id="khud">
-    <span class="pill" id="kcount">Served 0 of 8</span>
-    <div class="krow">
-      <button class="small" id="ksound" type="button" aria-pressed="true">Sound on</button>
-      <button class="small" id="kleave" type="button">Leave</button>
-    </div>
-  </div>
-  <div class="over sheet" id="kintro">
-    <div class="paper">
-      <h2>Maggi night</h2>
-      <p>Bowls ride the counter toward the bell. Read the ticket, ladle in the right Maggi, then drag on the toppings before the bowl gets there.</p>
-      <p class="soft">Serve 8 bowls to earn the kitchen's keepsake. On a keyboard, keys 1 to 6 add each ingredient.</p>
-      <button id="kstart" type="button">Start cooking</button>
-    </div>
-  </div>
-  <div class="over sheet" id="kwin" hidden>
-    <div class="paper">
-      <h2>Eight perfect bowls</h2>
-      <p class="keep">Keepsake found: the recipe card</p>
-      <button id="kmore" type="button">Keep cooking</button>
-      <button id="kback" type="button" class="alt">Back to the road</button>
-    </div>
-  </div>
-  <p class="sr" id="klive" aria-live="polite"></p>
 </div>
 
 <div id="rui" hidden>
@@ -1295,7 +1267,7 @@ function start(data) {
   requestAnimationFrame(loop);
 }
 const G = window.G = {
-  cv, cx, lerp, clamp, sm, hex, mix, rgb, wrap, TAU, R, RM, dab, foliage, PAL, glow, spr, paper, scenes, go, tone, begin, hair: hairFlow, jana: drawJana,
+  cv, cx, lerp, clamp, sm, hex, mix, rgb, wrap, TAU, R, RM, dab, foliage, PAL, glow, spr, paper, scenes, get scene() { return sceneName; }, go, tone, begin, hair: hairFlow, jana: drawJana,
   get started() { return started; },
   get sound() { return soundOn; }, set sound(v) { soundOn = !!v; if (G.music) G.music.sync(); },
   audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no sound is fine */ } return AC; }, get SP() { return SP; },
@@ -1311,7 +1283,6 @@ const G = window.G = {
 })();
 </script>
 <script src="people.js"></script>
-<script src="kitchen.js"></script>
 <script src="rooftop.js"></script>
 <script src="chai.js"></script>
 <script src="dumplings.js"></script>
@@ -1358,6 +1329,7 @@ const G = window.G = {
 <script src="toon-nyc.js"></script>
 <script src="toon-room.js"></script>
 <script src="tarot.js"></script>
+<script src="kitchen.js"></script>
 <script src="maggi.js"></script>
 <script src="closet.js"></script>
 <script src="winter.js"></script>

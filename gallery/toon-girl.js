@@ -181,6 +181,9 @@ function relax(J, who, dir) { const side = J.arm.L.p[0][0] * dir < J.arm.R.p[0][
 /* the trunk between the hips and the neck: which way it slants, how far it is squeezed by being turned */
 function tidy(J) { const dx = J.hip[0] - J.neck[0], dy = J.hip[1] - J.neck[1]; J.rot = -atan2(dx, dy); J.ky = clamp(hypot(dx, dy) / 295, .55, 1.25); J.kx = max(.72, .97 * sqrt(1 - .62 * sin(J.turn) ** 2)); const c = cos(J.rot), n = sin(J.rot); J.T = (x, y) => { x *= J.kx; y = (y - 185) * J.ky; return [J.neck[0] + c * x - n * y, J.neck[1] + n * x + c * y]; }; return J; }
 
+/* the hand k ('L' or 'R') goes to (x, y) from its shoulder, and the elbow bends out to the side d */
+function put(J, k, x, y, d, how, turn = 0) { const A = J.arm[k], s = A.p[0], h = hypot(x, y) || 1, m = min(1, h / 240), b = sqrt(max(0, 1 - m * m)) * 96; A.p[2] = [s[0] + x, s[1] + y, 0]; A.p[1] = [s[0] + x * .5 - d * y / h * b, s[1] + y * .5 + d * x / h * b, 0]; A.how = how; A.turn = turn; A.z = 30; }
+
 /* ---- the names the places already use */
 const swing = (o, t, who) => { const walk = o.cheer ? 0 : o.run ? 1 : o.walk || 0, ph = o.phase || 0; return { walk, ph }; };
 function figure(g, x, y, who, o = {}) {
@@ -205,6 +208,6 @@ function reach(J, d, at, how, angle, o = {}) {
   const A = J.arm[d > 0 ? 'L' : 'R'], a = J.T(d * 92, 224), t = angle == null ? 0 : angle, l = 122, e = o.up ? [a[0] + d * 86, a[1] - 128] : [at[0] - sin(t) * l * .9 + d * 10, at[1] + cos(t) * l + (cos(t) < .5 ? 34 : 0)];
   Object.assign(A, { p: [a, e, at], how, front: !o.behind, split: !o.behind, behind: o.behind, z: o.behind ? -90 : 200, hs: o.size || 1.3, flip: o.flip }); A.turn = angle == null ? 0 : angle - (atan2(at[1] - e[1], at[0] - e[0]) + PI / 2); return A;
 }
-G.girl = { paint, dressed, upper, reach, PHOTO, stand, tidy, seat, relax, fit, look, over, figure, HEAD, FLOOR, FITS };
+G.girl = { paint, dressed, upper, reach, put, PHOTO, stand, tidy, seat, relax, fit, look, over, figure, HEAD, FLOOR, FITS };
 G.figure = figure; G.head = (g, who, o = {}) => heads(g, who, o, .5); G.headFront = (g, who, o = {}) => heads(g, who, o, 0);
 })();

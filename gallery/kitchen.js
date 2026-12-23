@@ -1,527 +1,205 @@
-/* The kitchen. Bowls ride the counter runner toward the bell; read the ticket,
-   ladle in the right Maggi, then drag on the toppings before the bowl gets there. */
+/* The kitchen, on Maggi night, with snow coming down outside. Bowls ride the counter toward the bell: read the ticket, ladle in the right Maggi, then put on what it
+   asks for before the bowl gets there. Everything can be dragged to the bowl, or tapped; on a keyboard, 1 to 6. Eight bowls, and the two of them make one for themselves
+   (maggi.js). The rules are in "play" and know nothing about the drawing; the drawing is pen, wash and thick paint, like the rest of the drawn rooms. */
 (() => {
 'use strict';
-const G = window.G; if (!G) return;
-const { cv, cx, lerp, clamp, hex, mix, rgb, wrap, TAU, R, dab, foliage, PAL, glow } = G;
-const $ = id => document.getElementById(id);
-const ST = [
-  { id: 'regular', label: 'Regular' }, { id: 'spicy', label: 'Spicy cheesy' }, { id: 'scallion', label: 'Scallions' },
-  { id: 'cheese', label: 'Cheese' }, { id: 'cream', label: 'Cream' }, { id: 'chilli', label: 'Chilli oil' }
-];
-const TOPS = ['scallion', 'cheese', 'cream', 'chilli'];
-const NAME = { regular: 'Regular Maggi', spicy: 'Spicy Cheesy Maggi', scallion: 'Scallions', cheese: 'Cheese', cream: 'Cream', chilli: 'Chilli oil' };
-const POT = { regular: 'Regular pot', spicy: 'Spicy cheesy pot' };
-/* broth centre, broth edge, noodle light, noodle dark */
-const BROTH = { regular: ['#f2c552', '#dfa02c', '#fbe9a0', '#c9942e'], spicy: ['#ee8236', '#cc4f1e', '#fcd482', '#b55a1c'] };
-const GOAL = 8, UI = '"Nunito", "Avenir Next", system-ui, sans-serif', DISPLAY = '"Fraunces", "Iowan Old Style", Georgia, serif';
-const INK = '#2c2a3d', INK_SOFT = '#5c5870', PAPER = '#fbf3df', OK = '#4c8a3f', MISS = '#b8402e';
-let S = 1, VW = 0, VH = 0, L = null, SPR = null, active = false;
-const K = { state: 'intro', served: 0, streak: 0, n: 0, order: null, bowl: null, held: null, endless: false, runner: 0, bell: 0, parts: [], says: [], steam: [], acted: false };
-const moth = { x: 300, y: 120 };
-
-/* ------------------------------------------------------------------ sound */
-const tone = G.tone;
-const sfx = {
-  pick() { tone(520, .05, 'triangle', .04); },
-  plop() { tone(380, .14, 'sine', .1, 0, .55); tone(240, .12, 'sine', .06, .05, .7); },
-  sprinkle() { for (let i = 0; i < 4; i++) tone(1300 + Math.random() * 900, .04, 'triangle', .035, i * .035); },
-  drizzle() { tone(640, .22, 'sine', .05, 0, 1.6); },
-  nope() { tone(300, .08, 'triangle', .05, 0, .8); },
-  wrong() { tone(233, .16, 'triangle', .07, 0, .8); tone(196, .22, 'triangle', .07, .12, .8); },
-  bell() { tone(1568, .7, 'sine', .1); tone(2349, .5, 'sine', .05, .01); tone(3136, .3, 'sine', .025, .02); },
-  win() { [784, 988, 1175, 1568].forEach((f, i) => tone(f, .5, 'sine', .08, i * .13)); }
-};
-
-/* ------------------------------------------------------------------ layout */
-function layout() {
-  S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S;
-  const wide = VW >= 760, cols = wide ? 6 : 3, rows = wide ? 1 : 2;
-  const cw = wide ? Math.min(200, (VW - 40) / 6) : (VW - 16) / 3, ch = wide ? 172 : 150;
-  const stH = rows * ch + 14, beltH = 172, beltY = VH - stH - beltH, x0 = (VW - cols * cw) / 2;
-  const cells = ST.map((s, i) => ({ x: x0 + (i % cols) * cw + cw / 2, y: VH - stH + 6 + ((i / cols) | 0) * ch + ch * .44, w: cw, h: ch }));
-  let inset = 0; try { inset = Math.max(0, (parseFloat(getComputedStyle($('khud')).paddingTop) || 12) - 12) / S; } catch (e) { /* keep 0 */ }
-  L = { wide, cw, ch, stH, beltH, beltY, backH: beltY, cells, bowlY: beltY + 62, tx: wide ? 30 : 14, ty: (wide ? 24 : 14) + inset };
-  const key = `${Math.round(VW)}x${Math.round(VH)}`; if (!SPR || SPR.key !== key) build(key);
-  $('kui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
-  if (R3) { R3.inset = { l: 0, t: G.W > G.H ? 46 : 60, r: 0, b: 0 }; R3.size(); if (R3.my.made) place3(); }
-}
-function build(key) { const q = clamp(S * G.DPR, 1, 2.5); SPR = { key, back: G.spr(VW, L.backH, drawBack, q), counter: G.spr(VW, L.beltH + L.stH, drawCounter, q) }; }
-const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
-const ell = (g, x, y, rx, ry, a0 = 0, a1 = TAU) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, a0, a1); };
-
-/* ------------------------------------------------------------------ the room */
-function drawBack(g, w, h) {
-  const r = R(2024), th = 84, ty = h - th;
-  let gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#e2bb7a'); gr.addColorStop(1, '#f2d9a2'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < w * .7; i++) dab(g, r() * w, r() * ty, 14 + r() * 44, 5 + r() * 12, (r() - .5) * .6, r() < .5 ? '#f8e7ba' : '#d3a865', .13);
-  g.globalAlpha = 1;
-  /* tile backsplash */
-  g.fillStyle = '#efe6d2'; g.fillRect(0, ty, w, th);
-  const ts = 28;
-  for (let x = -6; x < w; x += ts) for (let y = ty + 1; y < h; y += ts) {
-    g.fillStyle = rgb(mix(hex('#86b3a4'), hex(r() < .5 ? '#a6cdbb' : '#6f9f90'), r())); g.fillRect(x + 1, y + 1, ts - 2, ts - 2);
-    if (r() < .16) { g.fillStyle = '#f4ead2'; g.beginPath(); g.moveTo(x + ts / 2, y + 6); g.lineTo(x + ts - 6, y + ts / 2); g.lineTo(x + ts / 2, y + ts - 6); g.lineTo(x + 6, y + ts / 2); g.fill(); g.fillStyle = '#d9a03c'; g.beginPath(); g.arc(x + ts / 2, y + ts / 2, 2.6, 0, TAU); g.fill(); }
-    g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(x + 2, y + 2, ts - 4, 3);
-  }
-  g.fillStyle = '#7d5435'; g.fillRect(0, ty - 9, w, 9); g.fillStyle = 'rgba(255,220,170,.35)'; g.fillRect(0, ty - 9, w, 2);
-
-  /* window onto the evening */
-  const ww = L.wide ? 250 : 186, wh = Math.min(236, ty - 9 - (L.wide ? 50 : 112)), wx = L.wide ? w * .5 - ww / 2 : w - ww - 18, wy = ty - 9 - wh - 14;
-  g.fillStyle = 'rgba(70,40,20,.2)'; rr(g, wx - 8, wy - 4, ww + 22, wh + 20, 10); g.fill();
-  g.fillStyle = '#7a4f33'; rr(g, wx - 9, wy - 9, ww + 18, wh + 14, 9); g.fill();
-  g.save(); rr(g, wx, wy, ww, wh, 4); g.clip();
-  gr = g.createLinearGradient(0, wy, 0, wy + wh); gr.addColorStop(0, '#2a4384'); gr.addColorStop(.5, '#7684c0'); gr.addColorStop(.86, '#f1b59c'); gr.addColorStop(1, '#f7cfa8'); g.fillStyle = gr; g.fillRect(wx, wy, ww, wh);
-  for (let i = 0; i < 9; i++) { const x = wx + ww * (.12 + i * .07) + r() * 10, y = wy + wh * .36 - Math.sin(i / 8 * Math.PI) * 16 * r(), rad = 9 + r() * 12; gr = g.createRadialGradient(x - 3, y - 4, 1, x, y, rad); gr.addColorStop(0, '#ffe0c6'); gr.addColorStop(1, '#b99cc0'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, rad, 0, TAU); g.fill(); }
-  for (let x = wx - 4; x < wx + ww; x += 9 + r() * 12) {
-    const bw = 8 + r() * 12, bh = 16 + r() * 56 * (r() < .3 ? 1.4 : .8), by = wy + wh - 22;
-    g.fillStyle = '#3b4576'; g.fillRect(x, by - bh, bw, bh + 24);
-    g.fillStyle = '#ffd98a'; for (let yy = by - bh + 3; yy < by; yy += 5) for (let xx = x + 2; xx < x + bw - 2; xx += 3.6) if (r() < .36) g.fillRect(xx, yy, 1.6, 2.2);
-  }
-  for (let i = 0; i < 40; i++) dab(g, wx + r() * ww, wy + wh - 6 - r() * 20, 9 + r() * 10, 6 + r() * 5, 0, r() < .5 ? '#22343c' : '#2c4640', .95);
-  g.globalAlpha = .08; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(wx + ww * .1, wy); g.lineTo(wx + ww * .32, wy); g.lineTo(wx + ww * .05, wy + wh); g.lineTo(wx - ww * .17, wy + wh); g.fill(); g.globalAlpha = 1;
-  /* gingham valance */
-  g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx + ww, wy); g.lineTo(wx + ww, wy + 30); for (let x = wx + ww; x > wx; x -= ww / 8) g.arc(x - ww / 16, wy + 30, ww / 16, 0, Math.PI); g.closePath();
-  g.save(); g.clip(); g.fillStyle = '#f6ecd6'; g.fillRect(wx, wy, ww, 60);
-  g.fillStyle = 'rgba(201,70,59,.5)'; for (let x = wx; x < wx + ww; x += 16) g.fillRect(x, wy, 8, 60); for (let y = wy; y < wy + 60; y += 16) g.fillRect(wx, y, ww, 8);
-  g.restore(); g.restore();
-  g.strokeStyle = '#7a4f33'; g.lineWidth = 5; g.beginPath(); g.moveTo(wx + ww / 2, wy + 30); g.lineTo(wx + ww / 2, wy + wh); g.moveTo(wx, wy + wh * .58); g.lineTo(wx + ww, wy + wh * .58); g.stroke();
-  g.fillStyle = '#a8774c'; rr(g, wx - 16, wy + wh + 2, ww + 32, 10, 3); g.fill(); g.fillStyle = 'rgba(255,230,190,.4)'; g.fillRect(wx - 14, wy + wh + 2, ww + 28, 2);
-  for (const [k, pal] of [[.18, PAL.deep], [.5, PAL.yg], [.82, PAL.deep]]) {
-    const px = wx + ww * k, sy = wy + wh + 2;
-    g.fillStyle = '#c0683e'; g.beginPath(); g.moveTo(px - 14, sy - 22); g.lineTo(px + 14, sy - 22); g.lineTo(px + 10, sy); g.lineTo(px - 10, sy); g.fill(); g.fillStyle = '#d98456'; g.fillRect(px - 15, sy - 25, 30, 5);
-    foliage(g, r, px, sy - 40, 19, 20, pal, 46);
-  }
-  /* shelves and the things on them */
-  const shelf = (x0, x1, y) => {
-    if (x1 - x0 < 70) return;
-    g.fillStyle = 'rgba(70,40,20,.18)'; g.fillRect(x0 - 4, y + 7, x1 - x0 + 12, 5);
-    g.fillStyle = '#8a5e3c'; rr(g, x0 - 6, y, x1 - x0 + 12, 8, 2); g.fill(); g.fillStyle = 'rgba(255,225,180,.4)'; g.fillRect(x0 - 5, y, x1 - x0 + 10, 2);
-    g.fillStyle = '#6e4628'; for (const bx of [x0 + 10, x1 - 14]) { g.beginPath(); g.moveTo(bx, y + 8); g.lineTo(bx + 5, y + 8); g.lineTo(bx + 5, y + 22); g.fill(); }
-    let x = x0 + 6;
-    while (x < x1 - 30) {
-      const k = r() * 5 | 0;
-      if (k === 0 || k === 4) { const jw = 22 + r() * 8, jh = 34 + r() * 22, col = ['#c7301c', '#e2c05a', '#7a5230', '#f4ead2', '#5f8f4a'][r() * 5 | 0]; g.fillStyle = 'rgba(255,255,255,.5)'; rr(g, x, y - jh, jw, jh, 5); g.fill(); g.fillStyle = col; rr(g, x + 2, y - jh * .72, jw - 4, jh * .72 - 2, 4); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + 4, y - jh + 8, 3, jh - 14); g.fillStyle = '#8a5e3c'; rr(g, x - 1, y - jh - 5, jw + 2, 7, 2); g.fill(); x += jw + 9; }
-      else if (k === 1) { for (let i = 0; i < 3; i++) { g.fillStyle = i % 2 ? '#e9eef4' : '#fbf6ea'; g.beginPath(); g.moveTo(x, y - 9 - i * 7); g.quadraticCurveTo(x + 21, y + 9 - i * 7, x + 42, y - 9 - i * 7); g.fill(); g.strokeStyle = '#3f6fa8'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y - 9 - i * 7); g.lineTo(x + 42, y - 9 - i * 7); g.stroke(); } x += 52; }
-      else if (k === 2) { for (let i = 0; i < 3; i++) { g.fillStyle = '#f2c230'; rr(g, x + (i % 2) * 2, y - 12 - i * 11, 44, 10, 3); g.fill(); g.fillStyle = '#d6402b'; g.fillRect(x + 14 + (i % 2) * 2, y - 12 - i * 11, 14, 10); } x += 56; }
-      else { g.fillStyle = ['#3f6f78', '#b5533c', '#d9a03c'][r() * 3 | 0]; rr(g, x, y - 36, 28, 36, 4); g.fill(); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x + 4, y - 26, 20, 10); g.fillStyle = '#e8e3d8'; rr(g, x - 1, y - 40, 30, 6, 2); g.fill(); x += 38; }
-    }
-  };
-  if (L.wide) {
-    const rx0 = wx + ww + 50, rx1 = w - 34;
-    shelf(rx0, rx1, ty - 46); shelf(246, wx - 44, ty - 46);
-    if (rx1 - rx0 > 120) {
-      /* rail with pots and strings of chillies and garlic */
-      g.strokeStyle = '#3a3436'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(rx0, 74); g.lineTo(rx1, 74); g.stroke();
-      let x = rx0 + 28, i = 0;
-      while (x < rx1 - 24) {
-        g.strokeStyle = '#3a3436'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 74); g.lineTo(x, 84); g.stroke();
-        const k = i++ % 5;
-        if (k === 0) { g.strokeStyle = '#6e4628'; g.lineWidth = 5; g.beginPath(); g.moveTo(x, 84); g.lineTo(x, 112); g.stroke(); gr = g.createRadialGradient(x - 6, 128, 2, x, 134, 24); gr.addColorStop(0, '#eaa56a'); gr.addColorStop(1, '#b0642f'); g.fillStyle = gr; g.beginPath(); g.arc(x, 134, 23, 0, TAU); g.fill(); g.strokeStyle = 'rgba(90,40,10,.4)'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, 134, 17, 0, TAU); g.stroke(); }
-        else if (k === 1) { for (let j = 0; j < 9; j++) dab(g, x + (j % 2 ? 4 : -4), 90 + j * 7, 3.4, 7.5, j % 2 ? .5 : -.5, j % 3 ? '#c7301c' : '#e0492c', 1); g.globalAlpha = 1; }
-        else if (k === 2) { g.strokeStyle = '#c9ccd2'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, 84); g.lineTo(x, 138); g.stroke(); g.fillStyle = '#c9ccd2'; ell(g, x, 146, 11, 9); g.fill(); g.fillStyle = 'rgba(60,60,80,.3)'; ell(g, x + 2, 147, 7, 5.5); g.fill(); }
-        else if (k === 3) { for (let j = 0; j < 5; j++) { dab(g, x + (j % 2 ? 6 : -6), 94 + j * 10, 8, 7, 0, '#f4ecdc', 1); dab(g, x + (j % 2 ? 6 : -6) + 2, 96 + j * 10, 5, 4.5, 0, '#dccfb8', .7); } g.globalAlpha = 1; }
-        else { g.strokeStyle = '#3a3436'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, 84); g.lineTo(x, 104); g.stroke(); g.fillStyle = '#4a4648'; g.beginPath(); g.moveTo(x - 20, 104); g.lineTo(x + 20, 104); g.lineTo(x + 16, 136); g.lineTo(x - 16, 136); g.fill(); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x - 15, 108, 5, 24); }
-        x += 58;
-      }
-    }
-  } else shelf(16, wx - 26, ty - 34);
-}
-
-function drawNoodles(g, pts, light, dark) {
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  for (const p of pts) for (const pass of [0, 1]) { g.strokeStyle = pass ? light : dark; g.lineWidth = pass ? 2.6 : 4.6; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo(p[2], p[3], p[4], p[5]); g.quadraticCurveTo(p[6], p[7], p[8], p[9]); g.stroke(); }
-}
-function genNoodles(r, rx, ry, n) {
-  const a = [];
-  for (let i = 0; i < n; i++) {
-    const an = r() * TAU, d = Math.sqrt(r()) * .82, p = [Math.cos(an) * d * rx, Math.sin(an) * d * ry]; let px = p[0], py = p[1], t = r() * TAU; const l = 13 + r() * 14;
-    for (let k = 0; k < 2; k++) { const c = t + (r() - .5) * 2.4; p.push(px + Math.cos(c) * l * .7, py + Math.sin(c) * l * .4); px += Math.cos(t) * l; py += Math.sin(t) * l * .5; p.push(px, py); t += (r() - .5) * 2.6; }
-    a.push(p);
-  }
-  return a;
-}
-function broth(g, kind, x, y, rx, ry) {
-  const c = BROTH[kind], gr = g.createRadialGradient(x - rx * .2, y - ry * .2, 2, x, y, rx);
-  gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]); g.fillStyle = gr; g.fillRect(x - rx - 2, y - ry - 2, rx * 2 + 4, ry * 2 + 4);
-}
-function spicyBits(g, r, rx, ry, n) {
-  for (let i = 0; i < n; i++) { const a = r() * TAU, d = Math.sqrt(r()) * .8; dab(g, Math.cos(a) * d * rx, Math.sin(a) * d * ry, 5 + r() * 8, 3 + r() * 4, r() * 3, '#fbe3a0', .8); }
-  for (let i = 0; i < n * 2; i++) { const a = r() * TAU, d = Math.sqrt(r()) * .9; dab(g, Math.cos(a) * d * rx, Math.sin(a) * d * ry, 1.4, 1, r() * 3, '#8e1e12', .9); }
-  g.globalAlpha = 1;
-}
-function drawPot(g, kind, r) {
-  const c = kind === 'regular' ? ['#7ba2c2', '#55799a', '#3b5c7c'] : ['#dc6052', '#b84236', '#8c2c26'];
-  g.fillStyle = '#2e2a2c'; rr(g, -68, -6, 18, 10, 4); g.fill(); rr(g, 50, -6, 18, 10, 4); g.fill();
-  const gr = g.createLinearGradient(-54, 0, 54, 0); gr.addColorStop(0, c[0]); gr.addColorStop(.55, c[1]); gr.addColorStop(1, c[2]);
-  g.fillStyle = gr; g.beginPath(); g.moveTo(-54, -8); g.lineTo(-50, 30); g.quadraticCurveTo(0, 48, 50, 30); g.lineTo(54, -8); g.closePath(); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(-42, 12); g.quadraticCurveTo(-41, 26, -36, 32); g.stroke();
-  g.fillStyle = '#f4efe4'; ell(g, 0, -8, 54, 27); g.fill(); g.fillStyle = '#3a3034'; ell(g, 0, -8, 50, 24); g.fill();
-  g.save(); ell(g, 0, -5, 47, 21); g.clip(); g.translate(0, -5); broth(g, kind, 0, 0, 47, 21);
-  drawNoodles(g, genNoodles(r, 47, 21, 16), BROTH[kind][2], BROTH[kind][3]); if (kind === 'spicy') spicyBits(g, r, 47, 21, 7); g.restore();
-  /* ladle handle */
-  g.strokeStyle = '#8f949c'; g.lineWidth = 7; g.beginPath(); g.moveTo(16, -8); g.lineTo(54, -60); g.stroke();
-  g.strokeStyle = '#d9dce2'; g.lineWidth = 4.2; g.beginPath(); g.moveTo(16, -8); g.lineTo(54, -60); g.stroke();
-  g.strokeStyle = '#8f949c'; g.lineWidth = 3; g.beginPath(); g.arc(58, -64, 5, .6, 4.4); g.stroke();
-}
-const ring = (g, x, y, s) => { g.fillStyle = '#dcf0b4'; ell(g, x, y, s, s * .64); g.fill(); g.strokeStyle = '#4f8f38'; g.lineWidth = 2.3; g.stroke(); };
-const shred = (g, x, y, rot, l) => { g.lineCap = 'round'; for (const pass of [0, 1]) { g.strokeStyle = pass ? '#ffeaa4' : '#e2b54c'; g.lineWidth = pass ? 2.6 : 4.2; g.beginPath(); g.moveTo(x - Math.cos(rot) * l, y - Math.sin(rot) * l * .6); g.quadraticCurveTo(x + Math.sin(rot) * 3, y - 2, x + Math.cos(rot) * l, y + Math.sin(rot) * l * .6); g.stroke(); } };
-function drawJug(g) {
-  g.strokeStyle = '#e4dccb'; g.lineWidth = 6; g.beginPath(); g.moveTo(20, -14); g.quadraticCurveTo(40, -8, 22, 14); g.stroke();
-  const gr = g.createLinearGradient(-24, 0, 24, 0); gr.addColorStop(0, '#fffdf6'); gr.addColorStop(1, '#ddd3c0');
-  g.fillStyle = gr; g.beginPath(); g.moveTo(-20, -28); g.lineTo(-30, -34); g.lineTo(-22, -20); g.quadraticCurveTo(-30, 10, -18, 28); g.lineTo(18, 28); g.quadraticCurveTo(28, 8, 20, -28); g.closePath(); g.fill();
-  g.fillStyle = '#fffaf0'; ell(g, -2, -28, 20, 6); g.fill(); g.strokeStyle = '#d6cbb6'; g.lineWidth = 1.2; g.stroke();
-  g.strokeStyle = '#3f6fa8'; g.lineWidth = 3; g.beginPath(); g.moveTo(-24, 6); g.quadraticCurveTo(0, 12, 24, 6); g.stroke();
-  g.lineWidth = 1.2; g.beginPath(); g.moveTo(-23, 12); g.quadraticCurveTo(0, 18, 23, 12); g.stroke();
-}
-function drawStation(g, id, r) {
-  g.fillStyle = 'rgba(40,22,12,.22)'; ell(g, 3, 34, 56, 13); g.fill();
-  if (id === 'regular' || id === 'spicy') return drawPot(g, id, r);
-  if (id === 'scallion' || id === 'cheese') {
-    const wood = id === 'scallion';
-    let gr = g.createLinearGradient(-46, 0, 46, 0); gr.addColorStop(0, wood ? '#c99a62' : '#fffdf6'); gr.addColorStop(1, wood ? '#8a5e3c' : '#d6cbb6');
-    g.fillStyle = gr; g.beginPath(); g.moveTo(-46, -2); g.bezierCurveTo(-44, 26, -28, 36, -18, 37); g.lineTo(18, 37); g.bezierCurveTo(28, 36, 44, 26, 46, -2); g.closePath(); g.fill();
-    g.fillStyle = wood ? '#d7ab74' : '#fffdf6'; ell(g, 0, -2, 46, 22); g.fill();
-    g.fillStyle = wood ? '#6e4628' : '#cfc3ad'; ell(g, 0, 0, 40, 17); g.fill();
-    if (!wood) { g.strokeStyle = '#3f6fa8'; g.lineWidth = 2; ell(g, 0, 10, 42, 22, .15 * Math.PI, .85 * Math.PI); g.stroke(); }
-    for (let i = 0; i < 46; i++) { const a = r() * TAU, d = Math.sqrt(r()), x = Math.cos(a) * d * 33, y = -5 + Math.sin(a) * d * 13 - (1 - d) * 9; if (wood) ring(g, x, y, 3.6 + r() * 2); else shred(g, x, y, r() * 3, 6 + r() * 4); }
-    return;
-  }
-  if (id === 'cream') return drawJug(g);
-  /* chilli oil jar */
-  g.fillStyle = '#8f949c'; rr(g, -50, 24, 24, 8, 3); g.fill(); g.fillStyle = '#d9dce2'; g.fillRect(-48, 24, 20, 2.4);
-  g.strokeStyle = '#8f949c'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(4, -6); g.lineTo(30, -58); g.stroke(); g.strokeStyle = '#d9dce2'; g.lineWidth = 3.4; g.stroke();
-  let gr = g.createLinearGradient(0, -14, 0, 30); gr.addColorStop(0, '#d8431f'); gr.addColorStop(.7, '#b02a16'); gr.addColorStop(1, '#6e150c');
-  g.fillStyle = gr; rr(g, -22, -14, 44, 44, 8); g.fill();
-  for (let i = 0; i < 26; i++) dab(g, -17 + r() * 34, 8 + r() * 19, 1.8, 1.2, r() * 3, r() < .5 ? '#5c120a' : '#f0a04a', .9);
-  g.globalAlpha = 1; g.fillStyle = 'rgba(255,255,255,.22)'; rr(g, -26, -34, 52, 66, 10); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1.6; rr(g, -26, -34, 52, 66, 10); g.stroke();
-  g.fillStyle = 'rgba(255,255,255,.5)'; rr(g, -20, -26, 5, 48, 2.5); g.fill();
-}
-function drawCounter(g, w, h) {
-  const r = R(77), bh = L.beltH;
-  let gr = g.createLinearGradient(0, 0, 0, bh); gr.addColorStop(0, '#d8aa6e'); gr.addColorStop(1, '#c09056'); g.fillStyle = gr; g.fillRect(0, 0, w, bh);
-  for (let i = 0; i < w * .5; i++) dab(g, r() * w, r() * bh, 20 + r() * 70, 1.2 + r() * 2, 0, r() < .5 ? '#e6bd84' : '#a97a44', .22);
-  g.globalAlpha = 1; g.strokeStyle = 'rgba(90,50,20,.16)'; g.lineWidth = 1; for (const y of [20, 48, 84]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-  gr = g.createLinearGradient(0, 0, 0, 22); gr.addColorStop(0, 'rgba(70,35,10,.34)'); gr.addColorStop(1, 'rgba(70,35,10,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, 22);
-  /* the runner the bowls ride on */
-  g.fillStyle = 'rgba(70,35,10,.2)'; g.fillRect(0, 103, w, 62); g.fillStyle = '#f5ecd8'; g.fillRect(0, 98, w, 62);
-  for (let i = 0; i < w * .4; i++) dab(g, r() * w, 100 + r() * 58, 12 + r() * 30, 1 + r() * 2, 0, r() < .5 ? '#fffaf0' : '#e2d6bc', .35);
-  g.globalAlpha = 1; g.fillStyle = '#c9463b'; g.fillRect(0, 104, w, 3.2); g.fillRect(0, 151, w, 3.2);
-  g.fillStyle = 'rgba(201,70,59,.5)'; g.fillRect(0, 110, w, 1.2); g.fillRect(0, 147, w, 1.2);
-  g.fillStyle = '#8d643c'; g.fillRect(0, bh - 8, w, 8); g.fillStyle = 'rgba(255,225,180,.45)'; g.fillRect(0, bh - 8, w, 1.6);
-  /* stack of clean bowls where they come from */
-  for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#efe6d4' : '#fbf6ea'; g.beginPath(); g.moveTo(8, 86 - i * 9); g.quadraticCurveTo(36, 116 - i * 9, 64, 86 - i * 9); g.fill(); g.strokeStyle = '#3f6fa8'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(8, 86 - i * 9); g.lineTo(64, 86 - i * 9); g.stroke(); }
-  /* the near counter, the hob and what sits on it */
-  gr = g.createLinearGradient(0, bh, 0, h); gr.addColorStop(0, '#a17148'); gr.addColorStop(1, '#7e5336'); g.fillStyle = gr; g.fillRect(0, bh, w, h - bh);
-  for (let i = 0; i < w * .8; i++) dab(g, r() * w, bh + r() * (h - bh), 20 + r() * 80, 1.2 + r() * 2.4, 0, r() < .5 ? '#b98a5c' : '#6b442a', .2);
-  g.globalAlpha = 1; gr = g.createLinearGradient(0, bh, 0, bh + 20); gr.addColorStop(0, 'rgba(40,20,8,.4)'); gr.addColorStop(1, 'rgba(40,20,8,0)'); g.fillStyle = gr; g.fillRect(0, bh, w, 20);
-  const c0 = L.cells[0], c1 = L.cells[1], oy = L.beltY;
-  g.fillStyle = 'rgba(30,16,8,.3)'; rr(g, c0.x - L.cw * .46 + 3, c0.y - oy - 50, c1.x - c0.x + L.cw * .92, 116, 12); g.fill();
-  g.fillStyle = '#3b3739'; rr(g, c0.x - L.cw * .46, c0.y - oy - 54, c1.x - c0.x + L.cw * .92, 116, 12); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1.5; rr(g, c0.x - L.cw * .46 + 3, c0.y - oy - 51, c1.x - c0.x + L.cw * .92 - 6, 110, 10); g.stroke();
-  for (const c of [c0, c1]) { g.strokeStyle = '#1c191b'; g.lineWidth = 6; ell(g, c.x, c.y - oy + 26, 52, 17); g.stroke(); g.fillStyle = '#d8d2c8'; g.beginPath(); g.arc(c.x - 22, c.y - oy + 54, 4, 0, TAU); g.arc(c.x + 22, c.y - oy + 54, 4, 0, TAU); g.fill(); }
-  L.cells.forEach((c, i) => { g.save(); g.translate(c.x, c.y - oy); drawStation(g, ST[i].id, r); g.restore(); });
-}
-
-/* ------------------------------------------------------------------ the bowl and what goes in it */
-function newBowl() { return { x: -110, v: 0, base: null, tops: {}, items: [], noodles: null, seed: Math.random() * 1e9 | 0, pop: 0, done: false, wrong: false, missed: false, wt: 0 }; }
-function makeOrder(n) {
-  const base = n === 0 ? 'regular' : n === 1 ? 'spicy' : Math.random() < .5 ? 'regular' : 'spicy';
-  const k = n === 0 ? 0 : n === 1 ? 1 : n < 4 ? 2 : n < 6 ? 3 : 2 + (Math.random() * 3 | 0);
-  const pool = TOPS.slice().sort(() => Math.random() - .5).slice(0, k), tops = {};
-  for (const t of pool) tops[t] = n >= 4 && t !== 'cream' && Math.random() < .3 ? 2 : 1;
-  return { base, tops, no: n + 1 };
-}
-function addTopping(b, type) {
-  const r = R((b.seed + b.items.length * 7919) >>> 0), at = () => { const a = r() * TAU, d = Math.sqrt(r()) * .86; return [Math.cos(a) * d * 54, 5 + Math.sin(a) * d * 22]; };
-  if (type === 'scallion') for (let i = 0; i < 8; i++) { const [x, y] = at(); b.items.push({ t: 's', x, y, s: 3.6 + r() * 1.8 }); }
-  else if (type === 'cheese') for (let i = 0; i < 11; i++) { const [x, y] = at(); b.items.push({ t: 'c', x, y, rot: r() * 3, l: 6 + r() * 4 }); }
-  else if (type === 'cream') { const x0 = (r() - .5) * 26, y0 = 5 + (r() - .5) * 8, pts = [], ph = r() * TAU; for (let i = 0; i <= 26; i++) { const k = i / 26, a = ph + k * TAU * 1.7, rad = 6 + k * 32; pts.push([x0 + Math.cos(a) * rad, y0 + Math.sin(a) * rad * .42]); } b.items.push({ t: 'm', pts }); }
-  else { const drops = []; for (let i = 0; i < 10; i++) { const [x, y] = at(); drops.push([x, y, 2.2 + r() * 2.6]); } const flakes = []; for (let i = 0; i < 9; i++) flakes.push(at()); b.items.push({ t: 'o', drops, flakes }); }
-}
-function drawBowl(g, b, x, y) {
-  g.save(); g.translate(x, y);
-  g.fillStyle = 'rgba(60,35,20,.24)'; ell(g, 5, 80, 74, 13); g.fill();
-  const s = 1 + .07 * b.pop; g.scale(s, s); if (b.wrong) g.rotate(Math.sin(b.wt * 34) * .05 * Math.max(0, 1 - b.wt * 1.6));
-  let gr = g.createLinearGradient(-80, 0, 80, 0); gr.addColorStop(0, '#fffaf0'); gr.addColorStop(.6, '#f0e7d5'); gr.addColorStop(1, '#cfc3b0');
-  g.fillStyle = '#d8ccb8'; rr(g, -32, 72, 64, 10, 4); g.fill();
-  g.fillStyle = gr; g.beginPath(); g.moveTo(-80, 0); g.bezierCurveTo(-80, 44, -58, 74, -36, 78); g.lineTo(36, 78); g.bezierCurveTo(58, 74, 80, 44, 80, 0); g.closePath(); g.fill();
-  g.strokeStyle = '#3f6fa8'; g.lineWidth = 3.4; ell(g, 0, 16, 73, 40, .08 * Math.PI, .92 * Math.PI); g.stroke();
-  g.lineWidth = 1.2; ell(g, 0, 25, 67, 38, .1 * Math.PI, .9 * Math.PI); g.stroke();
-  g.fillStyle = '#3f6fa8'; for (let i = -4; i <= 4; i++) { g.beginPath(); g.arc(i * 13, 48 + Math.cos(i / 4 * 1.3) * 14 - 10, 1.8, 0, TAU); g.fill(); }
-  g.fillStyle = '#fdf8ec'; ell(g, 0, 0, 80, 40); g.fill(); g.strokeStyle = 'rgba(63,111,168,.7)'; g.lineWidth = 1.4; ell(g, 0, 0, 77.5, 38); g.stroke();
-  gr = g.createLinearGradient(0, -30, 0, 36); gr.addColorStop(0, '#c9bca4'); gr.addColorStop(1, '#efe6d2'); g.fillStyle = gr; ell(g, 0, 3, 70, 33); g.fill();
-  if (b.base) {
-    g.save(); ell(g, 0, 5, 66, 30); g.clip(); fillBowl(g, b); g.restore();
-    g.strokeStyle = 'rgba(120,80,30,.25)'; g.lineWidth = 2; ell(g, 0, 5, 66, 30); g.stroke();
-  }
-  g.restore();
-}
-function fillBowl(g, b) {
-  {
-    broth(g, b.base, 0, 5, 66, 30);
-    g.save(); g.translate(0, 5); drawNoodles(g, b.noodles, BROTH[b.base][2], BROTH[b.base][3]); if (b.base === 'spicy') spicyBits(g, R(b.seed), 60, 26, 8); g.restore();
-    for (const it of b.items) {
-      if (it.t === 's') ring(g, it.x, it.y, it.s);
-      else if (it.t === 'c') shred(g, it.x, it.y, it.rot, it.l);
-      else if (it.t === 'm') { g.lineCap = 'round'; g.lineJoin = 'round'; for (const pass of [0, 1]) { g.strokeStyle = pass ? '#fffdf6' : 'rgba(214,196,160,.8)'; g.lineWidth = pass ? 4.6 : 6.4; g.beginPath(); it.pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); } }
-      else { g.fillStyle = 'rgba(214,60,24,.2)'; ell(g, 0, 5, 56, 24); g.fill(); for (const [dx, dy, dr] of it.drops) { g.fillStyle = '#c7301c'; ell(g, dx, dy, dr, dr * .66); g.fill(); g.fillStyle = 'rgba(255,196,140,.8)'; ell(g, dx - dr * .3, dy - dr * .2, dr * .3, dr * .2); g.fill(); } g.fillStyle = '#6e150c'; for (const [fx, fy] of it.flakes) g.fillRect(fx, fy, 2, 1.4); }
-    }
-  }
-}
-function drawHeld(g, h) {
-  const x = h.x, y = h.y - h.lift, r = R(31);
-  g.save(); g.translate(x, y);
-  if (h.id === 'regular' || h.id === 'spicy') {
-    g.rotate(-.12); g.strokeStyle = '#8f949c'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(16, -6); g.lineTo(50, -58); g.stroke(); g.strokeStyle = '#d9dce2'; g.lineWidth = 4.2; g.stroke();
-    g.fillStyle = '#a9aeb6'; g.beginPath(); g.ellipse(0, 2, 25, 17, 0, 0, Math.PI); g.fill(); g.fillStyle = '#d9dce2'; ell(g, 0, 0, 25, 14); g.fill();
-    g.save(); ell(g, 0, 0, 21, 11); g.clip(); broth(g, h.id, 0, 0, 21, 11); drawNoodles(g, genNoodles(r, 21, 11, 5), BROTH[h.id][2], BROTH[h.id][3]); g.restore();
-  } else if (h.id === 'scallion') for (let i = 0; i < 7; i++) ring(g, (r() - .5) * 26, (r() - .5) * 16, 4 + r() * 1.6);
-  else if (h.id === 'cheese') for (let i = 0; i < 9; i++) shred(g, (r() - .5) * 26, (r() - .5) * 16, r() * 3, 6 + r() * 4);
-  else if (h.id === 'cream') { g.rotate(-.75); g.scale(.82, .82); drawJug(g); }
-  else { g.strokeStyle = '#8f949c'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(10, -6); g.lineTo(40, -52); g.stroke(); g.strokeStyle = '#d9dce2'; g.lineWidth = 3.4; g.stroke(); g.fillStyle = '#d9dce2'; ell(g, 0, 0, 15, 10); g.fill(); g.fillStyle = '#c7301c'; ell(g, 0, 0, 11.5, 7); g.fill(); g.fillStyle = 'rgba(255,196,140,.8)'; ell(g, -3, -2, 3.5, 1.8); g.fill(); }
-  g.restore();
-}
-
-/* ------------------------------------------------------------------ the ticket */
-function ticketRows() {
-  const o = K.order, b = K.bowl || { tops: {} }, rows = [{ boxes: [b.base === o.base], text: POT[o.base] }];
-  const need = TOPS.filter(t => o.tops[t]);
-  for (const t of need) { const n = o.tops[t], have = b.tops[t] || 0; rows.push({ boxes: Array.from({ length: n }, (_, i) => have > i), text: NAME[t] + (n > 1 ? ', twice' : '') }); }
-  if (!need.length) rows.push({ plain: 'No toppings' });
-  if (b.base && b.base !== o.base) rows.push({ bad: POT[b.base] });
-  for (const t of TOPS) if ((b.tops[t] || 0) > (o.tops[t] || 0)) rows.push({ bad: o.tops[t] ? 'Too much ' + NAME[t].toLowerCase() : NAME[t] });
-  return rows;
-}
-function drawTicket(g, tx = L.tx, ty = L.ty) {
-  const o = K.order; if (!o) return;
-  const rows = ticketRows(), w = 196, h = 74 + rows.length * 27 + 10;
-  g.save(); g.translate(tx + w / 2, ty); g.rotate(Math.sin(G.time * 1.1) * .012 * (G.RM ? 0 : 1) - .018); g.translate(-w / 2, 8);
-  g.fillStyle = 'rgba(60,35,15,.22)'; rr(g, 4, 5, w, h, 5); g.fill(); g.fillStyle = PAPER; rr(g, 0, 0, w, h, 5); g.fill();
-  g.fillStyle = INK_SOFT; g.font = `700 11px ${UI}`; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-  let lx = 16; for (const ch of ('ORDER ' + o.no)) { g.fillText(ch, lx, 26); lx += g.measureText(ch).width + 1.6; }
-  let fs = 21; g.font = `italic 600 ${fs}px ${DISPLAY}`; while (g.measureText(NAME[o.base]).width > w - 30 && fs > 14) { fs--; g.font = `italic 600 ${fs}px ${DISPLAY}`; }
-  g.fillStyle = INK; g.fillText(NAME[o.base], 16, 52);
-  g.strokeStyle = 'rgba(92,88,112,.5)'; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(14, 64); g.lineTo(w - 14, 64); g.stroke(); g.setLineDash([]);
-  rows.forEach((row, i) => {
-    const y = 74 + i * 27;
-    if (row.plain) { g.fillStyle = INK_SOFT; g.font = `italic 400 15px ${DISPLAY}`; g.fillText(row.plain, 16, y + 16); return; }
-    if (row.bad) { g.strokeStyle = MISS; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(17, y + 5); g.lineTo(28, y + 16); g.moveTo(28, y + 5); g.lineTo(17, y + 16); g.stroke(); g.fillStyle = MISS; g.font = `700 14.5px ${UI}`; g.fillText(row.bad, 38, y + 16); return; }
-    let bx = 15;
-    for (const on of row.boxes) {
-      g.strokeStyle = INK_SOFT; g.lineWidth = 1.5; rr(g, bx, y + 3, 15, 15, 3); g.stroke();
-      if (on) { g.strokeStyle = OK; g.lineWidth = 2.8; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(bx + 2.5, y + 10.5); g.lineTo(bx + 6.5, y + 15); g.lineTo(bx + 15, y + 3.5); g.stroke(); }
-      bx += 20;
-    }
-    g.fillStyle = INK; g.font = `600 14.5px ${UI}`; g.fillText(row.text, bx + 3, y + 16);
-  });
-  /* clothes peg */
-  g.fillStyle = '#c99a62'; rr(g, w / 2 - 7, -14, 14, 30, 3); g.fill(); g.fillStyle = 'rgba(90,50,20,.35)'; g.fillRect(w / 2 - .7, -14, 1.4, 30); g.fillStyle = '#8f949c'; g.fillRect(w / 2 - 8, -2, 16, 3);
-  g.restore();
-}
-function announce() {
-  const o = K.order, list = TOPS.filter(t => o.tops[t]).map(t => NAME[t].toLowerCase() + (o.tops[t] > 1 ? ' twice' : ''));
-  $('klive').textContent = `Order ${o.no}: ${NAME[o.base]}${list.length ? ' with ' + list.join(', ') : ', no toppings'}.`;
-}
-function hud() { $('kcount').textContent = K.endless ? `Served ${K.served}` : `Served ${K.served} of ${GOAL}`; }
+const G = window.G; if (!G || !G.toonRoom || !G.girl || !G.ink) return;
+const { lerp, clamp, sm, TAU, R } = G, K = G.cast, T = G.toon, D = G.girl, FX = G.fx, { pen, wash, house, snowOn } = G.ink, { P, fill, line, INK: LINE } = K, { gouache, box, pbox, dot, glow, star, twinkle, on2, out, back } = T, { sin, cos, max, min, abs, PI, floor, hypot } = Math;
+const ST = [['regular', 'Regular'], ['spicy', 'Spicy cheesy'], ['scallion', 'Scallions'], ['cheese', 'Cheese'], ['cream', 'Cream'], ['chilli', 'Chilli oil']].map(([id, label]) => ({ id, label })), LABEL = Object.fromEntries(ST.map(s => [s.id, s.label])), TOPS = ['scallion', 'cheese', 'cream', 'chilli'];
+/* broth in the middle, broth at the edge; a noodle: its body, its shine, its outline */
+const BROTH = { regular: ['#ffcf5c', '#e8a22c', '#ffe08a', '#fff6cc', '#a8641c'], spicy: ['#ff9440', '#d8481f', '#ffc866', '#fff0b8', '#9c3a14'] };
+const GOAL = 8, UI = '"Nunito", "Avenir Next", system-ui, sans-serif', DISPLAY = '"Fraunces", "Iowan Old Style", Georgia, serif', INK = '#2c2a3d', SOFT = '#7a6a78', PAPER = '#fffaf0', OK = '#3f8a4c', MISS = '#cf3a34';
+const el = (x, y, rx, ry, a0 = 0, a1 = TAU) => { const p = new Path2D(); p.ellipse(x, y, rx, ry, 0, a0, a1); return p; }, rr = (x, y, w, h, r) => { const p = new Path2D(); p.roundRect(x, y, w, h, r); return p; }, shade = (g, x, y, r) => { g.fillStyle = 'rgba(90,30,40,.24)'; g.fill(el(x, y, r, r * .2)); };
 
 /* ------------------------------------------------------------------ play */
-function say(text, x, y, col = INK) { if (R3) { const my = R3.my; R3.say(R3.world([clamp(my.bx || 0, -my.lay.hx, my.lay.hx), RUN_Y + 7, RUN_Z]), text, 1.6); return; } K.says.push({ text, x: clamp(x, 80, VW - 80), y, life: 1.6, col }); }
-function splash(x, y, cols, n) { if (G.RM) return; for (let i = 0; i < n; i++) K.parts.push({ x: x + (Math.random() - .5) * 60, y: y + (Math.random() - .5) * 16, vx: (Math.random() - .5) * 150, vy: -80 - Math.random() * 150, life: .7, c: cols[Math.random() * cols.length | 0], s: 2 + Math.random() * 2.6 }); }
-function add(id) {
-  const b = K.bowl; if (K.state !== 'play' || !b || b.done || b.wrong || b.missed) return;
-  K.acted = true;
-  if (id === 'regular' || id === 'spicy') {
-    if (b.base) { say('Already ladled', b.x, L.bowlY - 62); sfx.nope(); return; }
-    b.base = id; b.noodles = genNoodles(R(b.seed), 62, 27, 30); sfx.plop(); splash(b.x, L.bowlY, [BROTH[id][0], BROTH[id][2]], 12);
-  } else {
-    if (!b.base) { say('Maggi first', b.x, L.bowlY - 62); sfx.nope(); return; }
-    b.tops[id] = (b.tops[id] || 0) + 1; addTopping(b, id);
-    if (id === 'scallion' || id === 'cheese') sfx.sprinkle(); else sfx.drizzle();
-    splash(b.x, L.bowlY, { scallion: ['#4f8f38', '#dcf0b4'], cheese: ['#ffeaa4', '#e2b54c'], cream: ['#fffdf6'], chilli: ['#c7301c', '#f0a04a'] }[id], 9);
+const newBowl = my => ({ x: -my.w / 2 - 130, v: 0, base: null, tops: {}, items: [], noodles: null, seed: Math.random() * 1e9 | 0, pop: 0, done: false, wrong: false, missed: false, wt: 0 });
+function makeOrder(n) {
+  const base = n === 0 ? 'regular' : n === 1 ? 'spicy' : Math.random() < .5 ? 'regular' : 'spicy', k = n < 2 ? n : n < 4 ? 2 : n < 6 ? 3 : 2 + (Math.random() * 3 | 0), tops = {};
+  for (const t of TOPS.slice().sort(() => Math.random() - .5).slice(0, k)) tops[t] = n >= 4 && t !== 'cream' && Math.random() < .3 ? 2 : 1; return { base, tops, no: n + 1 };
+}
+const tell = my => { const o = my.order; my.say(`Order ${o.no}: ${LABEL[o.base]} Maggi${TOPS.filter(t => o.tops[t]).map(t => ', ' + LABEL[t].toLowerCase() + (o.tops[t] > 1 ? ' twice' : '')).join('')}.`); };
+const note = (my, s, x, c = INK) => my.says.push({ s, x: clamp(x, -my.w / 2 + 170, my.w / 2 - 170), y: my.L.bowl - 120, life: 1.500, c });
+const spray = (my, x, y, cols, n) => { if (!G.RM) for (let i = 0; i < n; i++) my.bits.push({ x: x + (Math.random() - .5) * 90, y: y + (Math.random() - .5) * 20, vx: (Math.random() - .5) * 260, vy: -160 - Math.random() * 260, life: .8, c: cols[i % cols.length], s: 4 + Math.random() * 5 }); };
+const live = my => { const b = my.bowl; return my.state === 'play' && b && !b.done && !b.wrong && !b.missed ? b : null; };
+function add(my, id) {
+  const b = live(my); if (!b) return; my.acted = true; const y = my.L.bowl, pot = id === 'regular' || id === 'spicy';
+  if (pot ? b.base : !b.base) { note(my, pot ? 'One ladle is plenty' : 'Maggi first', b.x); FX.tone(300, .1, .05, { type: 'triangle', to: 240 }); return; }
+  if (pot) { b.base = id; b.noodles = strands(R(b.seed), 78, 26, 19, 24); FX.tone(380, .16, .1, { to: 190 }); FX.noise(.3, .12, 'lowpass', 900, { to: 300 }); FX.bubble(.05, 260, .08); spray(my, b.x, y, [BROTH[id][0], BROTH[id][2]], 12); }
+  else { b.tops[id] = (b.tops[id] || 0) + 1; topping(b, id); if (id === 'scallion' || id === 'cheese') for (let i = 0; i < 6; i++) FX.noise(.03, .08, 'highpass', 3000 + i * 300, { when: i * .035 }); else { FX.noise(.4, .07, 'bandpass', 700, { to: 1400, a: .05 }); FX.bubble(.03, 420, .1); } spray(my, b.x, y, { scallion: ['#7cc04a', '#dff2b4'], cheese: ['#ffd84a', '#fff0a8'], cream: ['#fff', '#fff4dc'], chilli: ['#e0342a', '#ff9a4a'] }[id], 10); }
+  b.pop = 1; const o = my.order; let wrong = b.base !== o.base, all = true; for (const t of TOPS) { const have = b.tops[t] || 0, need = o.tops[t] || 0; if (have > need) wrong = true; if (have < need) all = false; }
+  if (wrong) { b.wrong = true; my.streak = 0; my.mood = -1.400; note(my, 'Not on the ticket', b.x, MISS); FX.tone(233, .2, .08, { type: 'triangle', to: 200 }); FX.tone(196, .3, .08, { type: 'triangle', to: 160, when: .13 }); }
+  else if (all) { b.done = true; my.bell = 1; my.mood = 1.600; FX.bell(1568, .1, 1.4); FX.bell(1568, .06, 1.2, .16); spray(my, b.x, y - 30, ['#ffd23f', '#ff8db8', '#fff'], 14); }
+}
+function nextBowl(my) {
+  const b = my.bowl; if (b && b.done) { my.served++; my.streak++; my.n++; my.order = makeOrder(my.n); my.hop = 1; if (my.served === GOAL && !my.endless) { my.state = 'won'; my.end.hidden = false; my.end.querySelector('button').focus(); [784, 988, 1175, 1568].forEach((f, i) => FX.bell(f, .07, 1.6, i * .13)); } } else { my.streak = 0; if (my.n >= 2) my.order = makeOrder(my.n); }
+  my.bowl = newBowl(my); tell(my);
+}
+function needed(my) { const b = live(my), o = my.order; if (!b) return null; return b.base ? TOPS.find(t => (b.tops[t] || 0) < (o.tops[t] || 0)) : o.base; }
+function update(my, dt) {
+  const b = my.bowl, W = my.w, L = my.L; my.bell = max(0, my.bell - dt * 1.500); my.hop = max(0, my.hop - dt * 1.600); my.mood = my.mood > 0 ? max(0, my.mood - dt) : min(0, my.mood + dt);
+  if (my.state === 'play' && b) {
+    const T = my.n === 0 ? 26 : clamp(17 - my.streak * 1.300, 8.500, 17), v0 = (W + 260) / T; if (b.wrong) b.wt += dt; if (b.done || b.missed || (b.wrong && b.wt > .75)) b.v = min(b.v + dt * 4200, 2400); else b.v = b.wrong ? 0 : v0;
+    b.x += b.v * dt; my.run += b.v * dt; b.pop = max(0, b.pop - dt * 5); if (!b.done && !b.wrong && !b.missed && b.x > W / 2 - 40) { b.missed = true; my.streak = 0; my.mood = -1.200; note(my, 'That one got away', W / 2, MISS); FX.tone(300, .3, .06, { type: 'triangle', to: 150 }); } if (b.x > W / 2 + 150) nextBowl(my);
   }
-  b.pop = 1;
-  const o = K.order; let wrong = b.base !== o.base, complete = true;
-  for (const t of TOPS) { const have = b.tops[t] || 0, need = o.tops[t] || 0; if (have > need) wrong = true; if (have < need) complete = false; }
-  if (wrong) { b.wrong = true; K.streak = 0; say('Not on the ticket', b.x, L.bowlY - 62, MISS); sfx.wrong(); }
-  else if (complete) { b.done = true; K.bell = 1; say('Order up!', b.x, L.bowlY - 62, OK); sfx.bell(); }
-}
-function nextBowl() {
-  const b = K.bowl;
-  if (b && b.done) { K.served++; K.streak++; K.n++; K.order = makeOrder(K.n); hud(); if (K.served === GOAL && !K.endless) win(); }
-  else { K.streak = 0; if (K.n >= 2) K.order = makeOrder(K.n); }
-  K.bowl = newBowl(); announce();
-}
-function win() { K.state = 'won'; $('kwin').hidden = false; sfx.win(); $('kmore').focus(); }
-function update(dt) {
-  const b = K.bowl; K.bell = Math.max(0, K.bell - dt * 1.5);
-  if (K.state === 'play' && b) {
-    const T = K.n === 0 ? 26 : clamp(17 - K.streak * 1.3, 8.5, 17), v0 = (VW + 240) / T;
-    if (b.wrong) b.wt += dt;
-    if (b.done || b.missed || (b.wrong && b.wt > .75)) b.v = Math.min(b.v + dt * 2600, 1500); else b.v = b.wrong ? 0 : v0;
-    b.x += b.v * dt; K.runner += b.v * dt; b.pop = Math.max(0, b.pop - dt * 5);
-    if (!b.done && !b.wrong && !b.missed && b.x > VW - 24) { b.missed = true; K.streak = 0; say('That one got away', VW - 110, L.bowlY - 62, MISS); sfx.nope(); }
-    if (b.x > VW + 130) nextBowl();
-  }
-  if (!G.RM && Math.random() < dt * 7) { const c = L.cells[Math.random() * 2 | 0]; K.steam.push({ x: c.x + (Math.random() - .5) * 50, y: c.y - 12, vx: (Math.random() - .5) * 8, life: 1, s: 8 + Math.random() * 6 }); }
-  if (!G.RM && b && b.base && Math.random() < dt * 5) K.steam.push({ x: b.x + (Math.random() - .5) * 70, y: L.bowlY - 4, vx: (Math.random() - .5) * 8 + b.v * .15, life: 1, s: 8 + Math.random() * 6 });
-  for (let i = K.steam.length - 1; i >= 0; i--) { const p = K.steam[i]; p.life -= dt * .7; p.y -= 34 * dt; p.x += p.vx * dt; p.s += dt * 9; if (p.life <= 0) K.steam.splice(i, 1); }
-  for (let i = K.parts.length - 1; i >= 0; i--) { const p = K.parts[i]; p.life -= dt; p.vy += 620 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.life <= 0) K.parts.splice(i, 1); }
-  for (let i = K.says.length - 1; i >= 0; i--) { const s = K.says[i]; s.life -= dt; s.y -= 22 * dt; if (s.life <= 0) K.says.splice(i, 1); }
-  const follow = b && b.done && b.x < VW, mx = follow ? b.x : L.tx + 240 + Math.sin(G.time * .9) * 14, my = follow ? L.bowlY - 96 : L.ty + 70 + Math.sin(G.time * 2.1) * 10;
-  moth.x = lerp(moth.x, mx, 1 - Math.exp(-dt * 3)); moth.y = lerp(moth.y, my, 1 - Math.exp(-dt * 3));
-}
-function nextNeeded() {
-  const b = K.bowl, o = K.order; if (!b || !o || b.done || b.wrong || b.missed) return -1;
-  if (!b.base) return ST.findIndex(s => s.id === o.base);
-  const t = TOPS.find(t => (b.tops[t] || 0) < (o.tops[t] || 0)); return t ? ST.findIndex(s => s.id === t) : -1;
-}
-function tag(g, text, x, y, col = INK, a = 1, fs = 14) {
-  g.font = `700 ${fs}px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const w = g.measureText(text).width + 18; g.globalAlpha = a;
-  g.fillStyle = 'rgba(40,22,12,.25)'; rr(g, x - w / 2 + 1.5, y - 10, w, 23, 11.5); g.fill();
-  g.fillStyle = PAPER; rr(g, x - w / 2, y - 12, w, 23, 11.5); g.fill(); g.fillStyle = col; g.fillText(text, x, y + .5); g.globalAlpha = 1;
-}
-function frame(dt) {
-  if (!L || !SPR) return;
-  if (!R3 && !touched && !K.held && $('kwin').hidden && G.room3 && G.room3.ready('kitchen')) { G.scenes.kitchen.leave(); G.scenes.kitchen.enter(); return; }
-  update(dt); if (R3) { frame3(dt); return; }
-  const t = G.time, g = cx; g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  g.drawImage(SPR.back, 0, 0, VW, L.backH);
-  g.drawImage(SPR.counter, 0, L.beltY, VW, L.beltH + L.stH);
-  /* the runner's weave slides along with the bowl */
-  g.fillStyle = 'rgba(201,70,59,.6)'; const ry = L.beltY + 129;
-  for (let x = wrap(K.runner, 46) - 46; x < VW + 46; x += 46) { g.beginPath(); g.moveTo(x, ry - 6); g.lineTo(x + 6, ry); g.lineTo(x, ry + 6); g.lineTo(x - 6, ry); g.fill(); }
-  /* the bell at the pass */
-  g.save(); g.translate(VW - 44, L.beltY + 94); g.fillStyle = 'rgba(60,35,20,.24)'; ell(g, 2, 2, 30, 6); g.fill(); g.fillStyle = '#6e4628'; rr(g, -28, -6, 56, 8, 3); g.fill();
-  g.rotate(Math.sin(t * 38) * .16 * K.bell); let gr = g.createLinearGradient(-24, 0, 24, 0); gr.addColorStop(0, '#f6d27a'); gr.addColorStop(.5, '#d9a03c'); gr.addColorStop(1, '#a8742a'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, -6, 24, 22, 0, Math.PI, 0); g.fill();
-  g.fillStyle = '#a8742a'; g.fillRect(-2.5, -36, 5, 9); g.beginPath(); g.arc(0, -37, 4.5, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; ell(g, -10, -17, 4, 8); g.fill(); g.restore();
-  drawTicket(g);
-  if (K.bowl) drawBowl(g, K.bowl, K.bowl.x, L.bowlY);
-  /* flames, steam, labels */
-  for (const c of [L.cells[0], L.cells[1]]) for (let k = 0; k < 9; k++) { const fx = c.x + (k - 4) * 10, fy = c.y + 49 - (1 - Math.pow((k - 4) / 4, 2)) * -4, fh = 7 + 3 * Math.sin(t * 15 + k * 2.1 + c.x) * (G.RM ? 0 : 1); g.fillStyle = 'rgba(104,170,255,.9)'; g.beginPath(); g.moveTo(fx - 3.4, fy); g.quadraticCurveTo(fx, fy - fh * 2, fx + 3.4, fy); g.fill(); g.fillStyle = 'rgba(222,242,255,.9)'; g.beginPath(); g.moveTo(fx - 1.5, fy); g.quadraticCurveTo(fx, fy - fh, fx + 1.5, fy); g.fill(); }
-  for (const p of K.steam) { g.fillStyle = `rgba(255,252,244,${p.life * .16})`; g.beginPath(); g.arc(p.x, p.y, p.s, 0, TAU); g.fill(); }
-  const want = K.state === 'play' && K.n < 2 ? nextNeeded() : -1;
-  L.cells.forEach((c, i) => {
-    if (i === want) { const pu = .5 + .5 * Math.sin(t * 5); g.strokeStyle = `rgba(255,236,170,${.55 + .4 * pu})`; g.lineWidth = 4; ell(g, c.x, c.y + 4, 66 + pu * 5, 50 + pu * 4); g.stroke(); }
-    tag(g, ST[i].label, c.x, c.y + L.ch * .44 - 6, INK, K.held && K.held.from === i ? .6 : 1, L.wide ? 14 : 13.5);
-  });
-  if (K.state === 'play' && !K.acted && K.bowl && K.bowl.x > 40) tag(g, 'Drag the ladle to the bowl', clamp(L.cells[0].x + 30, 110, VW - 110), L.cells[0].y - 84, INK, 1, 14);
-  for (const p of K.parts) { g.fillStyle = p.c; g.globalAlpha = Math.min(1, p.life * 2.5); g.beginPath(); g.arc(p.x, p.y, p.s, 0, TAU); g.fill(); } g.globalAlpha = 1;
-  if (K.held) drawHeld(g, K.held);
-  for (const s of K.says) tag(g, s.text, s.x, s.y, s.col, Math.min(1, s.life * 2), 15);
-  /* the moth, and lamplight over the counter */
-  g.globalCompositeOperation = 'lighter'; glow(g, moth.x, moth.y, 50, '255,214,130', .45 + .1 * Math.sin(t * 6));
-  glow(g, VW / 2, L.beltY - 30, Math.max(520, VW * .6), '255,186,104', .13); g.globalCompositeOperation = 'source-over';
-  { const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(moth.x + d * (2 + 4.5 * f), moth.y - 2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(moth.x + d * (1.5 + 3 * f), moth.y + 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, moth.x, moth.y, 2.2, 4.6); g.fill(); }
-  G.paper(g, .42);
+  my.fly = my.fly.filter(f => { f.u += dt * (G.RM ? 20 : 3); if (f.u < 1) return true; add(my, f.id); return false; });
+  for (const p of my.bits) { p.life -= dt; p.vy += 1000 * dt; p.x += p.vx * dt; p.y += p.vy * dt; } my.bits = my.bits.filter(p => p.life > 0); for (const s of my.says) { s.life -= dt; s.y -= 34 * dt; } my.says = my.says.filter(s => s.life > 0);
+  const c = b && b.base && b.x < W / 2; my.lp.pot.set(.035); my.lp.hiss.set(c ? .02 : .008);
 }
 
-/* ------------------------------------------------------------------ the same kitchen as a stage set (rooms3d.js)
-   The model is the kitchen, and everything the cook handles is a thing of its own in it. This lays the worktop out (a row on a wide screen,
-   two rows on a tall one), rides the bowl along the runner, paints what is in the bowl onto its surface, hangs the ticket (painted as ever),
-   and lets each station be dragged to the bowl, or tapped. */
-let R3 = null, touched = false, TK = null;
-const RUN_Y = 11.3, RUN_Z = -13.2, WORK_Y = 8.4;
-function place3() {
-  const R = R3, my = R.my, N = R.named, tall = G.H > G.W * 1.05;
-  const lay = my.lay = tall ? { tall, hx: 12.5, st: { regular: [-10, -4.1], spicy: [0, -4.1], scallion: [10.2, -4.3], cheese: [-10, 4.7], cream: [0, 4.7], chilli: [10.2, 4.7] }, hob: [-5, -3.6], win: 7.4, tick: 'ticket_p' }
-    : { tall, hx: 27, st: { regular: [-25, 1], spicy: [-15, 1], scallion: [-5, 1.5], cheese: [5, 1.5], cream: [15, 1.5], chilli: [25, 1.5] }, hob: [-20, 1.5], win: 0, tick: 'ticket_l' };
-  N.hob.position.set(lay.hob[0], WORK_Y, lay.hob[1]); N.hatch_l.position.x = -lay.hx; N.hatch_r.position.x = lay.hx; N.bell.position.x = lay.hx + 3.4; N.window.position.x = lay.win; if (N.beam_front) N.beam_front.visible = !tall;
-  for (const k of ['regular', 'spicy']) N['pot_' + k].position.set(lay.st[k][0], WORK_Y + .92, lay.st[k][1]);
-  for (const k of ['scallion', 'cheese', 'chilli']) N['st_' + k].position.set(lay.st[k][0], WORK_Y, lay.st[k][1]);
-  const dy = { regular: 5, spicy: 5, scallion: 3.4, cheese: 3.4, cream: 0, chilli: 4 };
-  for (const id in my.prop) { const p = my.prop[id]; p.rest.set(lay.st[id][0], WORK_Y + dy[id], lay.st[id][1]); p.pos.copy(p.rest); p.o.position.copy(p.rest); const back = tall && lay.st[id][1] < 0, tg = my.tag[id].mesh; if (back) tg.position.set(lay.st[id][0], WORK_Y + 7.4, lay.st[id][1] - 2.4); else tg.position.set(lay.st[id][0], WORK_Y + .1, lay.st[id][1] + (!tall && (id === 'regular' || id === 'spicy') ? 6.2 : 4.5)); tg.rotation.x = tall ? -1.05 : -.66; }
-  { const q = clamp(S * G.DPR, 1, 3); TK.width = Math.ceil(214 * q); TK.height = Math.ceil(300 * q); TK.style.width = 214 * S + 'px'; TK.style.height = 300 * S + 'px'; TK.style.left = (L.tx - 8) * S + 'px'; TK.style.top = (L.ty - 10) * S + 'px'; TK.style.zIndex = getComputedStyle($('khud')).zIndex; my.tq = q; }
-  if (tall) R.focus([0, 10.4, -8.6], .5, 0, .52); else R.focus([0, 15.4, -6], 1, 0); R.snap(); my.carry = null;
+/* ------------------------------------------------------------------ what it is all made of */
+function strands(r, rx, ry, l0, n) { const a = []; for (let i = 0; i < n; i++) { const t0 = r() * TAU, d = Math.sqrt(r()) * .78; let x = cos(t0) * d * rx, y = sin(t0) * d * ry, h = r() * TAU, s = `M${x.toFixed(1)} ${y.toFixed(1)}`; for (let k = 0; k < 5; k++) { const w = h + (k % 2 ? 1 : -1) * 1.050, cx = x + cos(w) * l0 * .8, cy = y + sin(w) * l0 * .4; x += cos(h) * l0; y += sin(h) * l0 * .44; s += ` Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`; h += (r() - .5) * .9; } a.push(P(s)); } return a; }
+const tangle = (g, l, kind, w) => { const c = BROTH[kind]; for (const p of l) { line(g, p, w + 3.200, c[4]); line(g, p, w, c[2]); g.save(); g.translate(-.8, -w * .2); line(g, p, w * .34, c[3]); g.restore(); } };
+function broth(g, kind, rx, ry) { const c = BROTH[kind], q = g.createRadialGradient(-rx * .2, -ry * .3, 2, 0, 0, rx); q.addColorStop(0, c[0]); q.addColorStop(1, c[1]); g.fillStyle = q; g.fillRect(-rx - 2, -ry - 2, rx * 2 + 4, ry * 2 + 4); if (kind === 'spicy') { const r = R(9); for (let i = 0; i < 12; i++) { const a = r() * TAU, d = r() * .9; fill(g, el(cos(a) * d * rx, sin(a) * d * ry, 3 + r() * 6, 2 + r() * 2.500), 'rgba(190,30,14,.55)'); } } }
+const onion = (g, x, y, s, a = 0) => { g.save(); g.translate(x, y); g.rotate(a); const p = el(0, 0, s, s * .68); fill(g, p, '#eaf7c4'); line(g, p, s * .72, '#2f6a28'); line(g, p, s * .4, '#7cc04a'); line(g, el(-s * .1, -s * .1, s, s * .68, 3.400, 5.200), s * .16, '#fff'); g.restore(); };
+const shred = (g, x, y, a, l) => { g.save(); g.translate(x, y); g.rotate(a); const p = P(`M${-l} 2 Q0 ${-l * .5} ${l} 1`); line(g, p, 7.500, '#a8641c'); line(g, p, 4.800, '#ffd23f'); g.translate(0, -1); line(g, p, 1.600, '#fff4b8'); g.restore(); };
+function topping(b, id) {
+  const r = R((b.seed + b.items.length * 7919) >>> 0), at = () => { const a = r() * TAU, d = Math.sqrt(r()) * .84; return [cos(a) * d * 70, sin(a) * d * 22]; };
+  if (id === 'scallion') b.items.push({ t: id, l: Array.from({ length: 10 }, () => [...at(), 6 + r() * 3, r() * 3]) }); else if (id === 'cheese') b.items.push({ t: id, l: Array.from({ length: 13 }, () => [...at(), (r() - .5) * 2, 9 + r() * 6]) });
+  else if (id === 'cream') { const h = r() * TAU; b.items.push({ t: id, p: P('M' + Array.from({ length: 34 }, (_, i) => { const k = i / 33, a = h + k * TAU * 2.200; return `${(cos(a) * (8 + k * 52)).toFixed(1)} ${(sin(a) * (3 + k * 17)).toFixed(1)}`; }).join('L')) }); }
+  else b.items.push({ t: id, l: Array.from({ length: 13 }, () => [...at(), 3 + r() * 4]), f: Array.from({ length: 12 }, at) });
 }
-function set3() {
-  const R = R3, my = R.my, T3 = R.T3, N = R.named;
-  R.tap = name => { if (my.prop[name]) { touched = true; auto3(name); } else if (name === 'cake' || name === 'sachet' || name === 'water') tone(name === 'water' ? 880 : 520, .08, 'triangle', .04); };
-  if (my.made) { place3(); my.soup.key = '?'; return; } my.made = true; my.prop = {}; my.tag = {}; my.bx = 0;
-  /* a pinch of scallions, a pinch of cheese: only seen on the way to the bowl */
-  const pinch = kind => { const grp = new T3.Group(), r = G.R(kind === 'scallion' ? 31 : 37);
-    for (let i = 0; i < 9; i++) { const m = kind === 'scallion' ? new T3.Mesh(new T3.TorusGeometry(.34, .11, 6, 12), R.paint(i % 3 ? 'plain_4f8f38' : 'plain_8fc46a')) : new T3.Mesh(new T3.BoxGeometry(1.2, .15, .15), R.paint(i % 3 ? 'plain_ffeaa4' : 'plain_e2b54c'));
-      m.position.set((r() - .5) * 1.9, (r() - .5) * .8, (r() - .5) * 1.5); m.rotation.set(r() * 3, r() * 3, r() * 3); m.castShadow = true; grp.add(m); } grp.visible = false; R.root.add(grp); return grp; };
-  const mk = (id, o, extra) => { my.prop[id] = Object.assign({ id, o, rest: new T3.Vector3(), pos: new T3.Vector3(), tip: 0 }, extra); };
-  mk('regular', N.ladle_regular, { scoop: N.scoop_regular }); mk('spicy', N.ladle_spicy, { scoop: N.scoop_spicy }); mk('scallion', pinch('scallion'), { hide: true }); mk('cheese', pinch('cheese'), { hide: true }); mk('cream', N.st_cream, { lean: .95 }); mk('chilli', N.spoon, { lean: -.5 });
-  N.scoop_regular.visible = N.scoop_spicy.visible = false;
-  /* each station can be dragged from (the pointer is followed on a level a little over the bowl), or tapped */
-  const hots = { regular: N.pot_regular, spicy: N.pot_spicy, scallion: N.st_scallion, cheese: N.st_cheese, cream: N.st_cream, chilli: N.st_chilli };
-  for (const id in hots) R.hot(hots[id], { name: id, tip: ST.find(q => q.id === id).label, pad: 1.15, drag: { y: RUN_Y + 5,
-    start: (h, p, e) => { if (K.state !== 'play' || !p || my.carry) return; touched = true; my.carry = { id, p: p.clone(), drag: true, lift: e && e.pointerType !== 'mouse' ? 3.2 : 0 }; my.carry.p.z -= my.carry.lift; sfx.pick(); },
-    move: (h, p) => { const c = my.carry; if (c && c.drag && c.id === id) { c.p.copy(p); c.p.z -= c.lift; c.moved = true; } },
-    end: () => { const c = my.carry; if (!c || !c.drag || c.id !== id) return; my.carry = null; if (c.moved && K.bowl && Math.abs(c.p.x - my.bx) < 6.5 && Math.abs(c.p.z - RUN_Z) < 7.5) drop3(id); } } });
-  /* a paper tag in front of each station */
-  for (const q of ST) my.tag[q.id] = R.actor({ at: [0, 0, 0], w: 7.4, h: 1.9, cw: 296, ch: 76, shadow: false, turn: 0, draw: g => { g.scale(2, 2); tag(g, q.label, 74, 19, INK, my.carry && my.carry.id === q.id ? .6 : 1, 15); } });
-  /* the ticket on its peg, the surface of the bowl, a ring round what the first two orders need next */
-  if (!TK) { TK = document.createElement('canvas'); TK.setAttribute('aria-hidden', 'true'); TK.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none'; $('kui').insertBefore(TK, $('kui').firstChild); }
-  { const c = document.createElement('canvas'); c.width = c.height = 256; const tex = new T3.CanvasTexture(c); tex.encoding = T3.sRGBEncoding; const disc = new T3.Mesh(new T3.CircleGeometry(3.46, 40).rotateX(-Math.PI / 2), new T3.MeshStandardMaterial({ map: tex, roughness: .5, transparent: true })); disc.position.y = 2.72; disc.receiveShadow = true; disc.visible = false; N.bowl.add(disc); my.soup = { c, g: c.getContext('2d'), tex, disc, key: '' }; }
-  my.ring = new T3.Mesh(new T3.RingGeometry(4.5, 4.86, 48).rotateX(-Math.PI / 2), new T3.MeshBasicMaterial({ color: 0xffecaa, transparent: true, opacity: .8, depthWrite: false, toneMapped: false })); my.ring.renderOrder = 4; R.root.add(my.ring);
-  my.moth = new T3.Vector3(-12, 26, -10); my.hintT = 1.2;
-  place3();
+function inside(g, b) {                                                                                  /* everything in a bowl: 0, 0 is the middle of the broth */
+  broth(g, b.base, 88, 32); tangle(g, b.noodles, b.base, 6.500);
+  for (const it of b.items) if (it.t === 'scallion') for (const q of it.l) onion(g, ...q); else if (it.t === 'cheese') for (const q of it.l) shred(g, ...q); else if (it.t === 'cream') { line(g, it.p, 12, '#c89a6a'); line(g, it.p, 8.500, '#fffaf0'); g.save(); g.translate(-1, -2); line(g, it.p, 2.600, '#fff'); g.restore(); } else { fill(g, el(0, 0, 74, 25), 'rgba(224,50,20,.2)'); for (const [x, y, s] of it.l) { const p = el(x, y, s * 1.500, s); fill(g, p, '#e0342a'); line(g, p, 1.500, '#7a1410'); fill(g, el(x - s * .5, y - s * .3, s * .5, s * .28), '#ffd0a0'); } for (const [x, y] of it.f) line(g, P(`M${x} ${y} l3 1.500`), 3, '#7a1410'); }
 }
-function soup3(b) {
-  const s = R3.my.soup, key = b.base ? b.base + ':' + b.seed + ':' + b.items.length : ''; if (s.key === key) return; s.key = key; s.disc.visible = !!b.base; if (!b.base) return;
-  const g = s.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 256, 256); g.translate(128, 128); g.scale(126 / 66, 126 / 30); g.translate(0, -5); g.beginPath(); g.ellipse(0, 5, 66, 30, 0, 0, TAU); g.clip(); fillBowl(g, b); s.tex.needsUpdate = true;
+function china(g) {                                                                                      /* the bowl, empty; its rim is round 0, 0 */
+  shade(g, 6, 96, 96); const foot = P('M-42 84 L-38 100 H38 L42 84 Z'); fill(g, foot, '#e8dccb'); line(g, foot, 3); const b = P('M-104 0 C-104 52 -74 90 -44 94 H44 C74 90 104 52 104 0 Z'); gouache(g, b, '#fffaf0', 5, { box: [-104, 0, 104, 94], n: 12 }); g.save(); g.clip(b); fill(g, P('M50 0 H110 V100 H10 Q70 70 50 0 Z'), 'rgba(120,110,170,.2)');
+  line(g, P('M-104 20 Q0 74 104 20'), 6, '#2f62a8'); line(g, P('M-100 32 Q0 84 100 32'), 2, '#2f62a8'); for (let i = -3; i <= 3; i++) { const x = i * 25, y = 72 - abs(i) ** 2 * 3.200; for (const a of [0, 1.256, 2.513, 3.770, 5.026]) dot(g, x + cos(a) * 5, y + sin(a) * 4.500, 3.300, '#2f62a8'); dot(g, x, y, 2.200, '#ffd23f'); } g.restore(); line(g, b, 4);
+  const rim = el(0, 0, 104, 40); fill(g, rim, '#fffdf6'); line(g, rim, 4); line(g, el(0, 1, 98, 36), 2.200, '#2f62a8'); const w = el(0, 4, 92, 33); g.save(); const q = g.createLinearGradient(0, -30, 0, 38); q.addColorStop(0, '#cbbba8'); q.addColorStop(1, '#fbf0de'); fill(g, w, q); g.restore(); line(g, w, 1.600, 'rgba(90,50,60,.5)');
 }
-function auto3(id) { const my = R3.my; if (K.state !== 'play' || !K.bowl || my.carry || !my.prop[id]) return; my.carry = { id, auto: 0, p: my.prop[id].pos.clone() }; sfx.pick(); }
-function drop3(id) {
-  const R = R3, my = R.my, b = K.bowl, had = b && { base: b.base, n: b.items.length }; add(id); my.prop[id].tip = 1;
-  if (b && !G.RM && (b.base !== had.base || b.items.length !== had.n)) R.fx.burst(id === 'regular' || id === 'spicy' ? 'steam' : 'crumb', R.world([my.bx, RUN_Y + 3.6, RUN_Z]), id === 'regular' || id === 'spicy' ? 8 : 10, .5);
-  if (b && b.done && !G.RM) R.fx.burst('spark', R.named.bell.getWorldPosition(new R.T3.Vector3()), 14, .6);
+function drawBowl(g, my, b, y) {
+  const k = my.L.bk * (1 + .07 * b.pop); g.save(); g.translate(b.x, y); g.scale(k, k); if (b.wrong) g.rotate(sin(on2(b.wt) * 34) * .06 * max(0, 1 - b.wt * 1.600)); const s = my.sheet('china', 260, 170, g => { g.translate(0, -28); china(g); }, k); g.drawImage(s, -130, -57, 260, 170);
+  if (b.base) { const w = el(0, 6, 88, 30); g.save(); g.clip(w); g.translate(0, 6); inside(g, b); g.restore(); line(g, w, 2.600, 'rgba(120,50,20,.7)'); } g.restore();
 }
-function frame3(dt) {
-  const R = R3, my = R.my, N = R.named, t = G.time, b = K.bowl, lay = my.lay, k = 1 - Math.exp(-dt * 20);
-  /* the bowl on the runner, out of one hatch and into the other */
-  if (b) { my.bx = -lay.hx - 5 + (b.x + 110) / (VW + 86) * (2 * lay.hx + 2.5); N.bowl.visible = true; N.bowl.position.set(my.bx, RUN_Y, RUN_Z); N.bowl.scale.setScalar(1 + .07 * b.pop); N.bowl.rotation.y = b.wrong ? Math.sin(b.wt * 34) * .1 * Math.max(0, 1 - b.wt * 1.6) : 0; soup3(b); } else N.bowl.visible = false;
-  /* whatever is being carried goes where the hand is; the rest sit where they live */
-  const c = my.carry; if (c && c.auto != null) { c.auto += dt; c.p.set(my.bx, RUN_Y + 5, RUN_Z + .8); if (c.auto > .34) { my.carry = null; drop3(c.id); } }
-  for (const id in my.prop) { const p = my.prop[id], on = my.carry && my.carry.id === id; p.tip = Math.max(0, p.tip - dt * 2.6); p.pos.lerp(on ? my.carry.p : p.rest, on && my.carry.drag ? 1 - Math.exp(-dt * 34) : k * .6); p.o.position.copy(p.pos);
-    const away = p.pos.distanceTo(p.rest) > .6; if (p.hide) p.o.visible = away; if (p.scoop) { p.scoop.visible = away && on && p.tip < .2; p.scoop.position.copy(p.pos); }
-    p.o.rotation.z = (p.lean || -.7) * Math.sin(Math.min(1, p.tip * 1.6) * Math.PI * .5) + (on && !p.hide ? (p.lean ? Math.sign(p.lean) * .12 : -.1) : 0); }
-  N.bell.rotation.z = Math.sin(t * 38) * .2 * K.bell;
-  /* the first two orders show what is needed next; and until something has been done, how */
-  { const want = K.state === 'play' && K.n < 2 ? nextNeeded() : -1, pu = .5 + .5 * Math.sin(t * 5); my.ring.visible = want >= 0; if (want >= 0) { const q = lay.st[ST[want].id]; my.ring.position.set(q[0], WORK_Y + .12, q[1]); my.ring.scale.setScalar(1 + .06 * pu); my.ring.material.opacity = .5 + .4 * pu; }
-    if (K.state === 'play' && !K.acted && b && b.x > 40) { my.hintT -= dt; if (my.hintT <= 0) { my.hintT = 3.4; R.say(lay.tall ? R.world([0, WORK_Y + 6, lay.st.regular[1]]) : N.pot_regular, 'Drag the ladle to the bowl', 2.6); } } }
-  { const g = TK.getContext('2d'); g.setTransform(my.tq, 0, 0, my.tq, 0, 0); g.clearRect(0, 0, 214, 300); if (K.state !== 'intro') drawTicket(g, 8, 10); }
-  { const at = R.at(lay.tick), follow = b && b.done; const v = my.v || (my.v = new R.T3.Vector3()); if (follow) v.set(my.bx, RUN_Y + 8, RUN_Z + 1); else v.set(at.x + 8.5 + Math.sin(t * .9) * .8, at.y - 4 + Math.sin(t * 2.1) * .5, at.z + 2.4); my.moth.lerp(v, 1 - Math.exp(-dt * 3)); N.moth.position.copy(my.moth); }
-  R.frame(dt);
-}
-
-/* ------------------------------------------------------------------ input and wiring */
-const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S]; };
-cv.addEventListener('pointerdown', e => {
-  if (!active || R3 || K.state !== 'play') return; touched = true;
-  const [x, y] = pt(e), i = L.cells.findIndex(c => Math.abs(x - c.x) < c.w / 2 && Math.abs(y - (c.y + 8)) < c.h / 2); if (i < 0) return;
-  K.held = { id: ST[i].id, x, y, lift: e.pointerType === 'mouse' ? 6 : 54, from: i }; sfx.pick();
-  try { cv.setPointerCapture(e.pointerId); } catch (_) { /* fine without capture */ }
-  e.preventDefault();
-});
-cv.addEventListener('pointermove', e => { if (active && K.held) [K.held.x, K.held.y] = pt(e); });
-cv.addEventListener('pointerup', () => {
-  if (!active || !K.held) return; const h = K.held, b = K.bowl; K.held = null;
-  if (b && Math.abs(h.x - b.x) < 108 && Math.abs(h.y - h.lift - (L.bowlY + 10)) < 88) add(h.id);
-});
-cv.addEventListener('pointercancel', () => { K.held = null; });
-addEventListener('keydown', e => { if (!active || K.state !== 'play' || e.metaKey || e.ctrlKey) return; const i = '123456'.indexOf(e.key); if (i >= 0) { touched = true; if (R3) auto3(ST[i].id); else add(ST[i].id); } });
-$('kstart').addEventListener('click', () => { K.state = 'play'; $('kintro').hidden = true; tone(660, .08, 'sine', .05); });
-$('kleave').addEventListener('click', () => G.go('map'));
-$('kback').addEventListener('click', () => { $('kwin').hidden = true; K.endless = true; K.state = 'play'; hud(); G.go('map'); });
-$('kmore').addEventListener('click', () => { $('kwin').hidden = true; K.endless = true; K.state = 'play'; hud(); });
-const soundLabel = () => { $('ksound').textContent = G.sound ? 'Sound on' : 'Sound off'; $('ksound').setAttribute('aria-pressed', G.sound); };
-$('ksound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); });
-
-G.scenes.kitchen = {
-  frame, resize: layout,
-  enter() {
-    active = true; touched = false; $('kui').hidden = false; R3 = G.room3 ? G.room3.open('kitchen', 'The kitchen on Maggi night, from the cook\'s side of the counter. Bowls ride the runner along the pass. The two pots, the scallions, the cheese, the cream and the chilli oil can be dragged to the bowl, or tapped.') : null; layout(); if (R3) set3(); if (TK) TK.hidden = !R3;
-    if (!K.order) { K.order = makeOrder(0); K.bowl = newBowl(); }
-    $('kintro').hidden = K.state !== 'intro'; $('kwin').hidden = K.state !== 'won'; hud(); announce(); soundLabel();
-    if (document.fonts && document.fonts.load) { document.fonts.load(`700 14px Nunito`); document.fonts.load(`italic 600 21px Fraunces`); }
+const LADLE = g => { const h = P('M22 -14 Q46 -52 70 -104'); line(g, h, 14); line(g, h, 8.500, '#c4cad6'); g.save(); g.translate(-1.500, -1); line(g, h, 2.600, '#fff'); g.restore(); const k = P('M70 -104 q2 -18 16 -14 q10 8 -2 18'); line(g, k, 9); line(g, k, 4.500, '#c4cad6'); };
+/* a station: 0, 0 is the middle of what is in it */
+const STATION = {
+  pot(g, kind) {
+    const c = kind === 'regular' ? ['#4f8fc0', '#7fb8dc', '#2f5f8c'] : ['#e0483c', '#ff8a6a', '#9c2430']; shade(g, 4, 66, 84); for (const d of [-1, 1]) { const h = P(`M${d * 66} 6 q${d * 26} -8 ${d * 27} 10 q${d * -2} 16 ${d * -26} 10`); line(g, h, 14); line(g, h, 7.500, c[2]); }
+    const b = P('M-72 0 L-66 48 Q-64 62 -46 66 Q0 76 46 66 Q64 62 66 48 L72 0 Z'); gouache(g, b, c[0], kind.length, { box: [-72, 0, 72, 72], n: 14, up: 1 }); g.save(); g.clip(b); line(g, P('M-52 6 Q-54 40 -44 58'), 11, c[1]); fill(g, P('M34 0 H80 V80 H20 Q46 50 34 0 Z'), 'rgba(40,10,60,.26)'); line(g, P('M-72 24 Q0 50 72 24'), 3, 'rgba(255,255,255,.7)'); const r = R(4); for (let i = 0; i < 16; i++) dot(g, -60 + r() * 120, 14 + r() * 50, 1.500, 'rgba(255,255,255,.75)'); g.restore(); line(g, b, 4);
+    const rim = el(0, 0, 74, 29); fill(g, rim, '#fff6e6'); line(g, rim, 4); const w = el(0, 2, 65, 23); fill(g, w, '#5a2c2c'); g.save(); g.clip(w); g.translate(0, 5); broth(g, kind, 65, 22); tangle(g, strands(R(kind.length + 3), 54, 17, 15, 15), kind, 5.500); if (kind === 'spicy') { for (const q of [[-30, -4, .3, 8], [10, 6, -.4, 9], [28, -7, .8, 8], [-8, -9, 0, 7]]) shred(g, ...q); } else for (const q of [[-26, -5, 5, 0], [18, 5, 5, 1], [30, -6, 4.500, 2], [-4, 9, 4.500, 0]]) onion(g, ...q); g.restore(); line(g, w, 2.600);
   },
-  leave() { active = false; K.held = null; $('kui').hidden = true; if (R3) { R3.my.carry = null; R3.close(); R3 = null; } if (TK) TK.hidden = true; },
-  debug: { K, add, start() { $('kstart').click(); }, get R3() { return R3; }, auto: id => auto3(id) }
+  scallion(g) { shade(g, 4, 58, 70); const b = P('M-66 0 C-64 34 -42 54 -24 56 H24 C42 54 64 34 66 0 Z'); gouache(g, b, '#c98a4c', 6, { box: [-66, 0, 66, 56], n: 14 }); g.save(); g.clip(b); for (const y of [14, 28, 42]) line(g, P(`M-66 ${y} Q0 ${y + 14} 66 ${y}`), 2.200, 'rgba(110,50,20,.45)'); fill(g, P('M34 0 H70 V60 H14 Q46 40 34 0 Z'), 'rgba(80,20,30,.24)'); g.restore(); line(g, b, 4); const o = el(0, 0, 66, 25); fill(g, o, '#e8b478'); line(g, o, 4); fill(g, el(0, 2, 56, 19), '#6a3a24'); const r = R(5), l = []; for (let i = 0; i < 54; i++) { const a = r() * TAU, d = Math.sqrt(r()); l.push([cos(a) * d * 48, sin(a) * d * 14 - (1 - d) * 20, 6.500 + r() * 2.500, r() * 3]); } l.sort((a, b) => a[1] - b[1]).forEach(q => onion(g, ...q)); },
+  cheese(g) { shade(g, 4, 58, 70); const b = P('M-66 0 C-64 34 -42 54 -24 56 H24 C42 54 64 34 66 0 Z'); gouache(g, b, '#ffb0c8', 8, { box: [-66, 0, 66, 56], n: 14 }); g.save(); g.clip(b); for (let i = -3; i < 4; i++) { const x = i * 20, y = 34 - i * i * 2; fill(g, star(x, y, 7), '#fff'); } fill(g, P('M34 0 H70 V60 H14 Q46 40 34 0 Z'), 'rgba(110,20,80,.18)'); g.restore(); line(g, b, 4); const o = el(0, 0, 66, 25); fill(g, o, '#ffe0ea'); line(g, o, 4); fill(g, el(0, 2, 56, 19), '#a83a5c'); const r = R(12), l = []; for (let i = 0; i < 46; i++) { const a = r() * TAU, d = Math.sqrt(r()); l.push([cos(a) * d * 44, sin(a) * d * 12 - (1 - d) * 24, (r() - .5) * 2.200, 10 + r() * 6]); } l.sort((a, b) => a[1] - b[1]).forEach(q => shred(g, ...q)); },
+  cream(g) { const h = P('M30 -26 C74 -34 74 34 28 30'); line(g, h, 17); line(g, h, 9, '#fff2dc'); const b = P('M-30 -44 L-52 -54 L-37 -26 C-54 10 -46 48 -28 58 H28 C46 48 50 10 32 -44 Z'); shade(g, 4, 60, 58); gouache(g, b, '#fffaf0', 7, { box: [-54, -54, 48, 58], n: 14 }); g.save(); g.clip(b); fill(g, P('M14 -50 H60 V70 H4 Q34 20 14 -50 Z'), 'rgba(120,110,170,.2)'); line(g, P('M-50 6 Q0 20 48 6'), 5, '#2f62a8'); line(g, P('M-50 15 Q0 29 48 15'), 2, '#2f62a8'); for (const [x, y] of [[-20, 38], [4, 42], [26, 37]]) for (const a of [0, 1.256, 2.513, 3.770, 5.026]) dot(g, x + cos(a) * 5, y + sin(a) * 5, 3, '#2f62a8'); g.restore(); line(g, b, 4); const o = P('M-52 -54 Q-36 -58 -28 -52 Q4 -60 32 -44 Q4 -30 -36 -36 Z'); fill(g, o, '#fff'); line(g, o, 3.400); },
+  chilli(g) { shade(g, 4, 60, 52); const b = rr(-38, -30, 76, 90, 16), oil = rr(-32, -8, 64, 62, 12); fill(g, b, 'rgba(230,244,250,.8)'); const q = g.createLinearGradient(0, -8, 0, 56); q.addColorStop(0, '#ff5a30'); q.addColorStop(.6, '#cf2a1e'); q.addColorStop(1, '#7a1410'); fill(g, oil, q); g.save(); g.clip(oil); const r = R(7); for (let i = 0; i < 46; i++) { const x = -30 + r() * 60, y = 16 + r() * 38; line(g, P(`M${x} ${y} l${r() * 5} ${r() * 3}`), 2.600, ['#5c120a', '#ffb05a', '#ffe0a0'][i % 3]); } fill(g, el(0, -8, 32, 7), '#ff8a50'); g.restore(); line(g, oil, 2, 'rgba(110,20,20,.7)'); line(g, P('M-27 -18 V44'), 7, 'rgba(255,255,255,.75)'); line(g, b, 4); const l = rr(-40, -38, 80, 14, 6); fill(g, l, '#e8edf4'); line(g, l, 3.400); const t = rr(-20, 14, 42, 24, 4); fill(g, t, '#fff6e4'); line(g, t, 2.400); fill(g, P('M-10 30 q10 4 20 -12 q4 16 -8 18 q-10 2 -12 -6 Z'), '#e0342a'); }
 };
+const SPOON = g => { const h = P('M10 -12 L46 -92'); line(g, h, 11); line(g, h, 6, '#d8dde8'); const b = el(0, 0, 21, 13); fill(g, b, '#d8dde8'); line(g, b, 3.400); };
+function carried(g, id, tip) {                                                                           /* what is in the hand on its way over; tip: how far it is turned over */
+  if (id === 'regular' || id === 'spicy') { g.rotate(-.12 - tip * .9); LADLE(g); const b = P('M-34 0 C-32 26 -18 34 0 34 C18 34 32 26 34 0 Z'); fill(g, b, '#aab2c2'); line(g, b, 3.600); const o = el(0, 0, 34, 15); fill(g, o, '#e8edf4'); line(g, o, 3.400); const w = el(0, 0, 28, 11); g.save(); g.clip(w); broth(g, id, 28, 11); tangle(g, strands(R(3), 24, 8, 9, 7), id, 4.500); g.restore(); line(g, w, 1.800, 'rgba(100,40,20,.7)'); }
+  else if (id === 'scallion') { const r = R(31); for (let i = 0; i < 11; i++) onion(g, (r() - .5) * 56, (r() - .5) * 34, 7 + r() * 2, r() * 3); } else if (id === 'cheese') { const r = R(37); for (let i = 0; i < 13; i++) shred(g, (r() - .5) * 54, (r() - .5) * 32, (r() - .5) * 2.400, 11 + r() * 5); }
+  else if (id === 'cream') { g.rotate(-.7 - tip * .7); g.scale(.9, .9); STATION.cream(g); } else { g.rotate(-tip * .8); SPOON(g); fill(g, el(0, 0, 16, 9), '#e0342a'); fill(g, el(-5, -2, 5, 2.400), '#ffd0a0'); }
+}
+
+/* ------------------------------------------------------------------ the room. y = 0 is where the wall meets the counter */
+const WIN = [-330, -640, 660, 470];
+function street(g) {                                                                                     /* across the way, at dusk, in the snow */
+  const q = g.createLinearGradient(0, -640, 0, -170); q.addColorStop(0, '#3a4a8c'); q.addColorStop(.55, '#8a72b0'); q.addColorStop(1, '#f2a090'); g.fillStyle = q; g.fillRect(-340, -650, 680, 500); const r = R(4); for (let i = 0; i < 12; i++) { const x = -340 + r() * 680, y = -640 + r() * 300, s = 50 + r() * 90, v = g.createRadialGradient(x, y, s * .2, x, y, s); v.addColorStop(0, 'rgba(255,220,240,.2)'); v.addColorStop(1, 'rgba(255,220,240,0)'); g.fillStyle = v; g.fillRect(x - s, y - s, s * 2, s * 2); }
+  g.save(); g.translate(0, -166); g.scale(.46, .46); let x = -760; [[300, 3, '#b0483c', 3, 0], [276, 4, '#e2b27e', 5, ['#d8323c', '#2f6a5a']], [300, 3, '#a9574a', 7, 0], [270, 4, '#c98a80', 9, ['#2f7f78', '#7a2f4c']], [300, 3, '#8e4a3c', 10, 0]].forEach(([w, n, c, s, shop]) => { house(g, x, w, n, c, s, shop); x += w; }); fill(g, P('M-800 0 H800 V60 H-800 Z'), '#e8e0f0'); snowOn(g, -780, 4, 1560, 26); g.restore();
+}
+function jar(g, x, y, w, h, c, k) { const b = rr(x, y - h, w, h, 9), f = rr(x + 4, y - h * .74, w - 8, h * .74 - 4, 7); fill(g, b, 'rgba(236,246,250,.85)'); fill(g, f, c); g.save(); g.clip(f); const r = R(k); for (let i = 0; i < 22; i++) dot(g, x + r() * w, y - r() * h * .74, 2 + r() * 2.600, r() < .5 ? 'rgba(255,255,255,.4)' : 'rgba(90,30,40,.24)'); g.restore(); line(g, P(`M${x + 9} ${y - h + 12} V${y - 14}`), 4, 'rgba(255,255,255,.8)'); line(g, b, 3); const l = rr(x - 2, y - h - 12, w + 4, 15, 4); fill(g, l, '#d8905a'); line(g, l, 3); }
+const packs = (g, x, y, n) => { for (let i = 0; i < n; i++) { const a = rr(x + (i % 2) * 5, y - 20 - i * 19, 84, 20, 5); fill(g, a, '#ffd23f'); line(g, a, 2.800); const m = el(x + 42 + (i % 2) * 5, y - 10 - i * 19, 22, 7.500); fill(g, m, '#e0342a'); line(g, P(`M${x + 30 + (i % 2) * 5} ${y - 10 - i * 19} q6 -6 12 0 t12 0`), 2, '#fff'); } }, dishes = (g, x, y, n, c) => { for (let i = 0; i < n; i++) { const b = P(`M${x} ${y - 24 - i * 13} Q${x + 8} ${y - i * 13} ${x + 34} ${y - i * 13} Q${x + 60} ${y - i * 13} ${x + 68} ${y - 24 - i * 13} Z`); fill(g, b, c[i % c.length]); line(g, b, 2.800); } };
+const shelf = (g, x, y, w) => { fill(g, P(`M${x} ${y + 16} H${x + w} V${y + 30} H${x} Z`), 'rgba(90,20,50,.2)'); pbox(g, x - 10, y, w + 20, 17, '#a8623c', x + 900, { ink: 3.400 }); for (const a of [x + 26, x + w - 26]) { const b = P(`M${a - 6} ${y + 17} h12 q0 26 -12 34 Z`); fill(g, b, '#7a4028'); line(g, b, 2.600); } };
+function plant(g, x, y, c, k) { const r = R(k); for (let i = 0; i < 26; i++) { const a = -PI / 2 + (r() - .5) * 2.600, l = 26 + r() * 46, X = x + cos(a) * l, Y = y - 34 + sin(a) * l; line(g, P(`M${x} ${y - 32} Q${x + cos(a) * l * .3} ${Y + 10} ${X} ${Y}`), 2.200, '#2f6a45'); g.save(); g.translate(X, Y); g.rotate(a); const p = P('M-6 0 Q6 -12 19 0 Q6 12 -6 0 Z'); fill(g, p, ['#4f9a5a', '#7cc06a', '#3a7a4c'][i % 3]); line(g, p, 1.800); g.restore(); } const b = P(`M${x - 28} ${y - 40} H${x + 28} L${x + 20} ${y} H${x - 20} Z`); gouache(g, b, c, k, { box: [x - 28, y - 40, x + 28, y], n: 6 }); line(g, b, 3); const m = box(x - 32, y - 48, 64, 13, 1, k); fill(g, m, c); line(g, m, 3); }
+function room(g) {
+  /* plaster, warm; tiles behind the counter */
+  gouache(g, P('M-1000 -1000 H1000 V20 H-1000 Z'), '#ffc89a', 4, { box: [-1000, -1000, 1000, 0], n: 70 }); { const q = g.createRadialGradient(0, -420, 200, 0, -420, 1050); q.addColorStop(0, 'rgba(255,240,190,.6)'); q.addColorStop(1, 'rgba(214,90,120,.42)'); g.fillStyle = q; g.fillRect(-1000, -1000, 2000, 1020); }
+  const r = R(12); for (let j = 0; j < 4; j++) for (let i = -21; i < 21; i++) { const x = i * 48, y = -164 + j * 42, p = box(x + 2, y + 2, 44, 38, 2, i * 7 + j + 400), k = (i + j * 3) % 7 === 0; fill(g, p, k ? '#fff2dc' : ['#5fb0a4', '#7cc4b4', '#4f9c96'][floor(r() * 3)]); if (k) { for (const a of [0, PI / 2, PI, -PI / 2]) { g.save(); g.translate(x + 24, y + 21); g.rotate(a); fill(g, P('M0 -3 Q-7 -9 0 -16 Q7 -9 0 -3 Z'), '#e0457b'); g.restore(); } dot(g, x + 24, y + 21, 4, '#ffd23f'); } else line(g, P(`M${x + 8} ${y + 10} h${16 + r() * 12}`), 3, 'rgba(255,255,255,.45)'); line(g, p, 1.800, 'rgba(60,20,60,.5)'); } pbox(g, -1000, -178, 2000, 15, '#c87a4c', 9, { ink: 3.200, n: 20 });
+  /* the window, with half a pair of gingham curtains and herbs on the sill */
+  const [x, y, w, h] = WIN; pbox(g, x - 26, y - 26, w + 52, h + 48, '#b86a40', 11, { ink: 4.400, n: 18 }); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); street(g); g.restore(); line(g, box(x, y, w, h, 0), 4); for (const c of [-1, 1]) { const p = P(`M${c * 336} ${y - 6} H${c * 176} C${c * 196} ${y + 130} ${c * 262} ${y + 210} ${c * 304} ${y + 260} C${c * 292} ${y + 330} ${c * 300} ${y + 400} ${c * 294} ${y + h + 10} H${c * 350} Z`); fill(g, p, '#fff6ea'); g.save(); g.clip(p); for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(224,60,70,.45)'; g.fillRect(c > 0 ? 170 + i * 26 : -170 - i * 26 - 13, y - 10, 13, h + 40); } for (let i = 0; i < 20; i++) { g.fillStyle = 'rgba(224,60,70,.45)'; g.fillRect(c > 0 ? 160 : -360, y - 6 + i * 26, 200, 13); } for (let i = 0; i < 5; i++) line(g, P(`M${c * (200 + i * 30)} ${y} C${c * (220 + i * 26)} ${y + 130} ${c * (276 + i * 14)} ${y + 210} ${c * (306 + i * 6)} ${y + 260}`), 5, 'rgba(120,20,70,.16)'); g.restore(); line(g, p, 3.600); const t = P(`M${c * 292} ${y + 244} H${c * 352} V${y + 272} H${c * 296} Z`); fill(g, t, '#ffd23f'); line(g, t, 3); } line(g, P(`M${x - 50} ${y - 14} H${x + w + 50}`), 15); line(g, P(`M${x - 50} ${y - 14} H${x + w + 50}`), 8, '#e2a93c');
+  pbox(g, x - 46, y + h + 16, w + 92, 18, '#d08850', 14, { ink: 3.800 }); plant(g, -256, y + h + 16, '#e0704a', 3); plant(g, 268, y + h + 16, '#4f8fc0', 7);
+  /* left: two shelves, and copper on hooks; right: a shelf, garlic and chillies, the fridge */
+  shelf(g, -800, -470, 370); let a = -786; for (const [c, W, H] of [['#e0342a', 48, 74], ['#ffd23f', 44, 58], ['#8a5a34', 52, 82], ['#7cc06a', 44, 62], ['#fff0c8', 50, 76], ['#e8843c', 44, 56]]) { jar(g, a, -470, W, H, c, a + 900); a += W + 13; } shelf(g, -800, -276, 370); dishes(g, -786, -276, 5, ['#fffaf0', '#8fc4ea', '#ffb0c8']); packs(g, -700, -276, 4); { const t = rr(-600, -350, 60, 74, 8); fill(g, t, '#2f7f78'); line(g, t, 3); const v = rr(-590, -328, 40, 30, 4); fill(g, v, '#ffe9a8'); line(g, v, 2.200); fill(g, star(-570, -313, 9), '#e0457b'); } { const c = P('M-526 -276 V-326 H-466 V-276 Z M-466 -314 q26 0 22 18 q-4 14 -22 12'); fill(g, c, '#ff9ac0'); line(g, c, 3); }
+  line(g, P('M-800 -620 H-430'), 11); line(g, P('M-800 -620 H-430'), 5.500, '#e2a93c'); for (const [i, k] of [[0, 1.100], [1, .9], [2, .74]]) { const X = -748 + i * 122; line(g, P(`M${X} -620 V-594`), 4.500); g.save(); g.translate(X, -594); g.scale(k, k); const hd = rr(-7, -6, 14, 54, 6); fill(g, hd, '#6a3a24'); line(g, hd, 3); const p = el(0, 84, 46, 44); gouache(g, p, '#e8844c', 3 + i, { box: [-46, 38, 46, 130], n: 10 }); fill(g, el(-14, 70, 15, 19), 'rgba(255,240,200,.65)'); line(g, p, 3.800); line(g, el(0, 84, 34, 32), 2.200, 'rgba(110,30,20,.55)'); g.restore(); }
+  shelf(g, 440, -470, 230); { const l = [['#e0457b', 30, 78], ['#4f8fc0', 24, 70], ['#ffd23f', 34, 84], ['#5f9c4c', 26, 66]]; let b = 452; for (const [c, W, H] of l) { const p = box(b, -470 - H, W, H, 2, b); fill(g, p, c); line(g, p, 3); line(g, P(`M${b + 6} ${-470 - H + 14} h${W - 12} M${b + 6} ${-470 - H + 24} h${W - 12}`), 3, 'rgba(255,255,255,.8)'); b += W + 3; } dishes(g, 590, -470, 3, ['#ffd23f', '#fffaf0']); }
+  for (let i = 0; i < 6; i++) { const p = P(`M470 ${-404 + i * 25} c-18 0 -19 20 0 23 c19 -3 18 -23 0 -23 l2 -9`); g.save(); g.translate(i % 2 ? 9 : -9, 0); fill(g, p, '#fff2e2'); line(g, p, 2.800); g.restore(); } for (let i = 0; i < 9; i++) { const d = i % 2 ? 1 : -1, p = P(`M548 ${-420 + i * 17} q${d * 8} -8 ${d * 15} 4 q${d * 6} 18 ${d * 24} 26 q${d * -26} 4 ${d * -36} -14 Z`); fill(g, p, '#e0342a'); line(g, p, 2.400); } line(g, P('M470 -452 V-404 M548 -452 V-422'), 3.400);
+  { const p = rr(690, -760, 340, 790, 26); gouache(g, p, '#8fd0c8', 9, { box: [690, -760, 1030, 30], n: 30, up: 1 }); line(g, p, 4.600); line(g, P('M690 -470 H1030'), 4); for (const c of [-620, -390]) { const q = rr(712, c, 15, 96, 7); fill(g, q, '#f0f4f8'); line(g, q, 3); } for (const [X, Y, c, t] of [[800, -650, '#fff', .1], [905, -600, '#ffe9a8', -.12], [800, -360, '#ffd0e0', -.06], [900, -330, '#fff', .08]]) { g.save(); g.translate(X, Y); g.rotate(t); const q = box(-38, -44, 76, 88, 1, X); fill(g, q, c); line(g, q, 2.600); dot(g, 0, -42, 7, '#e0342a'); g.restore(); } line(g, P('M776 -640 q10 -26 24 -8 q14 -18 24 8 q-8 22 -24 32 q-18 -12 -24 -32 Z'), 3.400, '#e0457b'); line(g, P('M880 -606 q12 -14 24 0 t24 0 M880 -586 q12 -14 24 0 t24 0'), 3.400, '#e8843c'); fill(g, star(800, -358, 22), '#ffd23f'); line(g, star(800, -358, 22), 2.600); line(g, P('M880 -346 q20 -30 40 0 M888 -318 q12 12 24 0'), 3.400, '#2f62a8'); }
+}
+/* the pass: wood, and the runner the bowls ride on. y = 0 is its far edge */
+function pass(g, L) {
+  const h = L.top - L.back; gouache(g, box(-1000, 0, 2000, h + 6, 0), '#e8a868', 5, { box: [-1000, 0, 1000, h], n: 46 }); const q = g.createLinearGradient(0, 0, 0, 36); q.addColorStop(0, 'rgba(110,30,50,.42)'); q.addColorStop(1, 'rgba(110,30,50,0)'); g.fillStyle = q; g.fillRect(-1000, 0, 2000, 36); for (const y of [30, h - 34]) line(g, P(`M-1000 ${y} C-400 ${y + 5} 300 ${y - 5} 1000 ${y + 2}`), 2.200, 'rgba(120,50,30,.4)'); line(g, P('M-1000 0 H1000'), 4.500);
+  const y0 = L.bowl - L.back + 34, c = box(-1010, y0, 2020, 74, 0); fill(g, P(`M-1000 ${y0 + 74} H1000 v12 H-1000 Z`), 'rgba(110,30,50,.2)'); gouache(g, c, '#fff4e0', 7, { box: [-1000, y0, 1000, y0 + 74], n: 30 }); for (const d of [8, 60]) { g.fillStyle = '#e0483c'; g.fillRect(-1000, y0 + d, 2000, 6); } line(g, c, 3); pbox(g, -1010, h - 16, 2020, 22, '#c07a48', 8, { ink: 3.600, n: 24 });
+}
+/* the near counter, the hob, and the odds and ends between things. y = 0 is its far edge */
+function counter(g, L) {
+  gouache(g, box(-1000, 0, 2000, 900, 0), '#b86a44', 11, { box: [-1000, 0, 1000, 640], n: 80 }); const q = g.createLinearGradient(0, 0, 0, 640); q.addColorStop(0, 'rgba(70,14,50,.42)'); q.addColorStop(.08, 'rgba(255,200,130,.26)'); q.addColorStop(1, 'rgba(90,20,60,.34)'); g.fillStyle = q; g.fillRect(-1000, 0, 2000, 900); for (let i = 1; i < 7; i++) line(g, P(`M-1000 ${i * 92} C-300 ${i * 92 + 8} 400 ${i * 92 - 8} 1000 ${i * 92 + 3}`), 2.600, 'rgba(90,24,30,.42)'); line(g, P('M-1000 0 H1000'), 4.500);
+  const [a, b] = L.cells, k = L.sk, y = a.y - L.top, x0 = a.x - 104 * k, w = b.x - a.x + 208 * k, s = rr(x0, y - 34 * k, w, 142 * k, 22); fill(g, rr(x0 + 8, y - 24 * k, w, 142 * k, 22), 'rgba(60,10,40,.34)'); gouache(g, s, '#3a3850', 4, { box: [x0, y - 34 * k, x0 + w, y + 108 * k], n: 16 }); line(g, s, 4.500); line(g, rr(x0 + 8, y - 34 * k + 8, w - 16, 142 * k - 16, 16), 2, 'rgba(255,255,255,.28)');
+  for (const c of [a, b]) { for (const r of [66, 44]) line(g, el(c.x, y + 62 * k, r * k, r * .27 * k), 7, '#16141f'); for (let i = 0; i < 6; i++) { const t = i * PI / 3 + .3; line(g, P(`M${c.x + cos(t) * 40 * k} ${y + 62 * k + sin(t) * 11 * k} L${c.x + cos(t) * 86 * k} ${y + 62 * k + sin(t) * 24 * k}`), 7, '#16141f'); } }
+  /* scallion ends, a towel, a stray noodle */
+  const r = R(8); for (const [i, c] of L.cells.entries()) if (i > 1) for (let n = 0; n < 5; n++) { const X = c.x + (r() - .5) * 200 * k, Y = c.y - L.top + (50 + r() * 26) * k; if (c.id === 'cheese') shred(g, X, Y, r() * 3, 8); else if (c.id === 'chilli') dot(g, X, Y, 3 + r() * 3, '#e0342a'); else onion(g, X, Y, 5 + r() * 2, r() * 3); }
+}
+const DRESS = { j: { top: { neck: 'crew', sl: 'long', f: ['#fff0e0', 'cable', '#e0c8b0'], hem: 420 }, low: { f: ['#5a78b0', 'denim', '#38507e'], k: 26, h: 21, len: 846 }, ear: g => K.hoops(g, {}, 24) }, f: { top: { neck: 'scoop', sl: 'long', f: ['#c2453c', 'stripe', '#ffe6c8'], hem: 420 }, low: { f: '#3a4468', k: 26, h: 21, len: 846 }, neck: g => line(g, P('M-42 194 Q0 236 42 194'), 3, '#f2c14a'), ear: g => K.hoops(g, {}, 24) } };
+const apron = c => g => { line(g, P('M-38 262 C-46 226 -44 206 -36 184 M38 262 C46 226 44 206 36 184'), 12); line(g, P('M-38 262 C-46 226 -44 206 -36 184 M38 262 C46 226 44 206 36 184'), 7, c[1]); const p = P('M-46 256 Q0 266 46 256 C48 300 54 340 62 366 C84 390 96 430 96 520 H-96 C-96 430 -84 390 -62 366 C-54 340 -48 300 -46 256 Z'); g.fillStyle = G.body.cloth([c[0], 'gingham', '#fff']); g.fill(p); g.save(); g.clip(p); fill(g, P('M-96 520 C-90 430 -70 380 -40 256 H-120 V520 Z'), 'rgba(80,10,60,.14)'); g.restore(); line(g, p, 4); const b = P('M-66 362 Q0 378 66 362 L70 382 Q0 398 -70 382 Z'); fill(g, b, c[1]); line(g, b, 3.200); const h = P('M0 322 C-26 304 -14 282 0 296 C14 282 26 304 0 322 Z'); fill(g, h, c[1]); line(g, h, 2.800); };
+const APRON = { j: apron(['#ff9ac0', '#e0457b']), f: apron(['#7cc4d8', '#2f6a8c']) };
+
+/* ------------------------------------------------------------------ where everything goes. Worked out from the bottom of the screen */
+function lay(my) {
+  const thin = my.w < 1050, H = my.h / 2, W = my.w, cols = thin ? 3 : 6, cw = thin ? (W - 24) / 3 : min(270, (W - 60) / 6), sk = thin ? 1.220 : 1.340, rows = thin ? 2 : 1, y1 = H - (thin ? 376 : 164), top = y1 - (thin ? 160 : 172), bowl = top - 98, edge = bowl - 76, gap = H + edge - (thin ? 230 : 30);
+  return my.L = { thin, sk, bk: thin ? 1 : 1.060, top, bowl, back: edge, cw, cells: ST.map((s, i) => ({ id: s.id, x: ((i % cols) - (cols - 1) / 2) * cw, y: y1 + floor(i / cols) * 226 })), gx: thin ? 164 : 250, gk: clamp(gap / 560, .42, .94), tick: thin ? [-W / 2 + 22, -H + 104, .92] : [-W / 2 + 46, -H + 112, 1.080] };
+}
+const cellAt = (my, x, y) => my.L.cells.findIndex(c => abs(x - c.x) < my.L.cw / 2 && y > c.y - 100 && y < c.y + 122);
+function tagged(g, s, x, y, c = INK, fs = 25, a = 1) { g.font = `800 ${fs}px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(s).width + fs * 1.300, h = fs * 1.640, p = box(x - w / 2, y - h / 2, w, h, 4, s.length + 3); g.globalAlpha = a; g.save(); g.translate(3, 5); fill(g, p, 'rgba(80,14,50,.26)'); g.restore(); fill(g, p, PAPER); line(g, p, 3); g.fillStyle = c; g.fillText(s, x, y + 1); g.globalAlpha = 1; }
+function icon(g, id, x, y, k) { g.save(); g.translate(x, y); g.scale(k, k); if (id === 'regular' || id === 'spicy') STATION.pot(g, id); else STATION[id](g); g.restore(); }
+function ticket(g, my, t) {
+  const o = my.order, b = my.bowl || { tops: {} }, [x, y, k] = my.L.tick, need = TOPS.filter(q => o.tops[q]), rows = [[o.base, 1, b.base === o.base ? 1 : 0], ...need.map(q => [q, o.tops[q], min(o.tops[q], b.tops[q] || 0)])], bad = []; if (b.base && b.base !== o.base) bad.push(b.base); for (const q of TOPS) if ((b.tops[q] || 0) > (o.tops[q] || 0)) bad.push(q); const n = rows.length + bad.length, w = 246, h = 62 + n * 46;
+  g.save(); g.translate(x + w * k / 2, y); g.scale(k, k); g.rotate(-.02 + (G.RM ? 0 : sin(on2(t) * 1.300) * .014)); g.translate(-w / 2, 0); let zig = `M0 0 H${w} V${h}`; for (let i = 0; i < 12; i++) zig += ` L${w - (i + .5) * w / 12} ${h + 10} L${w - (i + 1) * w / 12} ${h}`; const p = P(zig + ' Z'); g.save(); g.translate(6, 9); fill(g, p, 'rgba(90,20,60,.26)'); g.restore(); gouache(g, p, PAPER, 3, { box: [0, 0, w, h], n: 8 }); line(g, p, 3.400);
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = SOFT; g.font = `800 19px ${UI}`; g.fillText('No. ' + o.no, 20, 34); line(g, P(`M18 54 H${w - 18}`), 2, 'rgba(110,70,90,.5)');
+  rows.concat(bad.map(q => [q, 0, 0])).forEach(([id, want, have], i) => { const Y = 80 + i * 46; icon(g, id, 34, Y - 4, .27); g.fillStyle = want ? INK : MISS; g.font = `800 ${id === 'spicy' ? 20 : 22}px ${UI}`; g.fillText(LABEL[id], 64, Y); if (!want) { line(g, P(`M${w - 42} ${Y - 11} l22 22 m0 -22 l-22 22`), 5, MISS); return; } for (let c = 0; c < want; c++) { const X = w - 42 - (want - 1 - c) * 31, q = box(X, Y - 12, 24, 24, 2, c + i); line(g, q, 2.600); if (have > c) line(g, P(`M${X + 3} ${Y} L${X + 10} ${Y + 9} L${X + 27} ${Y - 15}`), 5.500, OK); } });
+  const peg = rr(w / 2 - 11, -26, 22, 48, 5); fill(g, peg, '#e2a468'); line(g, peg, 3); line(g, P(`M${w / 2 - 12} -4 H${w / 2 + 12}`), 4.500, '#8a90a0'); g.restore();
+}
+/* how many are done: a string of little bowls across the top */
+function tally(g, my) { const n = GOAL, W = min(my.w - (my.L.thin ? 300 : 700), 470), y = -my.h / 2 + 52, st = W / (n - 1), hang = i => sin(i / (n - 1) * PI) * 16; line(g, P('M' + Array.from({ length: 21 }, (_, i) => `${-W / 2 - 20 + i / 20 * (W + 40)} ${y - 16 + sin(i / 20 * PI) * 16}`).join('L')), 3); for (let i = 0; i < n; i++) { const on = i < my.served, x = -W / 2 + i * st, k = (on && i === my.served - 1 ? 1 + sin(my.hop * PI) * .7 : 1) * min(1, st / 46), Y = y + hang(i); g.save(); g.translate(x, Y); g.scale(k, k); const p = P('M-19 0 C-18 14 -10 19 0 19 C10 19 18 14 19 0 Z'); fill(g, p, on ? ['#ff8db8', '#7cc4d8', '#ffd23f'][i % 3] : 'rgba(255,250,240,.75)'); line(g, p, 3); const e = el(0, 0, 19, 6); fill(g, e, on ? '#ffb43a' : '#fff'); line(g, e, 2.600); if (on) line(g, P('M-8 -8 q4 -6 0 -11 M2 -8 q4 -6 0 -11'), 2.400, '#fff'); g.restore(); } }
+
+G.toonRoom('kitchen', {
+  label: 'The kitchen on Maggi night, drawn as a cartoon: Jana and Meher in aprons behind the counter, snow coming down on the brownstones outside. Bowls ride along the counter to a bell. Two pots, scallions, cheese, cream and chilli oil can be dragged to the bowl, or tapped. On a keyboard, keys 1 to 6.',
+  fit(my) { lay(my); if (my.bowl) my.bowl.x = clamp(my.bowl.x, -my.w / 2 - 130, my.w / 2 + 130); },
+  enter(my) {
+    lay(my); Object.assign(my, { held: null, fly: [], bits: [], says: [], bell: 0, hop: 0, mood: 0, run: my.run || 0 }); my.lp = { pot: FX.loop('lowpass', 380, .8, { rate: .5 }), hiss: FX.loop('bandpass', 2400, .5) };
+    if (!my.end) { const e = my.end = document.createElement('div'); e.className = 'over sheet'; e.hidden = true; e.innerHTML = '<div class="paper"><h2>Eight perfect bowls</h2><p class="keep">Keepsake found: the recipe card</p><button type="button">Make one for us</button><button type="button" class="alt">Keep cooking</button><button type="button" class="alt">Back to the map</button></div>'; const [a, b, c] = e.querySelectorAll('button'), on = () => { e.hidden = true; my.endless = true; my.state = 'play'; }; a.addEventListener('click', () => { on(); G.go('maggi'); }); b.addEventListener('click', on); c.addEventListener('click', () => { on(); G.go('map'); }); my.ui.append(e); }
+    if (!my.state) Object.assign(my, { state: 'intro', served: 0, streak: 0, n: 0, endless: false, acted: false, order: makeOrder(0) }); if (!my.bowl) my.bowl = newBowl(my); my.end.hidden = my.state !== 'won'; tell(my); if (my.state === 'intro') my.buttons([['Start cooking', () => { my.buttons([]); my.state = 'play'; FX.bell(988, .05, 1.200); }]]);
+  },
+  leave(my) { my.held = null; for (const k in my.lp) my.lp[k].stop(); my.end.hidden = true; }, sound(my) { for (const k in my.lp) my.lp[k].stop(); my.lp = { pot: FX.loop('lowpass', 380, .8, { rate: .5 }), hiss: FX.loop('bandpass', 2400, .5) }; },
+  down(x, y, my) { const i = cellAt(my, x, y); if (my.state !== 'play' || i < 0) return; my.held = { id: ST[i].id, i, x, y, x0: x, y0: y, far: 0 }; FX.tone(520, .06, .04, { type: 'triangle' }); },
+  move(x, y, my, held) { const h = my.held; if (h && held) { h.x = x; h.y = y; h.far = max(h.far, hypot(x - h.x0, y - h.y0)); } }, hot(x, y, my) { return my.state === 'play' && cellAt(my, x, y) >= 0; },
+  up(x, y, my) { const h = my.held, b = live(my); my.held = null; if (!h || !b) return; if (h.far < 16) my.fly.push({ id: h.id, u: 0 }); else if (abs(x - b.x) < 180 && abs(y - 30 - my.L.bowl) < 160) add(my, h.id); },
+  key(k, my) { const i = '123456'.indexOf(k); if (k.length !== 1 || i < 0 || !live(my)) return false; my.fly.push({ id: ST[i].id, u: 0 }); return true; },
+  frame(g, t, dt, my) {
+    update(my, dt); const L = my.L, W = my.w, H = my.h / 2, q = on2(t), still = G.RM ? 0 : 1, b = my.bowl, z = max(1, (H + L.back) / 860), up = 'room';
+    g.save(); g.translate(0, L.back); g.scale(z, z); g.drawImage(my.sheet(up, 2000, 1040, g => { g.translate(0, 480); room(g); }, 1), -1000, -1000, 2000, 1040);
+    /* snow, outside; the bars of the window go over it */
+    { const [x, y, w, h] = WIN; g.save(); g.beginPath(); g.moveTo(-176, y); g.lineTo(176, y); g.bezierCurveTo(196, y + 130, 262, y + 210, 300, y + 260); g.lineTo(290, y + h - 60); g.lineTo(-290, y + h - 60); g.lineTo(-300, y + 260); g.bezierCurveTo(-262, y + 210, -196, y + 130, -176, y); g.clip(); for (let i = 0; i < 54; i++) { const v = 34 + (i % 5) * 15, Y = y + ((i * 97 + t * v * still) % h), X = x + ((i * 173) % w) + sin(t * .8 + i) * 12; dot(g, X, Y, 2.400 + (i % 4) * 1.300, 'rgba(255,255,255,.94)'); } g.restore(); for (const p of [`M-7 ${y} h14 v${h} h-14 Z`, `M${x} ${y + 226} h${w} v13 h${-w} Z`]) { g.save(); g.beginPath(); g.rect(-292, y, 584, h - 4); g.clip(); fill(g, P(p), '#c87a4c'); line(g, P(p), 3); g.restore(); } }
+    /* the cat on the sill */
+    { g.save(); g.translate(150, WIN[1] + WIN[3] + 16); const s = sin(t * 1.500) * 1.600 * still, tail = P(`M52 -8 C92 -4 96 ${22 + sin(q * 1.300) * 8} ${74 + sin(q * 1.300) * 12} 44`); line(g, tail, 19); line(g, tail, 12, '#f09a4c'); const c = P(`M-62 0 C-72 -40 -30 ${-62 - s} 14 ${-54 - s} C56 ${-46 - s} 72 -20 62 0 Z`); fill(g, c, '#f09a4c'); g.save(); g.clip(c); for (const x of [0, 20, 40]) line(g, P(`M${x} -60 q8 18 2 30`), 7, '#c8642c'); g.restore(); line(g, c, 3.800); const h = P('M-74 -16 C-80 -38 -70 -60 -66 -66 L-52 -52 Q-42 -55 -32 -52 L-18 -66 C-12 -54 -8 -34 -14 -16 C-24 -2 -62 -2 -74 -16 Z'); fill(g, h, '#f7ab5c'); line(g, h, 3.800); line(g, P('M-62 -28 q6 6 12 0 M-36 -28 q6 6 12 0 M-46 -18 l3 3 l3 -3 M-43 -15 v4'), 2.800); g.restore(); }
+    g.restore();
+    /* lamps */
+    for (const x of L.thin ? [0] : [-420, 420]) { const y = -H + (L.thin ? 210 : 96), a = sin(t * .9 + x) * .02 * still; g.save(); g.translate(x, -H - 10); g.rotate(a); g.translate(0, y + H + 10); line(g, P(`M0 ${-y - H - 60} V-62`), 4); glow(g, 0, 10, 300, 'rgba(255,214,120,.42)', .92 + .08 * sin(t * 3)); const p = P('M-66 0 C-62 -52 -26 -66 0 -66 C26 -66 62 -52 66 0 Z'); fill(g, p, '#e0457b'); g.save(); g.clip(p); line(g, P('M-46 -4 C-42 -36 -26 -50 -12 -56'), 9, 'rgba(255,255,255,.5)'); g.restore(); line(g, p, 4); const e = el(0, 0, 66, 13); fill(g, e, '#fff0b8'); line(g, e, 3.400); g.restore(); }
+    /* the two of them */
+    const bx = b && my.state === 'play' ? clamp(b.x, -W / 2, W / 2) : 0, yay = my.mood > 0, no = my.mood < 0, blink = a => (q + a) % 3.400 < .1;
+    for (const [who, d, a] of [['j', -1, 0], ['f', 1, 1.700]]) { const J = D.stand({ turn: -d * .24, hs: .84, lean: .03, how: 'rest' }), B = q * 9 + a, look = clamp((bx - d * L.gx) / 420, -1, 1); g.save(); g.translate(d * L.gx, L.back + 26); g.scale(L.gk, L.gk); g.translate(0, -470); if (yay) for (const [k, m] of [['L', 1], ['R', -1]]) D.put(J, k, m * 74, -118 + sin(B + m) * 14, m, 'open', m * .2); else if (who === 'j') { D.put(J, 'R', -46, 214, -1, 'rest', 1.200); D.put(J, 'L', no ? 26 : 70, no ? -20 : 176, 1, no ? 'open' : 'rest', no ? -.3 : -1.200); } else { D.put(J, 'L', 48, 214, 1, 'rest', -1.200); D.put(J, 'R', -74, 96 + sin(t * 2) * 5 * still, -1, 'fist', -.3); }
+      if (who === 'f' && !yay) { const [hx, hy] = J.arm.R.p[2]; g.save(); g.translate(hx - 5, hy); g.rotate(-.34 + sin(q * 3) * .05 * still); const s = P('M0 26 V-92'); line(g, s, 14); line(g, s, 8, '#d8985c'); const o = el(0, -112, 19, 26); fill(g, o, '#d8985c'); line(g, o, 4); g.restore(); }
+      D.paint(g, who, J, { t: look * .4, gx: look, gy: .75, tilt: (yay ? sin(B) * .05 : look * .04) + sin(t * .9 + a) * .012 * still, bob: yay ? -abs(sin(B)) * 9 : 0, blink: blink(a), mouth: yay ? (who === 'j' ? 'open' : 'grin') : no ? (who === 'j' ? 'o' : 'pout') : who === 'j' ? 'smile' : 'smirk', happy: yay && my.mood < 1 ? 1 : 0, brow: no || yay ? .8 : 0, lid: .88, wob: t * .4 * still + a, sway: sin(t * 1.200 + a) * 5 * still, long: 1.040, over: APRON[who] }, DRESS[who]); g.restore(); }
+    /* the pass, what is riding on it, and the bell at the end */
+    const ps = my.sheet('pass', 2000, 340, g => { g.translate(0, -170); pass(g, L); }, .9); g.drawImage(ps, -1000, L.back, 2000, 340); { const y = L.bowl + 71; for (let x = -W / 2 - 40 + (my.run % 78 + 78) % 78 - 78; x < W / 2 + 60; x += 78) { fill(g, P(`M${x} ${y - 10} L${x + 12} ${y} L${x} ${y + 10} L${x - 12} ${y} Z`), '#ff8a6a'); dot(g, x + 39, y, 3.600, '#e0483c'); } }
+    { g.save(); g.translate(-W / 2 + (L.thin ? 46 : 74), L.back + 34); dishes(g, -34, 26, L.thin ? 4 : 6, ['#fffaf0', '#c8dcf4', '#fffaf0', '#ffd0e0']); g.restore(); }
+    { g.save(); g.translate(W / 2 - (L.thin ? 58 : 84), L.bowl - 6); g.scale(1.100, 1.100); shade(g, 0, 8, 50); const f = rr(-46, -4, 92, 14, 5); fill(g, f, '#7a4028'); line(g, f, 3.400); g.rotate(sin(q * 44) * .2 * my.bell); const p = P('M-38 -4 C-38 -58 38 -58 38 -4 Z'); fill(g, p, '#ffc93a'); g.save(); g.clip(p); line(g, P('M-24 -8 C-24 -34 -12 -44 -2 -46'), 9, '#fff4c0'); fill(g, P('M14 -60 H50 V0 H8 Q26 -30 14 -60 Z'), 'rgba(190,80,20,.36)'); g.restore(); line(g, p, 4); dot(g, 0, -50, 9, LINE); dot(g, 0, -50, 5.500, '#ffc93a'); if (my.bell > 0) for (const d of [-1, 1]) for (const r of [54, 72]) line(g, el(0, -30, r, r, d > 0 ? -.6 : PI - .4, d > 0 ? .4 : PI + .6), 4 * my.bell + .1, '#e0457b'); g.restore(); }
+    if (b && my.state !== 'intro') { drawBowl(g, my, b, L.bowl); if (b.base && still) steam(g, b.x, L.bowl - 24, t, 58, .8); }
+    /* the near counter and what is on it */
+    const cs = my.sheet('counter', 2000, 900, g => { g.translate(0, -450); counter(g, L); }, .9); g.drawImage(cs, -1000, L.top, 2000, 900);
+    const want = my.state === 'play' && my.n < 2 ? needed(my) : null; L.cells.forEach((c, i) => { const k = L.sk, pot = i < 2, away = (my.held && my.held.i === i) || my.fly.some(f => f.id === c.id);
+      if (c.id === want) { const u = .5 + .5 * sin(t * 5); g.lineWidth = 7; const p = el(c.x, c.y + 14 * k, (92 + u * 7) * k, (72 + u * 5) * k); line(g, p, 9 + u * 3, 'rgba(255,240,150,.95)'); }
+      if (pot) for (let n = 0; n < 9; n++) { const a = n / 8 * PI, x = c.x + cos(a) * 54 * k, y = c.y + (66 + sin(a) * 9) * k, h = (15 + 6 * sin(q * 15 + n * 2.100 + i)) * k; fill(g, P(`M${x - 6 * k} ${y} Q${x - 5 * k} ${y - h * .6} ${x} ${y - h} Q${x + 5 * k} ${y - h * .6} ${x + 6 * k} ${y} Z`), '#5a9cff'); fill(g, P(`M${x - 3 * k} ${y} Q${x} ${y - h * .8} ${x + 3 * k} ${y} Z`), '#e4f4ff'); }
+      if (!(c.id === 'cream' && away)) { const s = my.sheet('st-' + c.id, 220, 200, g => { if (pot) STATION.pot(g, c.id); else STATION[c.id](g); }, k); g.drawImage(s, c.x - 110 * k, c.y - 100 * k, 220 * k, 200 * k); }
+      if (pot) { if (still) for (let n = 0; n < 5; n++) { const u = (t * (.9 + n * .13) + n * .37) % 1, a = n * 2.400 + floor(t * (.9 + n * .13) + n * .37) * 1.700, r = 7 * sin(u * PI) * k; if (r > .5) { const p = el(c.x + cos(a) * 40 * k, c.y + 5 * k + sin(a) * 11 * k, r, r * .7); fill(g, p, BROTH[c.id][2]); line(g, p, 2, BROTH[c.id][4]); } } if (!away) { g.save(); g.translate(c.x + 14 * k, c.y + 6 * k); g.scale(k, k); LADLE(g); g.restore(); } if (still) steam(g, c.x, c.y - 20 * k, t + i * 3, 50 * k, .62); } else if (c.id === 'chilli' && !away) { g.save(); g.translate(c.x + 46 * k, c.y + 54 * k); g.scale(k * .8, k * .8); SPOON(g); g.restore(); }
+      tagged(g, ST[i].label, c.x, c.y + (pot ? 100 : 88) * k, INK, L.thin ? 24 : 25, away ? .7 : 1); });
+    ticket(g, my, t); tally(g, my);
+    if (my.state === 'play' && !my.acted && b && b.x > -W / 2 + 60) { const c = L.cells[0], u = (t * .55) % 1, k = sm(clamp(u * 1.500, 0, 1)), x = lerp(c.x, b.x, k), y = lerp(c.y - 20, L.bowl - 20, k) - sin(k * PI) * 40; g.globalAlpha = u > .8 ? (1 - u) * 5 : .85; const h = P('M-9 34 C-26 22 -30 8 -22 4 L-10 12 V-24 C-10 -36 8 -36 8 -24 V-4 C16 -10 24 -6 24 0 C32 -4 38 0 38 8 C40 26 30 40 24 46 H2 Z'); g.save(); g.translate(x + 10, y + 24); fill(g, h, '#fffaf0'); line(g, h, 4); g.restore(); g.globalAlpha = 1; }
+    /* on its way: thrown, or in the hand */
+    for (const f of my.fly) { const c = L.cells.find(c => c.id === f.id), u = sm(f.u); if (!b) continue; g.save(); g.translate(lerp(c.x, b.x, u), lerp(c.y - 30, L.bowl - 62, u) - sin(u * PI) * 90); g.scale(L.sk * .9, L.sk * .9); carried(g, f.id, clamp(f.u * 3 - 2, 0, 1)); g.restore(); }
+    if (my.held && my.held.far >= 6) { const h = my.held, near = b && abs(h.x - b.x) < 180 && abs(h.y - 30 - L.bowl) < 160 ? .5 : 0; g.save(); g.translate(h.x, h.y - 40); g.scale(L.sk * .95, L.sk * .95); carried(g, h.id, near); g.restore(); }
+    for (const p of my.bits) { g.globalAlpha = min(1, p.life * 2.500); dot(g, p.x, p.y, p.s + 1.600, LINE); dot(g, p.x, p.y, p.s, p.c); } g.globalAlpha = 1;
+    for (const s of my.says) tagged(g, s.s, s.x, s.y, s.c, 28, min(1, s.life * 3)); if (yay && b && b.done) for (let i = 0; i < 5; i++) twinkle(g, clamp(b.x, -W / 2, W / 2) + cos(i * 1.300) * 120, L.bowl - 60 + sin(i * 2.100) * 60, 24 * abs(sin(q * 6 + i)), '#fff');
+  }
+});
+/* steam, the way it is drawn: a few loose curls that rise and thin out */
+function steam(g, x, y, t, w, a) { for (let i = 0; i < 4; i++) { const u = (t * .34 + i / 4) % 1, X = x + (i - 1.500) * w * .42 + sin(t * 1.300 + i * 2 + u * 5) * 9, Y = y - u * 120; g.globalAlpha = sin(u * PI) * .6 * a; line(g, P(`M${X} ${Y} q16 -16 0 -34 t2 -36`), 9 - u * 4, '#fffaf0'); } g.globalAlpha = 1; }
 })();

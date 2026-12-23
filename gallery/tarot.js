@@ -142,7 +142,7 @@ function sit(g, who, L, t, s, f) {
   D.paint(g, who, J, Object.assign({ t: d * .42, gx: d * .5, wob: G.RM ? 0 : t * .4 + d, sway: G.RM ? 0 : sin(t * 1.3 + d) * 7 - 5, long: 1.08, lid: .88, browSide: 0 }, extra, s.face), w); g.restore();
   const at = k => { const p = J.arm[k].p[2]; return [-d * L.x + p[0] * L.k, SEAT - 12 + (p[1] - J.hip[1]) * L.k]; }; return { L: at('L'), R: at('R'), head: [-d * L.x + J.head[0] * L.k, SEAT - 12 + (J.head[1] - J.hip[1]) * L.k] };
 }
-const hand = (J, k, x, y, d, how, turn = 0) => { const A = J.arm[k], s = A.p[0], e = [s[0] + x, s[1] + y, 0], h = hypot(x, y) || 1, L = 240, m = min(1, h / L), b = sqrtr(max(0, 1 - m * m)) * 96; A.p[2] = e; A.p[1] = [s[0] + x * .5 + d * -y / h * b, s[1] + y * .5 + d * x / h * b, 0]; A.how = how; A.turn = turn; A.z = 30; };
+const hand = D.put;
 function bubble(g, s, x, y, a, size) { if (a <= 0) return; g.save(); g.translate(x, y); g.scale(lerp(.7, 1, back(a)), lerp(.7, 1, back(a))); g.globalAlpha = min(1, a * 2); g.font = `700 ${size}px "Nunito", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(s).width / 2 + size, h = size * 1.05, p = P(`M${-w} 0 C${-w} ${-h * 1.2} ${-w * .5} ${-h * 1.3} 0 ${-h * 1.3} C${w * .5} ${-h * 1.3} ${w} ${-h * 1.2} ${w} 0 C${w} ${h * 1.2} ${w * .4} ${h * 1.3} ${-w * .2} ${h * 1.26} L${-w * .52} ${h * 2.1} L${-w * .5} ${h * 1.16} C${-w * .86} ${h * .96} ${-w} ${h * .5} ${-w} 0 Z`); fill(g, p, '#fffaf0'); pen(g, p, 3.4); g.fillStyle = INK; g.fillText(s, 0, 2); g.restore(); }
 
 /* ------------------------------------------------------------------ the reading */

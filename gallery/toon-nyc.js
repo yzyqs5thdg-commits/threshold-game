@@ -160,6 +160,6 @@ function roof(g, u, len) {
     girl(g, who, X, Y, k2, { turn: PI + d * .06, bob: hop, roll: d * -.05 * up + sin(u * 2 + d) * .02, lL: run > .05 ? [-.4 * sin(ph), .5 * max(0, cos(ph))] : [0, 0, -.06], lR: run > .05 ? [.4 * sin(ph), .5 * max(0, -cos(ph))] : [0, 0, -.06], aL: [0, .3, -.2], aR: [0, .3, -.2], how: up > .5 ? 'open' : 'rest', hs: .86, fix: J => { if (up <= 0) return; for (const c of ['L', 'R']) { const A = J.arm[c], inn = (A.p[0][0] < 0 ? -1 : 1) === -d, w = sin(q * 9 + d) * 10, to = inn ? [(d * 9 - X) / k2, (-236 + w * .5 - Y) / k2 + D.FLOOR] : [A.p[0][0] + d * 128 + w, A.p[0][1] - 196], m = [lerp(A.p[0][0], to[0], .5) + (inn ? -d * 10 : d * 34), lerp(A.p[0][1], to[1], .5) + (inn ? 26 : 34)]; A.p[1] = [lerp(A.p[1][0], m[0], up), lerp(A.p[1][1], m[1], up), 0]; A.p[2] = [lerp(A.p[2][0], to[0], up), lerp(A.p[2][1], to[1], up), 0]; A.z = 40; if (inn && up > .5) A.how = 'fist'; } } }, { sway: sin(u * 3 + d) * 26 + d * 14, wob: q * 1.2, long: 1.1, tilt: d * -.08 }); }
   g.restore(); void len;
 }
-G.ink = { pen, wash, pigeon };                                                                       /* pen and wash, for the places that are drawn that way */
+G.ink = { pen, wash, pigeon, house, snowOn };                                                                       /* pen and wash, for the places that are drawn that way */
 G.nyc = { avenue, taxi, pages, train, roof };
 })();

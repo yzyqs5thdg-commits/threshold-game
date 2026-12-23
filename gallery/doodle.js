@@ -48,7 +48,7 @@ function make(id) {
   q.w.forEach(([x, y, a, b, c], i) => { const e = el('ellipse', { cx: x, cy: y, rx: a, ry: b, fill: c, opacity: .72 }, w); e.style.setProperty('--at', (t - .5 + i * .16).toFixed(2) + 's'); }); return s;
 }
 /* cards that end something (not the ones that show a photograph): the drawing starts when the card appears */
-const END = /^(kwin|rwin|cdone|ddone|mcard|[a-z]{1,2}end|zbust)$/, busy = new WeakSet();
+const END = /^(rwin|cdone|ddone|mcard|[a-z]{1,2}end|zbust)$/, busy = new WeakSet();
 function look(e) {
   const mine = END.test(e.id) || (!e.id && e.closest('[id$="ui"]')), paper = e.querySelector('.paper'); if (!mine || !paper) return; const old = paper.querySelector('.doodle'); if (old) old.remove(); if (e.hidden) return;
   const id = e.id === 'zbust' ? 'jail' : (location.hash.slice(1) || G.scene), s = make(D[id] ? id : G.scene); if (s) paper.prepend(s);
