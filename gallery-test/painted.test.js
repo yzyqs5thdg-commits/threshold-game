@@ -140,3 +140,11 @@ test('chai: spiced, caught before it boils over, coffee, milk, shaken, foamed, a
   await chip(0); await step(20); await p.mouse.move(...await px(-54, -60)); await p.mouse.down(); for (let i = 0; i < 24 && (await C()).step === 'shake'; i++) { await p.mouse.move(...await px(-54, i % 2 ? -110 : -20)); await step(1); } await p.mouse.up(); await step(60); assert.deepEqual([(await C()).step, (await C()).shaken], ['foam', true]);
   await chip(0); await p.mouse.move(...await px(-64, -50)); await p.mouse.down(); await step(90); await p.mouse.up(); await step(70); assert.equal((await C()).step, 'done'); await step(110); assert.ok(await p.isVisible('#cdone')); await p.click('#cagain'); assert.equal((await C()).step, 'spice');
 }));
+
+test('the medal room: a photo opened, the race run and jumped, under the arch together, and the medal hung', T, () => play('medal', async ({ p, d, tap, step }) => {
+  const M = () => d(() => { const m = G.scenes.medal.debug.M; return { phase: m.phase, dist: m.dist, y: m.y, earned: m.earned }; }), L = await d(() => G.scenes.medal.debug.L), f = L.frames[3];
+  await tap(f.x + 40, f.y + 40); assert.ok(await p.isVisible('#mview')); await p.click('#mclose'); assert.ok(!await p.isVisible('#mview'));
+  await tap(L.bench.x, L.bench.y - 20); assert.equal((await M()).phase, 'run'); await step(20); await tap(0, 0); await step(3); assert.ok((await M()).y > 0, 'a tap is a jump'); await step(60);
+  const clean = await d(() => { const q = G.scenes.medal.debug; let hit = 0; for (let i = 0; i < 1600 && q.M.phase === 'run'; i++) { const o = q.M.obs.find(o => o.x - q.M.dist > -10 && o.x - q.M.dist < (o.kind === 'cone' ? 52 : 66)); if (o) q.jump(); window.__step(1, .033); } for (const o of q.M.obs) if (o.hit) hit++; return hit; });
+  assert.ok(clean <= 1, 'the course can be run clean, hit ' + clean); await step(200); assert.equal((await M()).phase, 'medal'); assert.ok(await p.isVisible('#mcard')); await p.click('#mhang'); assert.deepEqual([(await M()).phase, (await M()).earned], ['room', true]); await step(4);
+}));

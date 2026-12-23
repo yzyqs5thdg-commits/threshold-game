@@ -23,11 +23,17 @@ test('it can be skipped, and is only offered after that', async () => {
 test('a crossing is played through for real, and the place is there after it', async () => {
   const X = await open({ size: [640, 360], still: true }), p = X.page;
   try {
-    await p.evaluate(() => { G.begin(); G.room3.want('reef'); }); await X.until(() => G.room3.ready('reef'), null, 30000);
-    await p.evaluate(() => { G.go('reef'); }); await X.step(6); assert.deepEqual(await p.evaluate(() => [G.wipe.busy, location.hash]), [true, '#map'], 'covering first');
-    await X.step(22); assert.equal(await p.evaluate(() => location.hash), '#reef'); await X.step(25); assert.equal(await p.evaluate(() => G.wipe.busy), false, 'the cover is off'); assert.equal(await p.evaluate(() => document.getElementById('wipe').hidden), true);
-    /* the brush: once through every hand and back to the place itself */
-    for (let i = 0; i < 7; i++) { await p.click('#brush'); await X.step(28, .05); assert.equal(await p.evaluate(() => G.k3.look.hand.mode > 0 && G.k3.look.hand.k === 0), true, 'hand ' + i); } await p.click('#brush'); await X.step(28, .05); assert.equal(await p.evaluate(() => G.k3.look.hand.mode), 0);
+    await p.evaluate(() => { G.begin(); G.go('chai'); }); await X.step(6); assert.deepEqual(await p.evaluate(() => [G.wipe.busy, location.hash]), [true, '#map'], 'covering first');
+    await X.step(22); assert.equal(await p.evaluate(() => location.hash), '#chai'); await X.step(25); assert.equal(await p.evaluate(() => G.wipe.busy), false, 'the cover is off'); assert.equal(await p.evaluate(() => document.getElementById('wipe').hidden), true);
+    assert.deepEqual(X.errors, []);
+  } finally { await X.close(); }
+});
+/* the brush, in a place that is still built in the round: once through every hand and back to the place itself */
+test('the brush goes through every hand and back', async () => {
+  const X = await open({ size: [320, 200], still: true }), p = X.page;
+  try {
+    await p.evaluate(() => { G.begin(); G.room3.want('city'); }); await X.until(() => G.room3.ready('city'), null, 30000); await p.evaluate(() => { G.go('city'); }); await X.step(53);
+    for (let i = 0; i < 8; i++) { await p.evaluate(() => document.getElementById('brush').click()); await X.step(28, .05); assert.deepEqual(await p.evaluate(() => [G.k3.look.hand.mode > 0, G.k3.look.hand.k === 0]), i < 7 ? [true, true] : [false, await p.evaluate(() => G.k3.look.hand.k === 0)], 'hand ' + i); }
     assert.deepEqual(X.errors, []);
   } finally { await X.close(); }
 });
