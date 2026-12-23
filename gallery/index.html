@@ -234,32 +234,6 @@ button[id$="leave"], button.out { font-size: 0; padding: 8px 14px; } button[id$=
   <button id="enter" type="button">Back to the map</button>
 </div>
 
-<div id="rui" hidden>
-  <div class="over" id="rhud">
-    <p class="pill step" id="rstep" aria-live="polite"></p>
-    <div class="krow">
-      <button class="small" id="rsound" type="button" aria-pressed="true">Sound on</button>
-      <button class="small" id="rleave" type="button">Leave</button>
-    </div>
-  </div>
-  <div class="over sheet" id="rwin" hidden>
-    <div class="paper">
-      <h2>The tower winks back</h2>
-      <p class="keep">Keepsake found: the cork</p>
-      <svg class="cork" viewBox="0 0 120 52" width="120" height="52" role="img" aria-label="A wine cork">
-        <rect x="6" y="8" width="108" height="36" rx="9" fill="var(--cork)"/>
-        <rect x="6" y="8" width="22" height="36" rx="9" fill="var(--wine)"/>
-        <rect x="19" y="8" width="9" height="36" fill="var(--wine)"/>
-        <g fill="var(--cork-dark)"><circle cx="42" cy="18" r="2.2"/><circle cx="60" cy="33" r="2.8"/><circle cx="75" cy="19" r="1.8"/><circle cx="92" cy="30" r="2.4"/><circle cx="52" cy="26" r="1.4"/><circle cx="102" cy="17" r="1.6"/><circle cx="84" cy="38" r="1.5"/><circle cx="36" cy="36" r="1.7"/></g>
-        <rect x="6" y="8" width="108" height="9" rx="6" fill="var(--paper)" opacity=".28"/>
-      </svg>
-      <p class="toast">To all the glasses of wine had on this rooftop.</p>
-      <button id="rstay" type="button">Stay a while</button>
-      <button id="rback" type="button" class="alt">Back to the map</button>
-    </div>
-  </div>
-</div>
-
 <div id="cui" hidden>
   <div class="over" id="chud">
     <p class="pill step" id="cstep" aria-live="polite"></p>
@@ -1283,7 +1257,6 @@ const G = window.G = {
 })();
 </script>
 <script src="people.js"></script>
-<script src="rooftop.js"></script>
 <script src="chai.js"></script>
 <script src="dumplings.js"></script>
 <script src="medal.js"></script>
@@ -1295,7 +1268,6 @@ const G = window.G = {
 <script src="table.js"></script>
 <script src="garden.js"></script>
 <script src="booth.js"></script>
-<script src="bar.js"></script>
 <script src="jail.js"></script>
 <script src="lake.js"></script>
 <script src="sled.js"></script>
@@ -1342,5 +1314,8 @@ const G = window.G = {
 <script src="park-paint.js"></script>
 <script src="park-play.js"></script>
 <script src="park.js"></script>
+<script src="stage.js"></script>
+<script src="rooftop.js"></script>
+<script src="bar.js"></script>
 <script src="doodle.js"></script>
 <script>window.G.boot();</script>

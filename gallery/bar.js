@@ -2,14 +2,14 @@
    the spritz bar, and the wines. She makes one for each of them, and then they clink. */
 (() => {
 'use strict';
-const G = window.G; if (!G || !G.duo) return;
-const { cv, cx, lerp, clamp, sm, TAU, R, dab, glow, tone } = G;
+const G = window.G; if (!G || !G.stage) return;
+const { cv, cx, lerp, clamp, sm, TAU, R, tone } = G;
 const $ = id => document.getElementById(id);
-const UI = '"Nunito", "Avenir Next", system-ui, sans-serif', DISPLAY = '"Fraunces", "Iowan Old Style", Georgia, serif';
+const UI = '"Nunito", "Avenir Next", system-ui, sans-serif';
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 const ell = (g, x, y, rx, ry, a0 = 0, a1 = TAU) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, a0, a1); };
 const ING = {
-  mezcal: { name: 'Mezcal', col: [236, 230, 204], a: .5, bottle: '#d9cfa8', label: '#2f6a4a' },
+  mezcal: { name: 'Mezcal', col: [244, 216, 142], a: .78, bottle: '#d9cfa8', label: '#2f6a4a' },
   lemon: { name: 'Lemon juice', col: [248, 226, 104], a: .9, squeeze: true, fruit: ['#e9c21c', '#f8e36a'] },
   lime: { name: 'Lime juice', col: [206, 228, 112], a: .88, squeeze: true, fruit: ['#6aa82c', '#cfe86a'] },
   oj: { name: 'Orange juice', col: [250, 170, 50], a: .96, bottle: '#f6a83a', label: '#fbf3df' },
@@ -44,11 +44,7 @@ const MENU = {
       ['garnish', 'Garnish', [['lime', 'Lime'], ['lemon', 'Lemon wheel'], ['orange', 'Orange slice'], ['cucumber', 'Cucumber'], ['olive', 'Olive'], ['mint', 'Mint'], ['none', 'None']]]], start: { glass: 'rocks', mix: 'stir', rim: 'none', ice: 'on', garnish: 'lime' } }
 };
 const CAP = 6;
-const IDLE = { j: { dx: .1, tilt: .05 }, f: { dx: .1, tilt: .05 } };
-const GOT = who => ({ j: Object.assign({ dx: .1, tilt: .05 }, who === 'j' ? { eyes: ['happy', 'happy'], mouth: 'grin' } : {}), f: Object.assign({ dx: .1, tilt: .05 }, who === 'f' ? { eyes: ['happy', 'happy'], mouth: 'grin' } : {}) });
-const HX = .6, HY = 1.86;
-const CHEERS = { j: { dx: .16, tilt: .1, expr: 'joy', hands: [{ k: 'fist', x: HX, y: HY, rot: .2, far: 0, from: .1 }] }, f: { dx: .16, tilt: .1, expr: 'joy', hands: [{ k: 'fist', x: HX, y: HY, rot: .2, far: 0, from: .1 }] } };
-let S = 1, VW = 0, VH = 0, L = null, SPR = null, active = false, tab = 'mezcal';
+let S = 1, L = null, active = false, tab = 'mezcal';
 /* how strong each pour is: enough of these and the evening ends at the jail */
 const STRONG = { mezcal: 1, gin: 1, campari: .6, limoncello: .6, aperol: .5, elder: .4, prosecco: .4, bubbly: .45, red: .45, white: .45, orange: .45, rose: .45 }, LIMIT = 10;
 let drunk = 0, hic = 0;
@@ -70,7 +66,7 @@ function glass(g, x, y, s, d, t, frac) {
   g.fillStyle = 'rgba(20,10,20,.22)'; ell(g, s * .03, s * .01, s * (kind === 'rocks' ? .34 : .24), s * .035); g.fill();
   if (kind !== 'rocks') { g.fillStyle = 'rgba(236,244,248,.5)'; g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = Math.max(.8, s * .012); ell(g, 0, -s * .012, s * .19, s * .028); g.fill(); g.stroke(); g.fillRect(-s * .016, q.bot * s, s * .032, -q.bot * s - s * .02); }
   else { g.fillStyle = 'rgba(236,244,248,.55)'; rr(g, -q.rim * .86 * s, q.bot * s, q.rim * 1.72 * s, -q.bot * s, s * .03); g.fill(); }
-  g.fillStyle = 'rgba(236,244,248,.2)'; bowl(g, kind, s); g.fill();
+  g.fillStyle = 'rgba(244,250,255,.5)'; bowl(g, kind, s); g.fill();
   g.save(); bowl(g, kind, s); g.clip();
   if (f > .005) { g.fillStyle = `rgba(${m.col},${m.a})`; g.fillRect(-s, ly, s * 2, q.bot * s - ly + 2); if (d.mix === 'shake' && f > .05) { g.fillStyle = 'rgba(255,255,255,.72)'; g.fillRect(-s, ly, s * 2, s * .04); } g.fillStyle = 'rgba(255,255,255,.28)'; ell(g, 0, ly, s * .5, s * .022); g.fill(); g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(q.wide * .35 * s, ly, s, s); }
   if (d.ice === 'on') for (const [ix, k, a] of [[-.5, 0, .3], [.3, 1, -.4], [-.05, 2, .15]]) { const sz = s * (kind === 'rocks' ? .2 : .16), cy = Math.min(q.bot * s - sz * (.55 + k * .9 * (f < .15 ? 1 : 0)), ly + sz * (.5 + k * .55)) + Math.sin(t * 1.4 + k) * s * .006 * still; g.save(); g.translate(ix * q.wide * s, Math.min(cy, q.bot * s - sz * .55)); g.rotate(a); g.fillStyle = 'rgba(255,255,255,.42)'; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = Math.max(.6, s * .01); rr(g, -sz / 2, -sz / 2, sz, sz, sz * .2); g.fill(); g.stroke(); g.restore(); }
@@ -79,83 +75,46 @@ function glass(g, x, y, s, d, t, frac) {
   if (d.garnish === 'olive') { g.strokeStyle = '#8a5c38'; g.lineWidth = Math.max(1, s * .014); g.beginPath(); g.moveTo(-q.rim * .5 * s, q.top * s - s * .1); g.lineTo(q.wide * .3 * s, Math.max(ly + s * .12, q.top * s + s * .2)); g.stroke(); const ox = q.wide * .2 * s, oy = Math.max(ly + s * .07, q.top * s + s * .15); g.fillStyle = '#7a8a3c'; ell(g, ox, oy, s * .05, s * .04); g.fill(); g.fillStyle = '#c8262c'; g.beginPath(); g.arc(ox + s * .03, oy, s * .014, 0, TAU); g.fill(); }
   g.restore();
   if (d.garnish === 'olive') { g.strokeStyle = '#8a5c38'; g.lineWidth = Math.max(1, s * .014); g.beginPath(); g.moveTo(-q.rim * .5 * s, q.top * s - s * .1); g.lineTo(-q.rim * .3 * s, q.top * s); g.stroke(); }
-  g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = Math.max(1, s * .014); bowl(g, kind, s); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = Math.max(1, s * .02); g.beginPath(); g.moveTo(-q.rim * .78 * s, lerp(q.top, q.bot, .16) * s); g.lineTo(-q.rim * (kind === 'rocks' ? .7 : .95) * s, lerp(q.top, q.bot, .6) * s); g.stroke();
+  g.strokeStyle = INK; g.lineWidth = Math.max(1.6, s * .017); bowl(g, kind, s); g.stroke(); if (kind !== 'rocks') { ell(g, 0, -s * .012, s * .19, s * .028); g.stroke(); g.beginPath(); g.moveTo(-s * .018, q.bot * s); g.lineTo(-s * .018, -s * .03); g.moveTo(s * .018, q.bot * s); g.lineTo(s * .018, -s * .03); g.stroke(); } else { rr(g, -q.rim * .86 * s, q.bot * s, q.rim * 1.72 * s, -q.bot * s, s * .03); g.stroke(); } g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = Math.max(1, s * .02); g.beginPath(); g.moveTo(-q.rim * .78 * s, lerp(q.top, q.bot, .16) * s); g.lineTo(-q.rim * (kind === 'rocks' ? .7 : .95) * s, lerp(q.top, q.bot, .6) * s); g.stroke();
   if (d.rim !== 'none') { const rnd = R(5); for (let i = 0; i < 46; i++) { const u = rnd() * 2 - 1; g.fillStyle = d.rim === 'chilli' ? (rnd() < .6 ? '#d8502c' : '#f2c21c') : 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(u * q.rim * s, q.top * s + rnd() * s * .045 - s * .01, s * (.008 + rnd() * .008), 0, TAU); g.fill(); } }
   if (d.garnish === 'lime') wheel(g, q.rim * .92 * s, q.top * s - s * .015, s * .11, '#cfe86a', '#6aa82c');
   if (d.garnish === 'lemon' || d.garnish === 'orange') wheel(g, q.rim * .92 * s, q.top * s - s * .015, s * (kind === 'rocks' ? .13 : .12), d.garnish === 'lemon' ? '#f8e36a' : '#f6a23a', d.garnish === 'lemon' ? '#e9c21c' : '#e8781c');
   if (d.garnish === 'mint') for (const [a, k] of [[-.9, 1], [-.3, 1.15], [.3, 1], [-.6, .8]]) { g.save(); g.translate(-q.rim * .55 * s, q.top * s + s * .02); g.rotate(a); g.fillStyle = k > 1 ? '#5aa04a' : '#3f8a3c'; g.beginPath(); g.ellipse(0, -s * .07 * k, s * .035 * k, s * .075 * k, 0, 0, TAU); g.fill(); g.restore(); }
   g.restore();
 }
-function bottle(g, x, y, s, q, tilt) {
-  g.save(); g.translate(x, y); g.rotate(tilt);
-  if (q.squeeze) { g.fillStyle = q.fruit[0]; g.beginPath(); g.ellipse(0, 0, s * .2, s * .16, 0, Math.PI, 0); g.fill(); g.fillStyle = q.fruit[1]; ell(g, 0, 0, s * .18, s * .05); g.fill(); g.restore(); return; }
-  g.fillStyle = q.bottle; rr(g, -s * .13, -s * .5, s * .26, s * .6, s * .05); g.fill(); g.beginPath(); g.moveTo(-s * .13, -s * .46); g.quadraticCurveTo(-s * .12, -s * .66, -s * .045, -s * .72); g.lineTo(-s * .045, -s * .95); g.lineTo(s * .045, -s * .95); g.lineTo(s * .045, -s * .72); g.quadraticCurveTo(s * .12, -s * .66, s * .13, -s * .46); g.fill();
-  g.fillStyle = q.label; g.fillRect(-s * .13, -s * .32, s * .26, s * .24); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(-s * .08, -s * .26, s * .16, s * .03); g.fillRect(-s * .06, -s * .2, s * .12, s * .02); g.fillStyle = '#e9b44c'; g.fillRect(-s * .05, -s * .98, s * .1, s * .06); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(-s * .1, -s * .48, s * .04, s * .54);
-  g.restore();
+/* ------------------------------------------------------------------ the bar, painted. Measured from the middle of what the panel leaves free */
+const Q = G.stage, A = G.park, X = G.dream, K = G.cast, T = G.toon, FX = G.fx, { P, fill, rnd } = K, { box, dot, gouache } = T, { el, inside } = X, { sh, pen, INK } = A, { sin, cos, PI, min, max, abs } = Math;
+const BAR = 128, HD = -128, KG = .52, JX = { j: -152, f: 152 }, GS = 176, GY = 352, SY = 196, JUKE = -322, BELL = [0, 172];
+const shelf = i => [[-150, -226, -300, 150, 226, 300][i], 330 - (i % 3) * 8];
+function bottle(g, x, y, s, q, tilt = 0) {
+  g.save(); g.translate(x, y); g.rotate(tilt); g.scale(s / 100, s / 100);
+  if (q.squeeze) { sh(g, 'M-24 2 A24 21 0 0 1 24 2 Z', q.fruit[0], 2.6); sh(g, el(0, 2, 24, 8), q.fruit[1], 2.4); for (let i = 0; i < 6; i++) pen(g, `M0 2 L${cos(i * 1.047) * 19} ${2 + sin(i * 1.047) * 6}`, 1.4, 'rgba(255,255,255,.9)'); g.restore(); return; }
+  const p = P('M-15 0 V-50 C-15 -66 -6 -68 -6 -78 V-96 H6 V-78 C6 -68 15 -66 15 -50 V0 Q0 5 -15 0 Z'); fill(g, p, q.bottle); inside(g, p, () => { g.fillStyle = 'rgba(50,10,50,.24)'; g.fillRect(6, -110, 14, 120); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(-12, -60, 4, 56); }); pen(g, p, 2.6); sh(g, box(-14.500, -42, 29, 27, .6, 3), q.label, 1.9); const d = /^#(2|4|1)/.test(q.label) ? '#fff4d8' : '#8a4a5c'; pen(g, 'M-8 -34 h16 M-6 -22 h12', 2, d); dot(g, 0, -28, 3, d); sh(g, box(-7, -100, 14, 10, 0, 1), '#ffc63c', 2); g.restore();
 }
-
-/* ------------------------------------------------------------------ layout and the room */
-function layout() {
-  S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; const land = G.W > G.H, pr = $('zpanel').getBoundingClientRect(), cr = cv.getBoundingClientRect();
-  const fw = land ? (pr.left - cr.left) / S : VW, fh = land ? VH : (pr.top - cr.top) / S, top = land ? 58 : 66, bar = land ? fh * .6 : fh * .62;
-  const ph = bar - top + (land ? 18 : 10), pw = Math.min(fw - 16, ph * 4 / 3), gs = Math.min((fh - bar) * (land ? .92 : .96), fw * .34);
-  L = { land, fw, fh, top, bar, px: (fw - pw) / 2, py: top, pw, ph, gx: fw / 2, gy: fh - (land ? 22 : 8), gs, sj: fw / 2 - pw * .37, sf: fw / 2 + pw * .37, sy: bar + (fh - bar) * .34, ss: (fh - bar) * (land ? .46 : .5) };
-  SPR = R3 ? {} : { room: G.spr(VW, VH, drawRoom, clamp(S * G.DPR, 1, 2.5)) };
-  if (R3) { R3.inset = land ? { l: 0, t: 44, r: G.W - pr.left + 8, b: 0 } : { l: 0, t: 58, r: 0, b: G.H - pr.top + 4 }; R3.size(); }
-  $('zui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
+/* the room behind them: a big window on a street in the snow, green paper with gold fans, red seats, a jukebox and a neon glass */
+const WIN = P('M-206 58 V-170 A206 170 0 0 1 206 -170 V58 Z');
+function room(g) {
+  const r = rnd(8); fill(g, box(-920, -720, 1840, 1500, 0, 1), '#2f7466');
+  for (let y = -700; y < 60; y += 42) for (let x = -920 + (Math.round(y / 42) % 2 ? 0 : 36); x < 920; x += 72) { for (let i = 1; i < 4; i++) pen(g, `M${x - i * 11} ${y + 20} A${i * 11} ${i * 11} 0 0 1 ${x + i * 11} ${y + 20}`, 2.2, i === 3 ? 'rgba(255,208,110,.62)' : 'rgba(255,208,110,.32)'); }
+  for (let i = 0; i < 60; i++) { g.globalAlpha = .07; pen(g, `M${(r() - .5) * 1840} ${-700 + r() * 760} q80 -10 ${200 + r() * 200} 4`, 14 + r() * 26, i % 2 ? '#7fd0b0' : '#123c3a'); } g.globalAlpha = 1;
+  /* the panelling and the red seats along the wall */ sh(g, box(-930, 40, 1860, 260, 0, 1), '#8a4636', 2.6); sh(g, box(-930, 32, 1860, 14, 0, 1), '#e8b04c', 2.4); for (let i = 0; i < 9; i++) { const x = -900 + i * 206; const p = P(`M${x} 160 V28 Q${x} -8 ${x + 40} -10 H${x + 160} Q${x + 200} -8 ${x + 200} 28 V160 Z`); gouache(g, p, '#d83a50', i + 3, { box: [x, -10, x + 200, 160], n: 7, up: 1 }); for (let j = 1; j < 5; j++) { pen(g, `M${x + j * 40} -4 Q${x + j * 40 + 4} 60 ${x + j * 40} 160`, 3, 'rgba(110,10,50,.4)'); dot(g, x + j * 40, 34, 4, '#ffb0b8'); } pen(g, p, 2.8); }
+  /* the frame of the window */ g.save(); g.lineWidth = 30; g.strokeStyle = INK; g.stroke(WIN); g.lineWidth = 24; g.strokeStyle = '#b86a44'; g.stroke(WIN); g.lineWidth = 5; g.strokeStyle = '#ffc870'; g.stroke(WIN); g.restore(); sh(g, box(-232, 50, 464, 20, 1, 3), '#c87a4c', 2.6);
+  /* right: a neon glass, two pictures; left, over the jukebox: a round mirror */ sh(g, box(250, -118, 62, 76, 1, 4), '#ffc84c', 2.6); sh(g, box(258, -110, 46, 60, 0, 1), '#5ab0c0', 1.8); dot(g, 290, -94, 9, '#fff0b8'); sh(g, 'M258 -50 V-70 Q276 -92 304 -66 V-50 Z', '#e8588c', 1.6); sh(g, box(326, -104, 54, 62, 1, 5), '#ffc84c', 2.6); sh(g, box(333, -97, 40, 48, 0, 1), '#fff4e0', 1.8); sh(g, X.heart(353, -74, 13), '#d83a50', 1.8);
+  for (const x of [470, 640]) { sh(g, box(x - 60, -200, 120, 150, 1, x), '#ffc84c', 2.6); sh(g, box(x - 50, -190, 100, 130, 0, 1), x > 500 ? '#f7a8c0' : '#7a9ad8', 2); }
+  sh(g, el(JUKE, -232, 52, 52), '#ffc84c', 2.8); sh(g, el(JUKE, -232, 41, 41), '#bfe0e4', 2.2); pen(g, `M${JUKE - 26} -214 L${JUKE + 6} -258 M${JUKE - 8} -204 L${JUKE + 24} -246`, 7, 'rgba(255,255,255,.7)');
+  /* the jukebox */ g.save(); g.translate(JUKE, 120); sh(g, 'M-66 20 V-150 C-66 -232 66 -232 66 -150 V20 Z', '#a8442f', 3); sh(g, 'M-54 16 V-146 C-54 -214 54 -214 54 -146 V16 Z', '#ffc84c', 2.4); sh(g, 'M-42 -76 V-142 C-42 -192 42 -192 42 -142 V-76 Z', '#fff0c8', 2.2); for (let i = 0; i < 4; i++) sh(g, el(-24 + i * 16, -112, 12, 26), ['#e8588c', '#5ab0b0', '#7a5ac0', '#f28a3a'][i], 1.8); sh(g, box(-42, -68, 84, 74, 0, 1), '#d83a50', 2.2); for (let i = 0; i < 6; i++) pen(g, `M${-32 + i * 13} -60 V0`, 4, '#ffd98a'); g.restore();
 }
-function drawRoom(g, w, h) {
-  const r = R(4117), fw = L.fw, bar = L.bar, k = L.land ? 1 : .62;
-  let gr = g.createLinearGradient(0, 0, 0, bar); gr.addColorStop(0, '#1f3a34'); gr.addColorStop(1, '#2c5248'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < w * bar / 2600; i++) dab(g, r() * w, r() * bar, 20 + r() * 60, 8 + r() * 18, r() * 3, r() < .5 ? '#376a5c' : '#17302a', .12); g.globalAlpha = 1;
-  /* a faint leaf pattern on the wall, and green tiles above the counter */
-  g.strokeStyle = 'rgba(160,210,180,.07)'; g.lineWidth = 1.4; for (let yy = 20; yy < bar - 60; yy += 38) for (let xx = (Math.round(yy / 38) % 2) * 22 + 6; xx < w; xx += 44) { g.beginPath(); g.moveTo(xx, yy + 9); g.quadraticCurveTo(xx - 8, yy, xx, yy - 9); g.quadraticCurveTo(xx + 8, yy, xx, yy + 9); g.moveTo(xx, yy + 9); g.lineTo(xx, yy - 9); g.stroke(); }
-  const sx = fw * .5, sw = L.land ? Math.min(fw * .6, 470) : fw - 22, sy = L.top + 6 * k, shh = 62 * k, ty = sy + shh * 2 + 24 * k;
-  for (let yy = ty, row = 0; yy < bar; yy += 13 * k, row++) for (let xx = -30 + (row % 2) * 15 * k; xx < w; xx += 30 * k) { g.fillStyle = ['#2f6a58', '#2a6052', '#34745f'][Math.floor(r() * 3)]; g.fillRect(xx, yy, 29 * k, 12 * k); g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(xx, yy, 29 * k, 2 * k); }
-  g.fillStyle = '#e9b44c'; g.fillRect(0, ty - 3 * k, w, 3 * k);
-  /* two shelves of bottles in front of a mirror, with glasses hanging underneath */
-  g.fillStyle = '#3a2a24'; rr(g, sx - sw / 2 - 8, sy - 8, sw + 16, shh * 2 + 26, 8); g.fill(); gr = g.createLinearGradient(0, sy, 0, sy + shh * 2); gr.addColorStop(0, '#5f7f86'); gr.addColorStop(1, '#3f5a62'); g.fillStyle = gr; g.fillRect(sx - sw / 2, sy, sw, shh * 2 + 10);
-  g.fillStyle = 'rgba(255,255,255,.08)'; for (const u of [-.3, .12]) { g.beginPath(); g.moveTo(sx + sw * u, sy); g.lineTo(sx + sw * (u + .16), sy); g.lineTo(sx + sw * (u - .04), sy + shh * 2 + 10); g.lineTo(sx + sw * (u - .2), sy + shh * 2 + 10); g.fill(); }
-  const cols = ['#2f5a3c', '#c8262c', '#f08a2c', '#d9cfa8', '#2a1c24', '#8fa86a', '#f2d24a', '#b8742c', '#e8a0a8', '#9fc4d8', '#5a2a6a', '#cfe0a0', '#2a2622'];
-  for (let row = 0; row < 2; row++) { const by = sy + shh * (row + 1) + row * 5; g.fillStyle = '#6a4a38'; g.fillRect(sx - sw / 2, by, sw, 5); g.fillStyle = 'rgba(255,220,170,.25)'; g.fillRect(sx - sw / 2, by, sw, 1.4); let x = sx - sw / 2 + 12 * k;
-    while (x < sx + sw / 2 - 16 * k) { const bw = (11 + r() * 8) * k, bh = shh * (.5 + r() * .36), c = cols[Math.floor(r() * cols.length)], kind = r();
-      g.fillStyle = c; if (kind < .3) { g.beginPath(); g.ellipse(x + bw / 2, by - bh * .42, bw * .62, bh * .42, 0, 0, TAU); g.fill(); g.fillRect(x + bw * .34, by - bh * 1.2, bw * .32, bh * .5); } else { rr(g, x, by - bh, bw, bh, kind < .65 ? 2.5 * k : bw * .4); g.fill(); g.fillRect(x + bw * .32, by - bh - bh * .32, bw * .36, bh * .34); }
-      g.fillStyle = ['#fbf3df', '#e9b44c', '#26252b'][Math.floor(r() * 3)]; g.fillRect(x + bw * .34, by - bh * (kind < .3 ? 1.26 : 1.36), bw * .32, bh * .07);
-      g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x + bw * .12, by - bh * .62, bw * .76, bh * .26); g.fillStyle = 'rgba(40,30,30,.35)'; g.fillRect(x + bw * .22, by - bh * .54, bw * .56, bh * .04); g.fillRect(x + bw * .3, by - bh * .46, bw * .4, bh * .03);
-      g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(x + 1.2, by - bh + 2, 2 * k, bh - 4); x += bw + (4 + r() * 7) * k; } }
-  for (let x = sx - sw / 2 + 16 * k; x < sx + sw / 2 - 10 * k; x += 17 * k) { const gy = sy + shh * 2 + 18 * k; g.strokeStyle = 'rgba(236,244,248,.6)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - 5 * k, gy); g.lineTo(x + 5 * k, gy); g.moveTo(x, gy); g.lineTo(x, gy + 7 * k); g.stroke(); g.fillStyle = 'rgba(236,244,248,.28)'; g.beginPath(); g.moveTo(x - 1, gy + 7 * k); g.quadraticCurveTo(x - 7 * k, gy + 10 * k, x - 5.5 * k, gy + 18 * k); g.lineTo(x + 5.5 * k, gy + 18 * k); g.quadraticCurveTo(x + 7 * k, gy + 10 * k, x + 1, gy + 7 * k); g.fill(); g.stroke(); }
-  g.fillStyle = '#3a2a24'; g.fillRect(sx - sw / 2 - 4, sy + shh * 2 + 15 * k, sw + 8, 4 * k);
-  if (L.land) {
-    /* the chalkboard with the menu, to the left */
-    const cx0 = 16, cw = sx - sw / 2 - 40, cy0 = sy + 2;
-    if (cw > 80) { g.fillStyle = '#6a4a38'; rr(g, cx0 - 5, cy0 - 5, cw + 10, 136, 5); g.fill(); g.fillStyle = '#26302c'; g.fillRect(cx0, cy0, cw, 126); for (let i = 0; i < 30; i++) dab(g, cx0 + r() * cw, cy0 + r() * 126, 10 + r() * 20, 3 + r() * 5, r() * 3, '#fff', .03); g.globalAlpha = 1;
-      g.fillStyle = '#f4f1e6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic 600 ${Math.min(20, cw * .17)}px ${DISPLAY}`; g.fillText('Menu', cx0 + cw / 2, cy0 + 19); g.font = `600 ${Math.min(13, cw * .105)}px ${UI}`; ['Mezcal + lemon', 'Spritz bar', 'Gin + tonic', 'Wines', 'Make your own'].forEach((t, i) => g.fillText(t, cx0 + cw / 2, cy0 + 47 + i * 16.5));
-      g.strokeStyle = 'rgba(244,241,230,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(cx0 + cw * .22, cy0 + 34); g.lineTo(cx0 + cw * .78, cy0 + 34); g.stroke(); g.fillStyle = '#f2849a'; g.beginPath(); g.arc(cx0 + cw * .14, cy0 + 20, 3, 0, TAU); g.arc(cx0 + cw * .86, cy0 + 20, 3, 0, TAU); g.fill(); g.fillStyle = '#fbfaf4'; g.fillRect(cx0 + cw * .3, cy0 + 127, cw * .16, 3.5); g.fillStyle = '#f2849a'; g.fillRect(cx0 + cw * .52, cy0 + 127, cw * .1, 3.5); }
-    /* to the right: two framed pictures and a plant on a shelf, under where the neon hangs */
-    const rx = sx + sw / 2 + 22, rw = fw - rx - 12;
-    if (rw > 80) { const py = sy + 96; for (const [u, cA, cB] of [[.06, '#f6b26a', '#3f6a8a'], [.54, '#e8a0a8', '#2c5248']]) { const fx = rx + rw * u, fwid = rw * .4; g.fillStyle = '#e9b44c'; g.fillRect(fx - 3, py - 3, fwid + 6, 46); g.fillStyle = cA; g.fillRect(fx, py, fwid, 40); g.fillStyle = cB; g.beginPath(); g.moveTo(fx, py + 40); g.lineTo(fx, py + 26); g.quadraticCurveTo(fx + fwid * .4, py + 12, fx + fwid, py + 24); g.lineTo(fx + fwid, py + 40); g.fill(); g.fillStyle = 'rgba(255,246,214,.9)'; g.beginPath(); g.arc(fx + fwid * .7, py + 12, 5, 0, TAU); g.fill(); } }
-  }
-  /* the counter: wood grain, a brass rail, and the things a bar keeps to hand */
-  gr = g.createLinearGradient(0, bar, 0, h); gr.addColorStop(0, '#a8703f'); gr.addColorStop(.12, '#8f5a30'); gr.addColorStop(1, '#6e4224'); g.fillStyle = gr; g.fillRect(0, bar, w, h - bar); g.fillStyle = 'rgba(255,220,170,.28)'; g.fillRect(0, bar, w, 4); g.fillStyle = 'rgba(40,20,10,.25)'; g.fillRect(0, bar + 4, w, 3);
-  g.strokeStyle = 'rgba(60,30,14,.2)'; g.lineWidth = 1.4; for (let i = 0; i < 22; i++) { const y = bar + 14 + r() * (h - bar - 20); g.beginPath(); g.moveTo(r() * w, y); g.bezierCurveTo(w * .3, y + (r() - .5) * 14, w * .6, y + (r() - .5) * 14, w, y + (r() - .5) * 10); g.stroke(); }
-  for (let i = 0; i < 5; i++) { g.strokeStyle = 'rgba(40,20,10,.16)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(r() * fw, bar + 30 + r() * (h - bar - 50), 14 * k, 5 * k, 0, 0, TAU); g.stroke(); }
-  const ks = (L.fh - bar) / 270 * 1.3, iy = bar + (L.fh - bar) * .3, lx = Math.max(34 * ks, L.sj - L.ss * .55 - 62 * ks), rx2 = Math.min(fw - 30 * ks, L.sf + L.ss * .55 + 58 * ks);
-  const shadow = (x, y, rx3) => { g.fillStyle = 'rgba(30,14,6,.28)'; ell(g, x + 3 * ks, y + 2 * ks, rx3, rx3 * .26); g.fill(); };
-  /* left: a bowl of citrus, the shaker and a jigger */
-  shadow(lx, iy, 30 * ks); for (const [fx, fy, c, rad] of [[-13, -15, '#f6d21c', 9], [0, -19, '#f08a2c', 10], [13, -15, '#b6d430', 9], [-5, -10, '#f6a23a', 9], [8, -9, '#f6d21c', 8.5]]) { g.fillStyle = c; g.beginPath(); g.arc(lx + fx * ks, iy + fy * ks, rad * ks, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.arc(lx + (fx - 3) * ks, iy + (fy - 3) * ks, rad * .3 * ks, 0, TAU); g.fill(); }
-  g.fillStyle = '#efe6d2'; g.beginPath(); g.moveTo(lx - 27 * ks, iy - 12 * ks); g.quadraticCurveTo(lx - 22 * ks, iy + 4 * ks, lx - 9 * ks, iy + 2 * ks); g.lineTo(lx + 9 * ks, iy + 2 * ks); g.quadraticCurveTo(lx + 22 * ks, iy + 4 * ks, lx + 27 * ks, iy - 12 * ks); g.fill(); g.fillStyle = '#2f8a8c'; g.fillRect(lx - 25 * ks, iy - 11 * ks, 50 * ks, 2.4 * ks);
-  { const x = lx + 44 * ks, y = iy + 22 * ks; shadow(x, y, 14 * ks); gr = g.createLinearGradient(x - 11 * ks, 0, x + 11 * ks, 0); gr.addColorStop(0, '#8f949c'); gr.addColorStop(.4, '#eef0f4'); gr.addColorStop(1, '#8f949c'); g.fillStyle = gr; g.beginPath(); g.moveTo(x - 8 * ks, y); g.lineTo(x + 8 * ks, y); g.lineTo(x + 11 * ks, y - 34 * ks); g.lineTo(x - 11 * ks, y - 34 * ks); g.fill(); g.beginPath(); g.moveTo(x - 10 * ks, y - 36 * ks); g.quadraticCurveTo(x, y - 54 * ks, x + 10 * ks, y - 36 * ks); g.fill(); rr(g, x - 4 * ks, y - 56 * ks, 8 * ks, 9 * ks, 2 * ks); g.fill(); g.fillStyle = 'rgba(40,40,50,.3)'; g.fillRect(x - 11 * ks, y - 36 * ks, 22 * ks, 1.6 * ks);
-    const jx = x + 22 * ks; g.fillStyle = '#e9b44c'; g.beginPath(); g.moveTo(jx - 6 * ks, y - 18 * ks); g.lineTo(jx + 6 * ks, y - 18 * ks); g.lineTo(jx + 1.6 * ks, y - 9 * ks); g.lineTo(jx + 4.6 * ks, y); g.lineTo(jx - 4.6 * ks, y); g.lineTo(jx - 1.6 * ks, y - 9 * ks); g.fill(); }
-  /* right: the ice bucket with its tongs, a jar of straws, napkins, and a candle (its flame is drawn live) */
-  { const x = rx2, y = iy + 2 * ks; shadow(x, y, 26 * ks); gr = g.createLinearGradient(x - 22 * ks, 0, x + 22 * ks, 0); gr.addColorStop(0, '#8f949c'); gr.addColorStop(.35, '#f4f6f8'); gr.addColorStop(1, '#8f949c'); g.fillStyle = gr; g.beginPath(); g.moveTo(x - 17 * ks, y); g.lineTo(x + 17 * ks, y); g.lineTo(x + 22 * ks, y - 30 * ks); g.lineTo(x - 22 * ks, y - 30 * ks); g.fill();
-    for (const [dx, dy] of [[-10, -34], [2, -37], [12, -33], [-2, -31]]) { g.fillStyle = 'rgba(236,246,252,.9)'; rr(g, x + dx * ks - 6 * ks, y + dy * ks - 5 * ks, 12 * ks, 10 * ks, 2 * ks); g.fill(); g.strokeStyle = 'rgba(160,190,210,.8)'; g.lineWidth = 1; g.stroke(); } g.fillStyle = 'rgba(40,40,50,.25)'; g.fillRect(x - 22 * ks, y - 30 * ks, 44 * ks, 2 * ks);
-    g.strokeStyle = '#c4c8d0'; g.lineWidth = 2.4 * ks; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + 15 * ks, y - 33 * ks); g.lineTo(x + 30 * ks, y - 52 * ks); g.moveTo(x + 19 * ks, y - 31 * ks); g.lineTo(x + 34 * ks, y - 49 * ks); g.stroke();
-    const jx = x - 40 * ks, jy = iy + 24 * ks; shadow(jx, jy, 12 * ks); for (let i = 0; i < 5; i++) { g.strokeStyle = i % 2 ? '#c8463a' : '#fbfaf4'; g.lineWidth = 2.2 * ks; g.beginPath(); g.moveTo(jx + (i - 2) * 3 * ks, jy - 6 * ks); g.lineTo(jx + (i - 2) * 5.4 * ks, jy - 44 * ks); g.stroke(); } g.fillStyle = 'rgba(226,240,246,.55)'; rr(g, jx - 9 * ks, jy - 26 * ks, 18 * ks, 26 * ks, 3 * ks); g.fill(); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.2; g.stroke();
-    const nx = x + 26 * ks, ny = iy + 30 * ks; shadow(nx, ny, 16 * ks); for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#fbf6ea' : '#efe6d2'; g.save(); g.translate(nx, ny - i * 2.4 * ks); g.rotate((i - 1.5) * .07); g.fillRect(-13 * ks, -9 * ks, 26 * ks, 9 * ks); g.restore(); } }
-  { const x = Math.max(18 * ks, lx - 44 * ks), y = iy + 26 * ks; shadow(x, y, 9 * ks); g.fillStyle = 'rgba(255,236,200,.55)'; rr(g, x - 7 * ks, y - 15 * ks, 14 * ks, 15 * ks, 3 * ks); g.fill(); g.fillStyle = '#f4ead6'; g.fillRect(x - 5 * ks, y - 8 * ks, 10 * ks, 7 * ks); L.candle = [x, y - 11 * ks, ks]; }
-  g.fillStyle = '#e9b44c'; g.fillRect(0, h - 5, w, 5);
+/* what lies on the counter all night */
+function counter(g) {
+  const p = P(`M-930 ${BAR} H930 V1100 H-930 Z`), r = rnd(21), u = g.createLinearGradient(0, BAR, 0, 470); u.addColorStop(0, '#e09a5c'); u.addColorStop(1, '#b8683c'); fill(g, p, u); inside(g, p, () => { for (let i = 0; i < 70; i++) { const y = BAR + 14 + r() * 420; pen(g, `M${-930 + r() * 1700} ${y} q90 ${(r() - .5) * 18} ${180 + r() * 300} ${(r() - .5) * 8}`, 2 + r() * 9, i % 3 ? 'rgba(120,40,40,.17)' : 'rgba(255,226,170,.25)'); } for (const x of [-90, 250, -420]) pen(g, el(x, 300, 26, 9), 2.6, 'rgba(110,40,40,.25)'); }); sh(g, box(-940, BAR - 9, 1880, 18, 0, 1), '#f2bc78', 2.8); pen(g, `M-930 ${BAR - 3} H930`, 3, 'rgba(255,250,220,.8)');
+  for (const x of Object.values(JX)) { fill(g, el(x + 3, SY + 5, 48, 13), 'rgba(80,20,40,.25)'); sh(g, el(x, SY, 46, 12), '#fff4e0', 2.4); pen(g, el(x, SY, 34, 8), 2, '#e8405c'); }
+  /* the little bell that says it is served; a bowl of lemons; ice */ const [bx, by] = BELL; sh(g, el(bx, by + 6, 30, 8), '#8a4636', 2.2); sh(g, `M${bx - 25} ${by + 3} C${bx - 25} ${by - 30} ${bx + 25} ${by - 30} ${bx + 25} ${by + 3} Z`, '#ffd23c', 2.6); sh(g, el(bx, by - 25, 5, 5), '#fff0b8', 2); pen(g, `M${bx - 15} ${by - 6} q2 -11 10 -13`, 3.6, '#fff8d8');
+  g.save(); g.translate(-300, 214); for (const [a, b, c] of [[-24, -24, '#ffd23c'], [0, -30, '#ff9a3c'], [24, -24, '#b8d848'], [-10, -14, '#ffd23c'], [14, -13, '#ffd23c']]) { sh(g, el(a, b, 16, 14), c, 2); dot(g, a - 5, b - 5, 3.4, 'rgba(255,255,255,.8)'); } sh(g, 'M-46 -16 C-40 18 40 18 46 -16 Q0 0 -46 -16 Z', '#5ab0c0', 2.6); pen(g, 'M-34 -2 Q0 14 34 -2', 3, '#fff4e0'); g.restore();
+  g.save(); g.translate(306, 212); for (const [a, b, q] of [[-18, -48, .2], [2, -54, -.3], [18, -47, .5]]) { g.save(); g.translate(a, b); g.rotate(q); sh(g, box(-11, -11, 22, 22, 1, 3), '#eefaff', 2); g.restore(); } sh(g, 'M-34 -44 H34 L27 6 H-27 Z', '#cfd8e8', 2.6); pen(g, 'M-24 -36 L-19 -2', 5, '#fff'); pen(g, 'M-34 -30 H34', 2, '#8a90b0'); g.restore();
 }
-SPR = null;
+const sheets = new Map(); function sheet(n, w, h, f, x0, y0) { const k = min(S * G.DPR, 2.4), key = n + k.toFixed(3); let c = sheets.get(n); if (!c || c.key !== key) { c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const g = c.getContext('2d'); g.scale(k, k); g.translate(-x0, -y0); g.lineCap = g.lineJoin = 'round'; f(g); c.key = key; c.d = [x0, y0, w, h]; sheets.set(n, c); } return c; }
+const lay = (g, c) => g.drawImage(c, ...c.d);
+function layout() { const land = G.W > G.H, pr = $('zpanel').getBoundingClientRect(), r = cv.getBoundingClientRect(), fw = land ? pr.left - r.left : G.W, fh = land ? G.H : pr.top - r.top, s = max(min(fw / 700, fh / 760), (G.W - fw / 2) / 920); S = s; L = { land, cx: fw / 2, cy: fh / 2 + (land ? 0 : 22), s, top: -fh / 2 / s, h: G.H / s }; $('zui').style.fontSize = clamp(G.W > G.H ? G.H / 45 : 16, 13, 18) + 'px'; }
 
 /* ------------------------------------------------------------------ making and serving */
 function setStep() { const tp = Math.round(tipsy() * 100); $('ztipsy').textContent = tp >= 100 ? 'Tipsy: very' : `Tipsy ${tp}%`; $('zstep').textContent = phase === 'cheers' ? 'Cheers.' : served.j && !served.f ? 'One down. Now make the second.' : 'Make a drink for each of you.'; const n = D.total; $('zserve').disabled = !n || phase !== 'make'; $('zserve').textContent = served.j ? 'Serve the second' : 'Serve the first'; $('zclear').hidden = !n || phase !== 'make'; }
@@ -169,11 +128,11 @@ function render() {
   setStep();
 }
 function add(id) {
-  if (phase !== 'make' || pour) return; touched = true; const M = MENU[tab]; if (M.single && !D.parts[id]) { D.parts = {}; D.total = 0; D.level = 0; }
+  if (phase !== 'make' || pour) return; const M = MENU[tab]; if (M.single && !D.parts[id]) { D.parts = {}; D.total = 0; D.level = 0; }
   if (D.total >= CAP) { tone(180, .12, 'square', .04); return; } const n = M.single ? 2 : 1; D.parts[id] = (D.parts[id] || 0) + n; D.total += n; pour = { id, t: 0 }; for (let i = 0; i < 5; i++) tone(520 + i * 60 + D.total * 30, .06, 'sine', .03, i * .09); render();
 }
 function serve() {
-  if (phase !== 'make' || !D.total || pour) return; const who = served.j ? 'f' : 'j'; served[who] = { d: JSON.parse(JSON.stringify(D)), u: 0, frac: D.total / CAP }; glad = { who, t: 0 }; for (const id in D.parts) drunk += (STRONG[id] || 0) * D.parts[id]; D = empty(tab); tone(659, .12, 'sine', .06); tone(880, .2, 'sine', .05, .1);
+  if (phase !== 'make' || !D.total || pour) return; const who = served.j ? 'f' : 'j'; served[who] = { d: JSON.parse(JSON.stringify(D)), u: 0, frac: .3 + .65 * D.total / CAP }; glad = { who, t: 0 }; for (const id in D.parts) drunk += (STRONG[id] || 0) * D.parts[id]; D = empty(tab); tone(659, .12, 'sine', .06); tone(880, .2, 'sine', .05, .1);
   if (served.j && served.f) { phase = 'toast'; pt0 = 0; } render();
 }
 function again() { served = { j: null, f: null }; phase = 'make'; glad = null; D = empty(tab); $('zend').hidden = true; render(); }
@@ -182,147 +141,56 @@ function update(dt) {
   for (const who of ['j', 'f']) if (served[who]) served[who].u = Math.min(1, served[who].u + dt * 2.2);
   if (glad) { glad.t += dt; if (glad.t > 1.6) glad = null; }
   if (phase === 'toast') { pt0 += dt; if (pt0 > 1.1) { phase = 'cheers'; pt0 = 0; setStep(); } }
-  else if (phase === 'cheers') { const was = pt0; pt0 += dt; if (was < .95 && pt0 >= .95) { tone(1760, .25, 'sine', .07); tone(2217, .3, 'sine', .05, .03); if (!G.RM) for (let i = 0; i < 22; i++) { const a = Math.random() * TAU, v = 30 + Math.random() * 110; parts.push({ x: L.px + L.pw / 2, y: L.py + L.ph * .4 + L.ph * .19 * (HY - .5), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: .8 + Math.random() * .7 }); } }
+  else if (phase === 'cheers') { const was = pt0; pt0 += dt; if (was < .95 && pt0 >= .95) { tone(1760, .25, 'sine', .07); tone(2217, .3, 'sine', .05, .03); if (!G.RM) for (let i = 0; i < 22; i++) { const a = Math.random() * TAU, v = 30 + Math.random() * 110; parts.push({ x: 0, y: -60, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: .8 + Math.random() * .7 }); } }
     if (pt0 > 1.3) for (const who of ['j', 'f']) served[who].frac = Math.max(.12, served[who].frac - dt * .28);
     if (pt0 > 3.6 && $('zend').hidden && phase === 'cheers') { phase = 'done'; rounds++; if (drunk >= LIMIT) { $('zbust').hidden = false; $('zjail').focus(); for (let i = 0; i < 8; i++) tone(i % 2 ? 660 : 880, .22, 'sine', .05, i * .24); } else { $('zend').hidden = false; $('zmore').focus(); } setStep(); } }
   if (tipsy() > .45 && phase === 'make' && !G.RM) { hic -= dt; if (hic <= 0) { hic = 2.4 + Math.random() * 3 - tipsy(); parts.push({ hic: Math.random() < .5 ? .29 : .71, x: 0, y: 0, vx: 0, vy: 0, life: 1.1 }); tone(520, .05, 'sine', .04); tone(760, .07, 'sine', .04, .06); } }
   for (const q of parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; if (!q.hic) q.vy += 120 * dt; } parts = parts.filter(q => q.life > 0);
-}
-/* ------------------------------------------------------------------ the same bar as a stage set (rooms3d.js)
-   The room is the model; what this adds is what the game changes: the pair (painted as ever, on a cut-out behind the counter),
-   a real glass that fills, bottles that lift and pour, and the served drinks sliding across to each of them. */
-let R3 = null, touched = false;
-const BOWL = {                                  /* the inside of each glass, as [radius, height] up the bowl in glass-heights, and how wide the foot is */
-  rocks: { bowl: [[.26, .07], [.285, .3], [.31, .62]], foot: 0 },
-  balloon: { bowl: [[.04, .34], [.22, .4], [.35, .56], [.37, .7], [.33, .85], [.28, .94]], foot: .24 },
-  wine: { bowl: [[.04, .42], [.16, .48], [.24, .62], [.25, .74], [.22, .87], [.19, .95]], foot: .2 },
-  flute: { bowl: [[.03, .38], [.08, .46], [.12, .62], [.125, .8], [.105, .99]], foot: .17 }
-};
-const GARN = { lemon: ['#f6e04a', '#fbf0a0', .2], orange: ['#f6a03a', '#fbd08a', .24], lime: ['#8ac43a', '#d4eea0', .17], cucumber: ['#7ab85a', '#c8e8a8', .16] };
-function glass3(R) {
-  const T3 = R.T3, V2 = (r, y) => new T3.Vector2(r, y), col = c => new T3.Color(c).convertSRGBToLinear(), grp = new T3.Group(), X = { grp, kind: '', key: '', lvl: -1 };
-  const clear = new T3.MeshStandardMaterial({ color: 0xeef8fb, transparent: true, opacity: .3, roughness: .06, depthWrite: false, side: T3.DoubleSide }), wet = new T3.MeshStandardMaterial({ roughness: .2, transparent: true, side: T3.DoubleSide });
-  const shell = new T3.Mesh(new T3.BufferGeometry(), clear), liq = new T3.Mesh(new T3.BufferGeometry(), wet), extras = new T3.Group(); shell.renderOrder = 5; liq.renderOrder = 4; grp.add(liq, extras, shell); R.root.add(grp);
-  const foam = new T3.Mesh(new T3.CylinderGeometry(1, 1, .022, 22), new T3.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .86, roughness: .9 })); foam.renderOrder = 4; grp.add(foam);
-  const radius = (bw, y) => { for (let i = 1; i < bw.length; i++) if (y <= bw[i][1]) return lerp(bw[i - 1][0], bw[i][0], (y - bw[i - 1][1]) / (bw[i][1] - bw[i - 1][1])); return bw[bw.length - 1][0]; };
-  const bit = (geo, c, o) => { const m = new T3.Mesh(geo, new T3.MeshStandardMaterial(Object.assign({ color: col(c), roughness: .5 }, o))); m.castShadow = true; extras.add(m); return m; };
-  X.set = (d, frac) => {
-    const kind = kindOf(d), B = BOWL[kind], bw = B.bowl, y0 = bw[0][1], top = bw[bw.length - 1][1];
-    if (kind !== X.kind) { X.kind = kind; X.lvl = -1; const pts = B.foot ? [V2(0, 0), V2(B.foot, 0), V2(B.foot, .015), V2(.03, .035), V2(.028, y0)] : [V2(0, 0), V2(bw[0][0] + .012, 0)]; for (const [r, y] of bw) pts.push(V2(r + .012, y)); shell.geometry.dispose(); shell.geometry = new T3.LatheGeometry(pts, 22); }
-    const yT = lerp(y0 + .01, top - .06, clamp(frac, 0, 1)), mx = mixOf(d);
-    if (Math.abs(frac - X.lvl) > .002) { X.lvl = frac; const pts = [V2(0, y0 + .008)]; for (const [r, y] of bw) if (y < yT) pts.push(V2(Math.max(.01, r - .008), Math.max(y, y0 + .008))); pts.push(V2(radius(bw, yT) - .008, yT), V2(0, yT)); liq.geometry.dispose(); liq.geometry = new T3.LatheGeometry(pts, 22); }
-    liq.visible = frac > .012; wet.color.setRGB(mx.col[0] / 255, mx.col[1] / 255, mx.col[2] / 255).convertSRGBToLinear().multiplyScalar(.9); wet.emissive.copy(wet.color).multiplyScalar(.18); wet.opacity = clamp(mx.a + .28, .72, .98);
-    const key = kind + d.ice + d.garnish + d.rim;
-    if (key !== X.key) { X.key = key; for (const c of extras.children.slice()) { c.geometry.dispose(); extras.remove(c); } X.ice = [];
-      if (d.ice === 'on') for (let i = 0; i < 3; i++) { const s = kind === 'rocks' ? .17 : .12, m = bit(new T3.BoxGeometry(s, s, s), '#f4fbfd', { transparent: true, opacity: .62, roughness: .1 }); m.rotation.set(i * .9, i * 1.7, i * .5); X.ice.push(m); }
-      const rr = bw[bw.length - 1][0] + .012;
-      if (d.rim === 'salt' || d.rim === 'chilli') { const m = bit(new T3.TorusGeometry(rr, .016, 6, 24), d.rim === 'salt' ? '#fbfaf4' : '#e8663a', { roughness: .9 }); m.rotation.x = Math.PI / 2; m.position.y = top; }
-      if (GARN[d.garnish]) { const [c, c2, r] = GARN[d.garnish], w = bit(new T3.CylinderGeometry(r, r, .03, 18), c), w2 = bit(new T3.CylinderGeometry(r * .82, r * .82, .034, 18), c2); for (const m of [w, w2]) { m.rotation.z = Math.PI / 2; m.rotation.y = .5; m.position.set(rr * .86, top + r * .35, rr * .3); } }
-      else if (d.garnish === 'olive') { const st = bit(new T3.CylinderGeometry(.008, .008, .5, 5), '#d9b98a'); st.position.set(rr * .3, top - .08, 0); st.rotation.z = -.5; const o = bit(new T3.SphereGeometry(.06, 10, 8), '#6a8a3a'); o.position.set(rr * .2, top - .15, 0); }
-      else if (d.garnish === 'mint') for (let i = 0; i < 3; i++) { const m = bit(new T3.SphereGeometry(.075, 8, 6), '#4f9a50'); m.scale.set(1, .35, 1.6); m.rotation.y = i * 2.1; m.position.set(-rr * .5 + i * .05, top + .02 + i * .02, Math.cos(i * 2.1) * .06); } }
-    foam.visible = d.mix === 'shake' && frac > .05; if (foam.visible) { const r = radius(bw, yT) - .01; foam.position.y = yT + .012; foam.scale.set(r, 1, r); }
-    (X.ice || []).forEach((m, i) => { const a = i * 2.1 + .4, r = radius(bw, yT) * .42; m.position.set(Math.cos(a) * r, Math.max(y0 + .1, yT - .03 - i * .015), Math.sin(a) * r); });
-    return mx; };
-  return X;
-}
-function bottle3(R, id) {
-  const T3 = R.T3, q = ING[id], g = new T3.Group(), col = c => new T3.Color(c).convertSRGBToLinear(), part = (geo, c, o) => { const m = new T3.Mesh(geo, new T3.MeshStandardMaterial(Object.assign({ color: col(c), roughness: .3 }, o))); m.castShadow = true; g.add(m); return m; };
-  if (q.squeeze) { const h = part(new T3.SphereGeometry(1.25, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), q.fruit[0], { roughness: .6 }); h.scale.set(1, 1.2, 1); h.position.y = 1.5; h.rotation.x = Math.PI; const f = part(new T3.CircleGeometry(1.2, 16), q.fruit[1], { roughness: .6 }); f.rotation.x = -Math.PI / 2; f.position.y = 1.52; const bd = part(new T3.BoxGeometry(4.2, .3, 3.2), '#b98a5a', { roughness: .8 }); bd.position.y = .15; g.userData.lemon = [h, f]; }
-  else { part(new T3.LatheGeometry([[0, 0], [.92, 0], [.98, .25], [.98, 3.8], [.52, 4.9], [.34, 5.25], [.34, 6.4], [0, 6.4]].map(p => new T3.Vector2(p[0], p[1])), 18), q.bottle, { roughness: .2 });
-    const lab = part(new T3.CylinderGeometry(1, 1, 1.7, 18, 1, true), q.label, { roughness: .7, side: T3.DoubleSide }); lab.position.y = 2.25; const cap = part(new T3.CylinderGeometry(.4, .4, .5, 10), '#e9b44c', { metalness: .3, roughness: .4 }); cap.position.y = 6.6; }
-  R.root.add(g); const M = MENU[Object.keys(MENU).find(k => MENU[k].pour.indexOf(id) >= 0)];
-  return { id, g, show: 0, hot: R.hot(g, { name: 'pour:' + id, tip: (M.single ? '' : 'Add ') + q.name, tap: () => add(id), free: true, pad: 1.3 }) };
-}
-function cycle(key) {                                                              /* the ice bucket, the garnish board and the salt each step through the choices this drink has */
-  const o = MENU[tab].opts.find(q => q[0] === key); if (phase !== 'make' || !o) { tone(180, .1, 'square', .03); return; } touched = true; const ids = o[2].map(q => q[0]); D[key] = ids[(ids.indexOf(D[key]) + 1) % ids.length]; tone(784, .08, 'sine', .05); if (key === 'mix' && D[key] === 'shake') shake(); render();
-}
-/* where a bottle stands: the first six in front on the counter, any more (the DIY shelf) on a step behind them */
-function slot3(i) { if (i < 6) return R3.at('slot' + [0, 3, 1, 4, 2, 5][i]); const k = i - 6, a = R3.at('slot0'); a.set((k % 2 ? 1 : -1) * (15 + (k >> 1) * 2.4), a.y + 3.3 * R3.my.step, a.z - 3); return a; }
-function set3() {
-  const R = R3, my = R.my; R.tap = name => { if (name === 'serve') serve(); else if (name === 'leave') G.go('map'); else if (name === 'jukebox') { my.juke = 4.5; if (G.music && G.music.playing) { G.music.next(); tone(1568, .05, 'square', .02); tone(1175, .08, 'square', .02, .06); } else [392, 494, 587, 494, 659, 587, 494, 392, 440, 523, 659, 784].forEach((f, i) => tone(f, .22, 'triangle', .05, i * .2)); } else cycle(name); };
-  my.clink = false; my.zoom = false; if (my.made) return; my.made = true; my.juke = 0;
-  /* the two of them behind the counter: they take their glasses off the coasters themselves, and lift them */
-  for (const who of ['j', 'f']) { const sg = who === 'j' ? -1 : 1, d = my[who] = R.person(who, { at: [sg * 5.7, -.6, 8.6], h: 25, state: Object.assign({ yaw: -sg * .16, outfit: 'run', bib: false, reach: {} }, who === 'j' ? { base: { top: '#1f1f25', dark: '#121216', leg: '#3a3a44', shoe: '#3a2c20' } } : { colors: { top: '#7a2136', dark: '#571425', leg: '#22222a', shoe: '#2a2a32' } }) }), hand = new R.T3.Vector3(); d.hold = () => hand.copy(my.sv[who].grp.position).add(my.v.set(sg * .55, 1.5, -.35)); }
-  my.make = glass3(R); my.sv = { j: glass3(R), f: glass3(R) }; my.bottles = {}; for (const id in ING) my.bottles[id] = bottle3(R, id); my.acc = 0; my.fizz = 0;
-  my.make.set(empty('diy'), .5); my.make.grp.position.copy(R.at('make')); my.make.grp.scale.setScalar(5.8); my.swap = R.hot(my.make.grp, { name: 'glass', tip: 'Change the glass', free: true, pad: 1.7 });
-  { const a = R.at('slot0'), T3 = R.T3; my.steps = [-1, 1].map(sg => { const m = new T3.Mesh(new T3.BoxGeometry(10.6, 3.3, 2.6), R.paint('plank_7a4a2c')); m.position.set(sg * 18.6, a.y, a.z - 3); m.castShadow = m.receiveShadow = true; m.visible = false; R.root.add(m); return m; }); my.step = 0; my.top = a.y; }
-  my.sky = R.hemi.color.clone(); my.v = new R.T3.Vector3();
-}
-function frame3(dt) {
-  const R = R3, my = R.my, t = G.time, make = R.at('make'), M = MENU[tab], u = toast();
-  /* the bottles for whatever is being made stand to either side; the one chosen lifts over the glass and pours */
-  for (const id in my.bottles) { const B = my.bottles[id], i = M.pour.indexOf(id), on = i >= 0 && phase === 'make'; B.show = lerp(B.show, on ? 1 : 0, 1 - Math.exp(-dt * 9)); B.g.visible = B.show > .03; B.hot.on = on; if (!B.g.visible) continue;
-    const home = slot3(Math.max(0, i)), sg = home.x < 0 ? -1 : 1, q = ING[id], k = pour && pour.id === id ? sm(clamp(pour.t / .2, 0, 1)) * (1 - sm(clamp((pour.t - .65) / .2, 0, 1))) : 0;
-    B.g.scale.setScalar(B.show * (1 + .06 * B.hot.h)); B.g.rotation.set(0, 0, 0);
-    if (q.squeeze) { B.g.position.set(lerp(home.x, make.x, k), home.y + k * 8.2, lerp(home.z, make.z, k)); B.g.userData.lemon.forEach(m => { m.visible = true; }); B.g.rotation.z = k * Math.PI * .96 * -sg; B.g.scale.y *= 1 - .12 * k * Math.abs(Math.sin(t * 16)); }
-    else { B.g.position.set(lerp(home.x, make.x + sg * 5.9, k), home.y + k * 9.6, lerp(home.z, make.z, k)); B.g.rotation.z = sg * 1.98 * k; }
-    if (k > .55 && !G.RM) { my.acc += dt * 90; const c = [q.col[0] / 255, q.col[1] / 255, q.col[2] / 255]; while (my.acc > 1) { my.acc -= 1; R.fx.spawn('pour', R.world(my.v.set(make.x + (Math.random() - .5) * .5, make.y + 6.4 + Math.random() * .8, make.z)), { c, s: .9 }); } } }
-  /* the glass being made; then each served drink slides across to its coaster, and they take hold of it; when the toast starts, up it goes */
-  { const want = tab === 'diy' && phase === 'make' ? 1 : 0; my.step = lerp(my.step, want, 1 - Math.exp(-dt * 8)); for (const m of my.steps) { m.visible = my.step > .03; m.scale.y = Math.max(.03, my.step); m.position.y = my.top + 1.65 * my.step; } my.swap.on = !!want; }
-  my.make.grp.visible = phase === 'make'; my.make.grp.position.copy(make); my.make.grp.scale.setScalar(5.8 * (1 + .05 * my.swap.h)); const mx = my.make.set(D, D.level);
-  if (shakeT > 0 && !G.RM) { my.make.grp.position.x += Math.sin(t * 40) * .3; my.make.grp.position.y += Math.abs(Math.sin(t * 20)) * .5; if (D.level > .05) R.fx.spawn('bubble', R.world(my.v.set(make.x, make.y + 5.8 * (.2 + D.level * .5), make.z)), { r: .25, s: .4 }); }
-  if (mx.fizz && D.level > .05 && phase === 'make' && !G.RM) { my.fizz += dt * 7; while (my.fizz > 1) { my.fizz -= 1; R.fx.spawn('bubble', R.world(my.v.set(make.x, make.y + 5.8 * (.2 + D.level * .5), make.z)), { r: .1, s: .4 }); } }
-  for (const who of ['j', 'f']) { const sv = served[who], X = my.sv[who]; X.grp.visible = !!sv; const d = my[who], st = d.state, sg = who === 'j' ? -1 : 1, lv = tipsy() * (G.RM ? 0 : 1), side = who === 'j' ? 'L' : 'R';
-    st.roll = (Math.sin(t * 1.3 + sg) * .1 + Math.sin(t * .7 + 1) * .06) * lv; st.tilt = -sg * .04 + Math.sin(t * .9 + sg) * .12 * lv; st.expr = u >= .9 ? 'joy' : glad && glad.who === who ? 'grin' : lv > .7 ? 'joy' : 'smile'; st.reach[side] = sv && sv.u >= .9 ? d.hold : null;
-    if (!sv) continue; const k = sm(sv.u), to = R.at('serve_' + who), up = sm(clamp(u * 1.15 - .15, 0, 1)); X.grp.position.lerpVectors(make, to, k).lerp(my.v.set(sg * (1.75 - .35 * clamp((pt0 - .8) * 6, 0, 1) * (u > 0 ? 1 : 0)), 16.1 + Math.sin(t * 2) * .1 * up, 12.4), up); X.grp.rotation.z = -sg * .2 * up; X.grp.scale.setScalar(lerp(5.8, 4.2, k)); X.set(sv.d, sv.frac); }
-  /* the toast: lean in to watch, a clink of sparks, and back out for the next round */
-  if (phase === 'toast' && !my.zoom) { my.zoom = true; R.focus([0, 17.5, 9], .66); } if (phase === 'make' && my.zoom) { my.zoom = false; my.clink = false; R.home(); }
-  if (phase === 'cheers' && pt0 >= .95 && !my.clink) { my.clink = true; const p = R.world([0, 21, 12.4]); R.fx.burst('spark', p, 22, .5); R.fx.burst('heart', p, 6, .7); }
-  for (const q of parts) if (q.hic && !q.said) { q.said = true; R.say(R.world([q.hic < .5 ? -6.6 : 6.6, 25.5, 9.6]), 'hic!', 1.1); }
-  my.juke = Math.max(0, my.juke - dt); for (const e of R.emit('jukebox', 'note')) e.on = my.juke > 0 ? 3 : 0;
-  if (!$('zbust').hidden && !G.RM) R.hemi.color.setRGB(Math.sin(t * 9) > 0 ? 1 : .25, .2, Math.sin(t * 9) > 0 ? .25 : 1); else R.hemi.color.copy(my.sky);
-  R.frame(dt);
-}
-/* the two of them, chest-up in a box px, py, pw, ph, swaying about `bar` when tipsy; once the toast is under way their glasses are in their hands */
-const toast = () => (phase === 'cheers' || phase === 'done' ? clamp(pt0 / .95, 0, 1) : 0);
-function pair(g, px, py, pw, ph, bar, t) {
-  const still = G.RM ? 0 : 1, u = toast(), held = u >= .45, P = u > 0 ? (phase === 'done' || u >= 1 ? CHEERS : G.duo.mix(IDLE, CHEERS, u)) : glad ? GOT(glad.who) : IDLE;
-  g.save(); { const lv = tipsy(), sw = (Math.sin(t * 1.3) * .022 + Math.sin(t * .7 + 1) * .012) * lv * still; g.translate(px + pw / 2, bar); g.rotate(sw); g.translate(-px - pw / 2, -bar); }
-  g.save(); g.translate(px, py); G.duo.draw(g, pw, ph, P, t); g.restore();
-  const r = ph * .19;
-  if (held) for (const [who, sg, bx] of [['j', 1, pw * .29], ['f', -1, pw * .71]]) { const sv = served[who]; if (!sv) continue; const ha = phase === 'done' ? 1 : sm((u - .45) / .55), k = G.people[who], x = px + bx + sg * (.16 + HX) * r - sg * r * .06, y = py + ph * .4 + HY * r + (1 - ha) * r * 3.6 + r * .3, gs = r * 1.08, lean = sg * (.16 + (u >= 1 ? .14 * Math.max(0, 1 - (pt0 - .95) * 3) : 0));
-    g.save(); g.translate(x, y); g.rotate(lean); glass(g, 0, 0, gs, sv.d, t, sv.frac); const gk = kindOf(sv.d), gy = gk === 'rocks' ? -gs * .22 : -gs * .2, gw = gk === 'rocks' ? gs * .7 : gs * .26; g.fillStyle = k.skin; g.strokeStyle = k.shade; g.lineWidth = Math.max(1, gs * .02); rr(g, -gw / 2, gy - gs * .09, gw, gs * .2, gs * .07); g.fill(); g.stroke(); g.beginPath(); for (let i = 1; i < 4; i++) { g.moveTo(-gw / 2, gy - gs * .09 + i * gs * .05); g.lineTo(gw / 2, gy - gs * .09 + i * gs * .05); } g.globalAlpha = .5; g.stroke(); g.globalAlpha = 1; g.restore(); }
-  g.restore();
-  return held;
-}
+}/* ------------------------------------------------------------------ every frame */
+let juke = 0, ding = 0;
+const toast = () => (phase === 'cheers' ? sm(clamp(pt0 / .95, 0, 1)) * (1 - .55 * sm(clamp((pt0 - 1.5) / .8, 0, 1))) : phase === 'done' ? .45 : 0);
 function frame(dt) {
-  if (!L || !SPR || !D) return; if (!R3 && !touched && G.room3 && G.room3.ready('bar')) { G.scenes.bar.leave(); G.scenes.bar.enter(); return; }
-  update(dt); if (R3) { frame3(dt); return; } const t = G.time, g = cx, still = G.RM ? 0 : 1;
-  g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  g.drawImage(SPR.room, 0, 0, VW, VH);
-  /* three lamps over the bar */
-  for (let i = 0; i < 3; i++) { const x = L.fw * (.22 + i * .28), y = L.top - 8 + (i === 1 ? 10 : 0); g.strokeStyle = '#17141c'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, y); g.stroke(); g.fillStyle = '#e9b44c'; g.beginPath(); g.moveTo(x - 16, y + 14); g.quadraticCurveTo(x, y - 10, x + 16, y + 14); g.fill(); g.globalCompositeOperation = 'lighter'; glow(g, x, y + 22, 120, '255,206,130', .2 + .02 * Math.sin(t * 2 + i) * still); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff3c8'; ell(g, x, y + 15, 7, 4); g.fill(); }
-  /* a string of small lights over the shelves, a neon cocktail glass on the right, and the candle on the counter */
-  { const k = L.land ? 1 : .62, n = Math.floor(L.fw / (26 * k)); g.strokeStyle = 'rgba(20,16,20,.6)'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i <= n; i++) { const x = L.fw * i / n, y = L.top - 6 + Math.sin(i / n * Math.PI * 3) * 4 + 6 * Math.sin(i / n * Math.PI); if (i) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke();
-    for (let i = 1; i < n; i++) { const x = L.fw * i / n, y = L.top - 4 + Math.sin(i / n * Math.PI * 3) * 4 + 6 * Math.sin(i / n * Math.PI), tw = .6 + .4 * Math.sin(t * 2.2 + i * 1.7) * still; g.fillStyle = `rgba(255,${200 + (i % 3) * 20},${130 + (i % 2) * 60},${.55 + .45 * tw})`; g.beginPath(); g.arc(x, y, 2.2 * k + .6, 0, TAU); g.fill(); }
-    if (L.land) { const sw = Math.min(L.fw * .6, 470), rx = L.fw * .5 + sw / 2 + 22, rw = L.fw - rx - 12; if (rw > 80) { const nx = rx + rw / 2, ny = L.top + 44, on = G.RM ? 1 : (Math.sin(t * 1.3) > -.96 ? 1 : .35) * (.92 + .08 * Math.sin(t * 31)); g.globalCompositeOperation = 'lighter'; glow(g, nx, ny, 70, '255,120,150', .3 * on); g.globalCompositeOperation = 'source-over';
-        g.lineCap = 'round'; g.lineJoin = 'round'; for (const [lw, col] of [[7, `rgba(255,110,150,${.35 * on})`], [2.6, `rgba(255,214,226,${on})`]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(nx - 26, ny - 24); g.lineTo(nx + 26, ny - 24); g.lineTo(nx, ny + 6); g.closePath(); g.moveTo(nx, ny + 6); g.lineTo(nx, ny + 32); g.moveTo(nx - 15, ny + 32); g.lineTo(nx + 15, ny + 32); g.stroke(); }
-        for (const [lw, col] of [[6, `rgba(170,255,150,${.3 * on})`], [2.2, `rgba(226,255,214,${on})`]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.arc(nx + 10, ny - 16, 5, 0, TAU); g.moveTo(nx + 14, ny - 20); g.lineTo(nx + 26, ny - 34); g.stroke(); } } }
-    if (L.candle) { const [x, y, ks] = L.candle, fl = 1 + .14 * Math.sin(t * 9) * still; g.globalCompositeOperation = 'lighter'; glow(g, x, y, 46 * ks, '255,190,110', .3 * fl); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#ffd874'; g.beginPath(); g.ellipse(x, y, 2.4 * ks, 5.4 * ks * fl, 0, 0, TAU); g.fill(); g.fillStyle = '#fff6d8'; g.beginPath(); g.ellipse(x, y + 1.4 * ks, 1.2 * ks, 2.6 * ks, 0, 0, TAU); g.fill(); } }
-  /* the two of them, across the counter */
-  const held = pair(g, L.px, L.py, L.pw, L.ph, L.bar, t);
-  /* the counter again over their middles, then what is on it */
-  g.save(); g.beginPath(); g.rect(0, L.bar, VW, VH - L.bar); g.clip(); g.drawImage(SPR.room, 0, 0, VW, VH); g.restore();
-  for (const x of [L.sj, L.sf]) { g.fillStyle = 'rgba(30,14,6,.2)'; ell(g, x + 2, L.sy + 2, L.ss * .3, L.ss * .07); g.fill(); g.fillStyle = '#efe6d2'; ell(g, x, L.sy, L.ss * .28, L.ss * .06); g.fill(); g.strokeStyle = '#c8463a'; g.lineWidth = 1.2; ell(g, x, L.sy, L.ss * .21, L.ss * .042); g.stroke(); }
-  if (!held) for (const [who, x] of [['j', L.sj], ['f', L.sf]]) { const sv = served[who]; if (!sv) continue; const k = sm(sv.u); g.globalAlpha = k; glass(g, lerp(L.gx, x, k), lerp(L.gy, L.sy, k), lerp(L.gs, L.ss, k), sv.d, t, sv.frac); g.globalAlpha = 1; }
-  /* the glass she is making, and whatever is being poured */
-  if (phase === 'make') { g.fillStyle = '#efe6d2'; rr(g, L.gx - L.gs * .3, L.gy - L.gs * .02, L.gs * .6, L.gs * .06, L.gs * .012); g.fill(); glass(g, L.gx + (shakeT > 0 && !G.RM ? Math.sin(t * 40) * L.gs * .02 : 0), L.gy - L.gs * .04, L.gs, D, t);
-    if (pour) { const q = ING[pour.id], k = sm(clamp(pour.t / .2, 0, 1)) * (1 - sm(clamp((pour.t - .65) / .2, 0, 1))), kind = kindOf(D), sh = SHAPE[kind], topY = L.gy - L.gs * .04 + sh.top * L.gs, bx = L.gx + L.gs * .42, by = topY - L.gs * .2;
-      if (q.squeeze) { bottle(g, L.gx, by + L.gs * .02, L.gs * .8, q, 0); g.fillStyle = `rgba(${q.col},.9)`; for (let i = 0; i < 4; i++) { const uu = (pour.t * 2.2 + i / 4) % 1; g.beginPath(); g.ellipse(L.gx + (i - 1.5) * L.gs * .04, lerp(by + L.gs * .06, topY + L.gs * .3, uu), L.gs * .014, L.gs * .026, 0, 0, TAU); g.fill(); } }
-      else { g.strokeStyle = `rgba(${q.col},${Math.max(.6, q.a)})`; g.lineWidth = L.gs * .028 * k; g.lineCap = 'round'; if (k > .05) { g.beginPath(); g.moveTo(bx - L.gs * .36, by - L.gs * .06); g.quadraticCurveTo(L.gx, by - L.gs * .04, L.gx, topY + L.gs * .32); g.stroke(); } bottle(g, bx, by, L.gs * .62, q, lerp(-.4, -1.85, k)); } } }
-  for (const q of parts) { if (q.hic) { const x = L.px + L.pw * q.hic + (q.hic < .5 ? 1 : -1) * L.ph * .16, y = L.py + L.ph * .2 - (1.1 - q.life) * 22; g.globalAlpha = clamp(q.life * 2, 0, 1); g.font = `700 ${L.land ? 15 : 13}px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText('hic!').width + 20; g.fillStyle = '#fbf3df'; rr(g, x - w / 2, y - 13, w, 26, 13); g.fill(); g.fillStyle = '#2c2a3d'; g.fillText('hic!', x, y + 1); g.globalAlpha = 1; continue; } g.fillStyle = `rgba(255,236,170,${clamp(q.life, 0, 1)})`; g.beginPath(); g.arc(q.x, q.y, 1.6 + q.life * 2, 0, TAU); g.fill(); }
-  if (!$('zbust').hidden && !G.RM) { g.fillStyle = Math.sin(t * 9) > 0 ? 'rgba(230,50,60,.2)' : 'rgba(60,90,240,.2)'; g.fillRect(0, 0, VW, VH); }
-  G.paper(g, .32);
+  if (!L || !D) return; update(dt); const t = G.time, g = cx, on = G.RM ? 0 : 1, k = L.s * G.DPR, tip = tipsy(); juke = max(0, juke - dt); ding = max(0, ding - dt);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#b8683c'; g.fillRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, L.cx * G.DPR, L.cy * G.DPR); g.lineCap = g.lineJoin = 'round';
+  /* the street outside, with the snow coming down and a taxi going by */
+  lay(g, sheet('room', 1840, 1120, room, -920, -700)); g.save(); g.clip(WIN);
+  lay(g, sheet('street', 440, 420, g => { Q.sky(g, 900, 1000, 2, 0); g.save(); g.translate(0, 52); g.scale(.33, .33); for (const [x, w, n, c, s] of [[-700, 330, 3, '#b8503f', 3], [-360, 300, 4, '#d8785a', 8], [-50, 320, 3, '#a84848', 5], [280, 340, 4, '#c8664a', 12]]) G.ink.house(g, x, w, n, c, s); g.restore(); fill(g, box(-230, 44, 460, 40, 0, 1), '#e8e4f4'); T.glow(g, 0, 40, 240, 'rgba(255,200,130,.35)'); }, -220, -350));
+  { const x = ((t * 62 * on) % 900) - 450; g.save(); g.translate(x, 48); sh(g, 'M-58 0 V-20 L-34 -24 L-20 -42 H20 L34 -24 L58 -18 V0 Z', '#ffc63c', 2.4); sh(g, 'M-28 -24 L-16 -37 H0 V-24 Z M4 -37 H17 L27 -24 H4 Z', '#fff0c0', 1.8); sh(g, box(-9, -50, 18, 8, 0, 1), '#fff8e0', 1.6); for (const a of [-34, 34]) { sh(g, el(a, 0, 11, 11), '#3a3048', 2); dot(g, a, 0, 4, '#d8d0e0'); } T.glow(g, 66, -10, 34, 'rgba(255,240,170,.9)'); g.restore(); for (let i = 0; i < 46; i++) { const v = 30 + (i * 37 % 30), y = ((i * 91 + t * v * on) % 430) - 350, u = ((i * 137) % 430) - 215 + sin(t + i) * 12; dot(g, u, y, 2 + i % 3, '#fff'); } } g.restore();
+  g.save(); g.lineWidth = 9; pen(g, 'M0 -340 V58 M-206 -120 H206 M-104 -316 V58 M104 -316 V58', 9); pen(g, 'M0 -340 V58 M-206 -120 H206 M-104 -316 V58 M104 -316 V58', 5, '#c87a4c'); g.restore();
+  /* neon, the jukebox's lights, three lamps on long cords, small lights along the top */
+  { const f = on ? (sin(t * 1.3) > -.96 ? 1 : .3) : 1; g.save(); g.translate(318, -196); T.glow(g, 0, 0, 92, 'rgba(255,90,160,.75)', .8 * f); const a = 'M-34 -36 H34 L0 4 Z M0 4 V38 M-19 38 H19', b = 'M6 -20 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 M18 -26 L36 -48'; g.globalAlpha = .35 + .65 * f; pen(g, a, 10, '#ff4f9a'); pen(g, a, 4, '#ffe4f0'); pen(g, b, 8, '#7ae05c'); pen(g, b, 3.4, '#f0ffe4'); g.restore(); }
+  { const q = juke ? 1 : .5; for (let i = 0; i < 9; i++) { const a = PI + i * PI / 8; dot(g, JUKE + cos(a) * 60, -24 + sin(a) * 64, 5, `hsl(${(i * 40 + t * 90 * on * q) % 360} 90% 66%)`); } T.glow(g, JUKE, -10, 110, 'rgba(255,190,110,.7)', .35 + .35 * q); if (juke) for (let i = 0; i < 4; i++) { const v = (t * .5 + i * .25) % 1; g.globalAlpha = 1 - v; pen(g, `M${JUKE + 30 + i * 16 + sin(t * 3 + i) * 8} ${-60 - v * 130} v-24 q12 2 14 13`, 4, '#fff0c0'); dot(g, JUKE + 25 + i * 16 + sin(t * 3 + i) * 8, -59 - v * 130, 6, '#fff0c0'); g.globalAlpha = 1; } }
+  for (const x of [-232, 0, 232]) { const y = L.top + (L.land ? 92 : 122) + (x ? 0 : 14), w = sin(t * .8 + x) * 1.5 * on; pen(g, `M${x} ${L.top - 20} L${x + w} ${y}`, 3.4); T.glow(g, x + w, y + 34, 130, 'rgba(255,214,120,.75)', .55); dot(g, x + w, y + 32, 10, '#fff6d0'); sh(g, `M${x + w - 38} ${y + 30} C${x + w - 34} ${y - 4} ${x + w - 14} ${y} ${x + w} ${y - 8} C${x + w + 14} ${y} ${x + w + 34} ${y - 4} ${x + w + 38} ${y + 30} Z`, '#e8405c', 2.6); }
+  /* the two of them */
+  const u = toast(), H = {}; for (const who of ['j', 'f']) { const d = who === 'j' ? 1 : -1, sv = served[who], x = JX[who] + d * 14 * u + sin(t * (1 + tip) + d) * 9 * tip * on, y = HD + sin(t * 1.4 + d) * 3 * tip * on, J = Q.pose(who, t * on, d, { roll: d * -.03 + sin(t * 1.1 + d) * .06 * tip * on + d * .05 * u }), sip = phase === 'cheers' && pt0 > 1.9 || phase === 'done' && (t + (d > 0 ? 0 : 1.7)) % 5 < 1.8; H[who] = [JX[who], SY - 2, 0, x, y]; const far = Q.hand(J, d, 'far', x, y, KG, x - d * 52, BAR + 2, 'rest'); void far;
+    if (sv && phase !== 'make' && phase !== 'toast') { const a = sip ? [x + d * 34, y + 104] : [lerp(JX[who] + d * 40, -d * 46, sm(clamp(pt0 / .95, 0, 1))), lerp(SY - 40, 6, sm(clamp(pt0 / .95, 0, 1)))], q = Q.hand(J, d, 'near', x, y, KG, a[0], a[1], 'hold'); H[who] = [q[0] + d * 5, q[1] + 46, sip ? -d * .3 : d * .14 * u, x, y]; } else if (sv && sv.u >= .9) Q.hand(J, d, 'near', x, y, KG, JX[who] + d * 26, SY - 40, 'hold'); else Q.hand(J, d, 'near', x, y, KG, x + d * 56, BAR + 2, 'rest');
+    const e = u > .5 && !sip ? 'joy' : sip || (glad && glad.who === who) ? 'yum' : tip > .75 ? 'laugh' : tip > .4 ? 'grin' : 'smile'; Q.girl(g, who, x, y, KG, J, Q.mood(e, t, who, d, tip > .3 ? { blush: min(1, tip) } : {})); }
+  lay(g, sheet('counter', 1880, 1020, counter, -940, BAR - 14));
+  for (const who of ['j', 'f']) { const sv = served[who]; if (!sv) continue; const v = sm(sv.u), [x, y, q] = H[who], raised = phase === 'cheers' || phase === 'done'; g.save(); g.translate(lerp(0, x, v), lerp(GY, y, v)); g.rotate(q); glass(g, 0, 0, lerp(GS, 104, v), sv.d, t, sv.frac); g.restore(); void raised; }
+  if (ding) { const [x, y] = BELL; for (let i = -1; i < 2; i++) pen(g, `M${x + i * 20} ${y - 36 - abs(i) * -5} l${i * 8} ${-13}`, 4, '#fff0a8'); }
+  /* the bottles you can reach, the glass being made, and whatever is going into it */
+  MENU[tab].pour.slice(0, 6).forEach((id, i) => { const q = ING[id], [x, y] = shelf(i), up = pour && pour.id === id; if (up) return; fill(g, el(x + 4, y + 2, 26, 8), 'rgba(80,20,40,.28)'); bottle(g, x, y - (q.squeeze ? 16 : 0), q.squeeze ? 122 : 134, q); });
+  if (phase === 'make') { sh(g, el(0, GY + 1, 66, 14), '#fff4e0', 2.4); pen(g, el(0, GY + 1, 52, 10), 2, '#e8405c'); glass(g, shakeT > 0 ? sin(t * 40) * 5 * on : 0, GY - 3, GS, D, t); if (!D.total && !pour) T.glow(g, 0, GY - 90, 90 + sin(t * 4) * 8, 'rgba(255,240,170,.35)');
+    if (pour) { const q = ING[pour.id], v = sm(clamp(pour.t / .2, 0, 1)) * (1 - sm(clamp((pour.t - .65) / .2, 0, 1))), top = GY + SHAPE[kindOf(D)].top * GS; if (q.squeeze) { bottle(g, 0, top - 40 + sin(t * 30) * 3, 130, q); for (let i = 0; i < 5; i++) { const w = (pour.t * 2.2 + i / 5) % 1; sh(g, el((i - 2) * 9, lerp(top - 26, top + 60, w), 4, 7), `rgb(${q.col})`, 1.3); } } else { const by = top - 42; if (v > .1) pen(g, `M22 ${by + 4} Q0 ${by + 6} 0 ${top + 62}`, 8 * v, `rgb(${q.col})`); bottle(g, 142 - 26 * v, by - 20, 134, q, lerp(-.3, -1.8, v)); } } }
+  for (const q of parts) { if (q.hic) { const w = q.hic < .5 ? 'j' : 'f', [, , , x, y] = H[w], a = clamp(q.life * 2, 0, 1), X0 = x + (w === 'j' ? 92 : -92), Y0 = y - 66 - (1.1 - q.life) * 26; g.globalAlpha = a; sh(g, el(X0, Y0, 38, 21), '#fffaf0', 2.4); g.fillStyle = INK; g.font = `800 20px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('hic!', X0, Y0 + 1); g.globalAlpha = 1; } else T.star(g, q.x, q.y, 3 + q.life * 5, '#fff0a8'); }
+  if (!$('zbust').hidden && on) { const c = sin(t * 9) > 0; T.glow(g, c ? -340 : 340, L.top + 30, 420, c ? 'rgba(255,60,80,.9)' : 'rgba(80,110,255,.9)'); }
 }
-for (const b of document.querySelectorAll('#ztabs button')) b.addEventListener('click', () => { if (phase !== 'make' || tab === b.dataset.tab) return; touched = true; tab = b.dataset.tab; D = empty(tab); pour = null; render(); });
+function touch(e, look) {
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - L.cx) / L.s, y = (e.clientY - r.top - L.cy) / L.s; if (abs(x - JUKE) < 70 && y > -80 && y < 130) { if (!look) { juke = 5; [523, 659, 784, 1047, 880, 784, 659, 784].forEach((f, i) => FX.tone(f, .22, .05, { type: 'triangle', when: i * .16 })); } return true; }
+  if (phase !== 'make') return false; const i = MENU[tab].pour.slice(0, 6).findIndex((id, i) => { const [a, b] = shelf(i); return abs(x - a) < 36 && y > b - 140 && y < b + 24; }); if (i >= 0) { if (!look) add(MENU[tab].pour[i]); return true; }
+  if (Math.hypot(x - BELL[0], y - BELL[1] + 10) < 36 || (D.total && abs(x) < 70 && y > 180 && y < 380)) { if (!look) { if (D.total) { ding = .6; FX.bell(1568, .08, 1.2); serve(); } else no(); } return true; } return false;
+}
+const no = () => X.no();
+cv.addEventListener('pointerdown', e => { if (active && L) touch(e); }); cv.addEventListener('pointermove', e => { if (active && L && e.pointerType === 'mouse') cv.style.cursor = touch(e, true) ? 'pointer' : ''; });
+for (const b of document.querySelectorAll('#ztabs button')) b.addEventListener('click', () => { if (phase !== 'make' || tab === b.dataset.tab) return; tab = b.dataset.tab; D = empty(tab); pour = null; render(); });
 $('zserve').addEventListener('click', serve); $('zclear').addEventListener('click', () => { if (phase === 'make') { D = empty(tab); pour = null; render(); } });
 $('zmore').addEventListener('click', again); $('zjail').addEventListener('click', () => { drunk = 0; G.go('jail', { arrested: true }); }); $('zback').addEventListener('click', () => G.go('map')); $('zleave').addEventListener('click', () => G.go('map'));
 const soundLabel = () => { $('zsound').textContent = G.sound ? 'Sound on' : 'Sound off'; $('zsound').setAttribute('aria-pressed', G.sound); };
 $('zsound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); });
 G.scenes.bar = {
   frame, resize: layout,
-  enter() { active = true; touched = false; $('zui').hidden = false; soundLabel(); R3 = G.room3 ? G.room3.open('bar', 'The bar, from behind the counter. The two of them sit across it; the bottles, the bell, the ice and the garnishes can be tapped.') : null; if (R3) set3(); D = empty(tab); served = { j: null, f: null }; phase = 'make'; pour = null; glad = null; parts = []; $('zend').hidden = true; $('zbust').hidden = true; layout(); render(); if (document.fonts && document.fonts.load) { document.fonts.load('italic 600 20px Fraunces').then(() => { if (active) layout(); }).catch(() => { /* the fallback serif is fine */ }); document.fonts.load('700 14px Nunito'); } },
-  leave() { active = false; $('zend').hidden = true; $('zbust').hidden = true; $('zui').hidden = true; if (R3) { R3.close(); R3 = null; } },
-  debug: { get R3() { return R3; },  add, serve, get drunk() { return drunk; }, get D() { return D; }, get L() { return L; }, get phase() { return phase; }, get served() { return served; } }
+  enter() { active = true; juke = ding = 0; $('zui').hidden = false; soundLabel(); cv.setAttribute('aria-label', 'The bar, from behind the counter. Jana and Meher sit across it, with a snowy street behind them. The bottles, the bell and the jukebox can be tapped.'); D = empty(tab); served = { j: null, f: null }; phase = 'make'; pour = null; glad = null; parts = []; $('zend').hidden = true; $('zbust').hidden = true; layout(); render(); },
+  leave() { active = false; $('zend').hidden = true; $('zbust').hidden = true; $('zui').hidden = true; cv.style.cursor = ''; sheets.clear(); },
+  debug: { add, serve, get drunk() { return drunk; }, get D() { return D; }, get L() { return L; }, get phase() { return phase; }, get served() { return served; } }
 };
 })();
