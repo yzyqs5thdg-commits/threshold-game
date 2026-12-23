@@ -152,7 +152,7 @@ function open3() {
 }
 function choose(key) { if (G.music) G.music.set(key ? 'walk_' + ROUTES[key].room.slice(4) : null); if (R3) { R3.close(); R3 = null; } U.end.root.hidden = true; route = key; phase = key ? 'load' : 'choose'; CH.hidden = !!key; stepKey = ''; hud(); if (key) { G.room3.want(ROUTES[key].room); tone(587, .1, 'sine', .05); } else CH.querySelector('button').focus(); }
 function build() {
-  U = G.room3.ui('walk', { pills: ['where'], bar: [['go', 'Walk'], ['pace', 'Faster']], end: [['again', 'Walk again'], ['map', 'Back to the map', true]] });
+  U = G.stage.ui('walk', { pills: ['where'], bar: [['go', 'Walk'], ['pace', 'Faster']], end: [['again', 'Walk again'], ['map', 'Back to the map', true]] });
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; };
   CH = mk('div', 'over sheet'); CH.id = 'walkpick'; const paper = mk('div', 'paper'); paper.append(mk('h2', null, 'A walk at sunset'), mk('p', null, '116th Street down to 34th, talking about everything and anything.'));
   for (const k of ['r', 'b', 'a']) { const b = mk('button', null, ROUTES[k].name); b.addEventListener('click', () => choose(k)); for (const ev of ['pointerenter', 'focus']) b.addEventListener(ev, () => { point = k; }); paper.append(b); }

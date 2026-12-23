@@ -32,3 +32,9 @@ test('the photo booth: a strip acted out again, then four poses of our own and t
   for (let i = 0; i < 4; i++) { await p.click(`#pbody .chip:nth-child(${i * 2 + 2})`); await p.click('#psnap'); await step(46); } await step(60); assert.ok(await p.isVisible('#pout'), 'the strip is printed'); await p.click('#pback');
   await tap(...mid(await d(() => G.scenes.booth.debug.L.disp))); assert.ok(await p.isVisible('#pout'), 'and it is kept in the window');
 }));
+
+test('the cake: frosting from a bowl, sprinkles and a candle by hand, a wish, a slice each', T, () => play('cake', async ({ p, d, step, tap }) => {
+  const C = f => d(f); await tap(-312 + 5 * 54, 352); assert.equal(await C(() => G.scenes.cake.debug.C.frost), 5, 'lilac, from its bowl'); await p.click('text="Three"');
+  await tap(0, -56); await step(2); assert.ok(await C(() => G.scenes.cake.debug.C.dots.length > 5 && G.scenes.cake.debug.C.dots.every(q => q.tier === 2)), 'sprinkles land on the top tier'); await p.click('#ckui >> text="Toppings"'); await p.click('text="Candle"'); await tap(20, -50); await tap(-170, 150); assert.deepEqual(await C(() => G.scenes.cake.debug.C.tops.map(t => [t.kind, t.tier])), [['candle', 2], ['candle', 0]]);
+  await p.click('text="Light the candles"'); await step(12); assert.ok(await C(() => G.scenes.cake.debug.C.lit)); await p.click('text="Blow them out"'); await step(6); await p.click('text="Cut a slice"'); await step(70); assert.ok(await p.isVisible('text="Bake another"'), 'a slice each');
+}));

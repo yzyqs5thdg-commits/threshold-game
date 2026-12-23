@@ -195,7 +195,7 @@ function pick(key) {
 function act() { if (chap === 'study') leaveLibrary(); else if (chap === 'cross') hurry(); else if (chap === 'bar' && phase === 'sit') cheers(); }
 function build() {
   const names = [['go', 'Studying…']]; BEERS.forEach((b, i) => names.push(['b' + i, b.name]));
-  U = G.room3.ui('lib', { pills: ['where'], bar: names, end: [['again', 'Once more'], ['map', 'Back to the map', true]] });
+  U = G.stage.ui('lib', { pills: ['where'], bar: names, end: [['again', 'Once more'], ['map', 'Back to the map', true]] });
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; };
   CH = mk('div', 'over sheet'); CH.id = 'libpick'; const paper = mk('div', 'paper'); paper.append(mk('h2', null, 'Five minutes at the library'), mk('p', null, 'And then Arts and Crafts, obviously.'));
   for (const k of ['butler', 'uris']) { const b = mk('button', null, LIBS[k].name); b.addEventListener('click', () => pick(k)); paper.append(b); } CH.append(paper); U.root.append(CH);

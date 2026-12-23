@@ -142,7 +142,7 @@ function watch(i) {
 }
 function closeView() { if (!V || V.root.hidden) return; V.vid.pause(); V.vid.removeAttribute('src'); V.vid.load(); V.pic.removeAttribute('src'); V.root.hidden = true; }
 function build() {
-  U = G.room3.ui('pc', { bar: [['night', 'Night']], end: [] }); U.bar.style.alignContent = 'flex-end'; U.bar.style.justifyContent = 'flex-end';
+  U = G.stage.ui('pc', { bar: [['night', 'Night']], end: [] }); U.bar.style.alignContent = 'flex-end'; U.bar.style.justifyContent = 'flex-end';
   const mk = (tag, id) => { const e = document.createElement(tag); e.id = id; return e; };
   V = { root: mk('div', 'pcview'), vid: mk('video', 'pcvid'), pic: mk('img', 'pcimg'), cap: mk('p', 'pccap'), close: mk('button', 'pcclose') }; V.root.className = 'over sheet'; V.root.hidden = true;
   V.vid.playsInline = true; V.vid.setAttribute('playsinline', ''); V.vid.controls = true; V.vid.preload = 'none'; V.pic.alt = ''; V.pic.hidden = true; V.close.type = 'button'; V.close.textContent = 'Close'; V.root.append(V.vid, V.pic, V.cap, V.close); U.root.append(V.root);

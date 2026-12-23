@@ -78,7 +78,7 @@ function frame(dt) {
 }
 function open3() { R3 = G.room3 ? G.room3.open('sled', 'A snowy hill in Central Park, seen from behind two sleds at the top of it. Tap to push off; hold left or right to steer.') : null; if (R3) { set3(); layout(); if (S.st !== 'end') again(); else { place(0); follow(true); } } setStep(); }
 function build() {
-  U = G.room3.ui('sd', { out: 'park', bar: [['again', 'Again']] }); U.btn.again.hidden = true; U.btn.again.addEventListener('click', again);
+  U = G.stage.ui('sd', { out: 'park', bar: [['again', 'Again']] }); U.btn.again.hidden = true; U.btn.again.addEventListener('click', again);
   addEventListener('keydown', e => { if (!active || e.metaKey || e.ctrlKey) return; if (/^Arrow|^[ad]$/.test(e.key)) { keys[e.key] = true; e.preventDefault(); } if ((e.key === ' ' || e.key === 'ArrowUp') && !(e.target && e.target.tagName === 'BUTTON')) { e.preventDefault(); if (S.st === 'top') push(); else if (S.st === 'end') again(); } });
   addEventListener('keyup', e => { delete keys[e.key]; });
 }

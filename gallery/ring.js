@@ -105,7 +105,7 @@ function frame(dt) {
 }
 function open3() { R3 = G.room3 ? G.room3.open('ring', 'A small boxing ring under bright lamps, with a row of pigeons in hats watching. Meher and Jana face each other in big soft gloves. Tap anywhere, or the Bonk button, to throw a bonk; hold the Guard button to block.') : null; if (R3) { set3(); layout(); } setStep(); }
 function build() {
-  U = G.room3.ui('rg', { pills: ['count'], bar: [['guard', 'Guard'], ['hit', 'Bonk'], ['swap', 'Play as Jana']], end: [['again', 'Rematch'], ['back', 'Back to the map', true]] }); U.end.h.textContent = 'Knockout'; U.bar.style.alignContent = 'flex-end'; U.bar.style.flexWrap = 'nowrap';
+  U = G.stage.ui('rg', { pills: ['count'], bar: [['guard', 'Guard'], ['hit', 'Bonk'], ['swap', 'Play as Jana']], end: [['again', 'Rematch'], ['back', 'Back to the map', true]] }); U.end.h.textContent = 'Knockout'; U.bar.style.alignContent = 'flex-end'; U.bar.style.flexWrap = 'nowrap';
   U.btn.hit.addEventListener('click', bonk);
   const gb = U.btn.guard, down = e => { e.preventDefault(); hold = true; }, up = () => { hold = false; }; gb.addEventListener('pointerdown', down); gb.addEventListener('pointerup', up); gb.addEventListener('pointerleave', up); gb.addEventListener('pointercancel', up); gb.style.touchAction = 'none'; gb.style.userSelect = 'none';
   gb.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); keyHold = true; } }); gb.addEventListener('keyup', () => { keyHold = false; });

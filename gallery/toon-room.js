@@ -18,14 +18,14 @@ const FX = {
 };
 G.fx = FX;
 
-/* ---- a room. def: { label, enter(my), leave(my), frame(g, t, dt, my), down(x, y, my), move, up, key(name, my) }; what it needs to remember is in my */
+/* ---- a room. def: { label, size: [how much of it a wide window shows], enter(my), leave(my), frame(g, t, dt, my), down(x, y, my), move, up, key(name, my) }; what it needs to remember is in my */
 G.toonRoom = (id, def) => {
   const ui = document.createElement('div'); ui.id = id + 'tui'; ui.className = 'trui'; ui.hidden = true; ui.innerHTML = `<div class="over trhud"><button class="small out" type="button">Back to the map</button><button class="small snd" type="button" aria-pressed="true">Sound</button></div><div class="trbar"></div><p class="sr" aria-live="polite"></p>`; document.body.append(ui);
   const [out, snd] = ui.querySelectorAll('button'), bar = ui.querySelector('.trbar'), live = ui.querySelector('.sr'), cv = G.cv, my = { ui, bar, s: 1, w: 1600, h: 1000, t: 0 }; let on = false, store = new Map(), was = '', oldLabel = '', way = null;
   /* where the button in the corner goes: another place, or (f) something of the room's own */
   my.back = (to, f) => { way = f || (() => G.go(to)); out.classList.toggle('park', to === 'park'); out.textContent = `Back to the ${to}`; }; my.back('map');
   out.addEventListener('click', () => way()); const label = () => snd.setAttribute('aria-pressed', G.sound); snd.addEventListener('click', () => { G.sound = !G.sound; label(); if (def.sound) def.sound(my); });
-  const fit = () => { const W = G.W, H = G.H, s = min(max(W / 1700, H / 1500), W / 700, H / 1000); my.s = max(s, W / 1800); my.w = W / my.s; my.h = H / my.s; const k = `${W}x${H}x${G.DPR}`; if (k !== was) { was = k; store = new Map(); if (def.fit) def.fit(my); } };
+  const fit = () => { const W = G.W, H = G.H, [a, b] = def.size || [1700, 1000], s = min(max(W / a, H / 1500), W / 700, H / b); my.s = max(s, W / 1800); my.w = W / my.s; my.h = H / my.s; const k = `${W}x${H}x${G.DPR}`; if (k !== was) { was = k; store = new Map(); if (def.fit) def.fit(my); } };
   /* a picture painted once at the size it is shown */
   my.sheet = (name, w, h, f, k = 1) => { let c = store.get(name); if (!c) { c = document.createElement('canvas'); const s = min(my.s * G.DPR * k, 3600 / max(w, h)); c.width = Math.ceil(w * s); c.height = Math.ceil(h * s); const g = c.getContext('2d'); g.scale(s, s); g.translate(w / 2, h / 2); g.lineCap = g.lineJoin = 'round'; f(g); c.w = w; c.h = h; store.set(name, c); } return c; }; my.forget = name => store.delete(name);
   my.say = s => { live.textContent = s; };

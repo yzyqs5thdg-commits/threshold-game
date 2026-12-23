@@ -50,7 +50,7 @@ function layout() { if (R3) { R3.inset = { l: 0, t: 44, r: 0, b: 70 }; R3.size()
 function frame(dt) { if (!R3) { const g = G.cx; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1c2440'; g.fillRect(0, 0, G.cv.width, G.cv.height); if (G.room3 && G.room3.ready('sneak')) open3(); return; } update(Math.min(dt, .05)); R3.frame(dt); }
 function open3() { R3 = G.room3 ? G.room3.open('sneak', 'A prison yard at night, with three pigeons on watch. Hold anywhere, or the button, to tiptoe; let go to freeze.') : null; if (R3) { set3(); layout(); R3.goal.t.x = clamp(S.x + 6, -34, 34) * R3.K; R3.snap(); } setStep(); }
 function build() {
-  U = G.room3.ui('sn', { pills: ['count'], bar: [['go', 'Hold to tiptoe']], end: [['again', 'Sneak out again'], ['back', 'Back to the map', true]] }); U.end.h.textContent = 'Out';
+  U = G.stage.ui('sn', { pills: ['count'], bar: [['go', 'Hold to tiptoe']], end: [['again', 'Sneak out again'], ['back', 'Back to the map', true]] }); U.end.h.textContent = 'Out';
   const b = U.btn.go, down = e => { e.preventDefault(); btnHold = true; }, up = () => { btnHold = false; }; b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up); b.style.touchAction = 'none'; b.style.userSelect = 'none';
   b.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); keyHold = true; } }); b.addEventListener('keyup', () => { keyHold = false; });
   addEventListener('keydown', e => { if (!active || e.metaKey || e.ctrlKey || (e.target && e.target.tagName === 'BUTTON')) return; if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); keyHold = true; } });

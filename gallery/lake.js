@@ -242,7 +242,7 @@ function frame(dt) {
 }
 function open3() { R3 = G.room3 ? G.room3.open('lake', 'The Lake in Central Park from a rowing boat, with a second boat alongside. Touch the water to row there; the first boat to reach a turtle spots it.') : null; if (R3) { set3(); R3.my.out = false; layout(); view(true); if (S.tur && S.found.length >= S.tur.length) { R3.my.out = true; liftCam(); R3.snap(); endText(); } } setStep(); }
 function build() {
-  U = G.room3.ui('lk', { out: 'park', end: [['again', 'Race again'], ['park', 'Back to the park', true], ['back', 'Back to the map', true]] });
+  U = G.stage.ui('lk', { out: 'park', end: [['again', 'Race again'], ['park', 'Back to the park', true], ['back', 'Back to the map', true]] });
   U.end.again.addEventListener('click', again); U.end.park.addEventListener('click', () => G.go(G.scenes.park ? 'park' : 'garden')); U.end.back.addEventListener('click', () => G.go('map'));
   addEventListener('keydown', e => { if (!active || e.metaKey || e.ctrlKey) return; if (/^Arrow|^[wasd]$/.test(e.key)) { keys[e.key] = true; e.preventDefault(); } });
   addEventListener('keyup', e => { delete keys[e.key]; });

@@ -138,6 +138,7 @@ function paint(g, who, J, s0, w, part = 'all') {
   const H = J.head, headed = f => { g.save(); g.translate(H[0], H[1]); g.rotate((s.tilt || 0) + J.rot * (J.free ? 1 : .5)); g.scale(J.hs || HEAD, J.hs || HEAD); g.translate(0, -168 + (s.bob || 0)); f(); g.restore(); };
   const lap = J.sit > .5 && J.leg.L ? Math.sign((J.leg.L.p[1][0] + J.leg.R.p[1][0]) / 2 - H[0]) || 1 : 0, arms = ['L', 'R'].map(k => J.arm[k]).sort((a, b) => a.z - b.z), drawArm = (A, join) => armD(g, who, C, A, w, A.how || 'rest', A.turn, join), high = A => A.p[2][1] < H[1] + 70, front = A => A.front;
   if (part === 'arms') { for (const A of arms) if (front(A)) { if (A.split) halfArm(g, who, C, A, w, 1); else drawArm(A); } return; }
+  if (part === 'head') { headed(() => { if (rear) { behind(g, who, s); if (typeof w.strap === 'function') w.strap(g); } else { face(g, who, s); hairFront(g, who, s); } }); return; }                    /* over the back of a chair, say */
   const legs = ['L', 'R'].map(k => J.leg[k]).sort((a, b) => a.z - b.z), below = () => { for (const L of legs) legD(g, who, C, L, w, J); };
   if (part === 'legs') { below(); skirtD(g, w, J, C); return; }
   if (J.ground) { const x = (J.leg.L.p[2][0] + J.leg.R.p[2][0]) / 2; g.fillStyle = 'rgba(60,20,50,.24)'; g.beginPath(); g.ellipse(x, FLOOR + 6, 150, 17, 0, 0, TAU); g.fill(); }

@@ -55,11 +55,11 @@ function frame3(dt) {
   if (U.tab === 'live') for (const [k] of NEEDS) { const b = U.bars && U.bars[k]; if (b) b.style.width = Math.round(M[k] * 100) + '%'; }
   R.frame(dt);
 }
-function layout() { if (R3) U.inset(R3); }
+function layout() { if (R3) { const [l, t, r, b] = U.free(); R3.inset = { l, t, r: G.W - r, b: G.H - b }; R3.size(); } }
 function frame(dt) { if (!R3) { const g = G.cx; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#f6ead8'; g.fillRect(0, 0, G.cv.width, G.cv.height); if (G.room3 && G.room3.ready('flat')) open3(); return; } frame3(Math.min(dt, .05)); }
 function open3() { R3 = G.room3 ? G.room3.open('flat', 'An apartment to furnish. Furniture can be dragged across the floor; tap a piece to turn it or use it.') : null; if (R3) { set3(); layout(); } setStep(); }
 function build() {
-  U = G.room3.ui('fl', { tabs: [['home', 'Furnish'], ['paint', 'Paint'], ['live', 'Live in it']], foot: [['all', 'Furnish it for me'], ['none', 'Empty the flat', true]], end: [] });
+  U = G.stage.ui('fl', { tabs: [['home', 'Furnish'], ['paint', 'Paint'], ['live', 'Live in it']], foot: [['all', 'Furnish it for me'], ['none', 'Empty the flat', true]], end: [] });
   U.fill = tab => {
     if (tab === 'home') { let row = U.head('Bring in'); for (const [id, name] of ITEMS) U.chip(row, name, null, !!S.on[id], () => (S.on[id] ? away(id) : (place(id), sel = id, U.render())));
       if (sel && S.on[sel]) { row = U.head(BY[sel][1]); U.chip(row, 'Turn it', null, null, () => turn(sel)); if (BY[sel][2]) U.chip(row, NEEDS.find(n => n[0] === BY[sel][2])[2], null, null, () => use(BY[sel][2], sel)); U.chip(row, 'Put it away', null, null, () => away(sel)); }

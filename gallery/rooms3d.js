@@ -172,31 +172,9 @@ cv3.addEventListener('pointermove', e => { if (cur) cur.move(e); });
 cv3.addEventListener('pointerup', e => { if (cur) cur.up(e); }); cv3.addEventListener('pointercancel', e => { if (cur) cur.up(e); });
 cv3.addEventListener('wheel', e => { if (cur) cur.wheel(e); }, { passive: false });
 
-/* The newer games have no markup of their own in the page. This builds the usual furniture for one: a line of help, any counters,
-   the sound and leave buttons, a row of actions along the bottom, and an ending card. */
-function ui(id, o) {
-  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; };
-  const root = mk('div'), hud = mk('div', 'over g3hud'), step = mk('p', 'pill step'), row = mk('div', 'krow'), U = { root, step, pills: {}, btn: {}, end: {} }; root.id = id + 'ui'; root.hidden = true; step.setAttribute('aria-live', 'polite');
-  for (const k of o.pills || []) { U.pills[k] = mk('span', 'pill'); row.append(U.pills[k]); }
-  const sound = mk('button', 'small snd'), leave = mk('button', 'small out', 'Back to the map'), label = () => { sound.textContent = G.sound ? 'Sound on' : 'Sound off'; sound.setAttribute('aria-pressed', G.sound); };
-  sound.addEventListener('click', () => { G.sound = !G.sound; label(); }); if (o.out) leave.classList.add(o.out); leave.addEventListener('click', () => G.go(o.out && G.scenes[o.out] ? o.out : 'map')); row.append(sound, leave); hud.append(step, row); root.append(hud);
-  const bar = U.bar = mk('div', 'over g3bar'); for (const [k, text] of o.bar || []) { U.btn[k] = mk('button', null, text); bar.append(U.btn[k]); } root.append(bar);
-  const sheet = U.end.root = mk('div', 'over sheet'), paper = mk('div', 'paper'); sheet.hidden = true; U.end.h = mk('h2'); U.end.p = mk('p'); paper.append(U.end.h, U.end.p);
-  for (const [k, text, alt] of o.end || []) { U.end[k] = mk('button', alt ? 'alt' : null, text); paper.append(U.end[k]); } sheet.append(paper); root.append(sheet); document.body.append(root);
-  /* a panel down the side (along the bottom on a phone): tabs, a body the game fills with headings and chips, and a foot for its main buttons */
-  if (o.tabs) { const panel = U.panel = mk('div', 'g3panel'), tabs = mk('div', 'g3tabs'), body = U.body = mk('div', 'g3body'), foot = U.foot = mk('div', 'g3foot'); U.tab = o.tabs[0][0]; U.tabs = {};
-    for (const [k, text] of o.tabs) { const b = U.tabs[k] = mk('button', null, text); b.addEventListener('click', () => { if (U.tab === k) return; U.tab = k; U.render(); }); tabs.append(b); }
-    for (const [k, text, alt] of o.foot || []) { U.btn[k] = mk('button', alt ? 'alt' : null, text); foot.append(U.btn[k]); } panel.append(tabs, body, foot); root.insertBefore(panel, sheet);
-    U.head = t => { const h = mk('h3', null, t), row = mk('div', 'chips'); body.append(h, row); return row; };
-    U.chip = (row, text, sw, pressed, fn) => { const b = mk('button', 'chip'); if (pressed != null) b.setAttribute('aria-pressed', !!pressed); if (sw) { const d = mk('span', 'sw'); d.style.background = sw; b.append(d); } b.append(text); b.addEventListener('click', fn); row.append(b); return b; };
-    U.note = t => { const p = mk('p', null, t); body.append(p); return p; };
-    U.render = () => { body.textContent = ''; for (const k in U.tabs) U.tabs[k].setAttribute('aria-pressed', k === U.tab); if (U.fill) U.fill(U.tab); };
-    U.inset = R => { const r = panel.getBoundingClientRect(), land = G.W > G.H; R.inset = land ? { l: 0, t: 44, r: G.W - r.left + 8, b: 0 } : { l: 0, t: 58, r: 0, b: G.H - r.top + 4 }; R.size(); }; }
-  U.show = () => { root.hidden = false; sheet.hidden = true; label(); if (U.render) U.render(); }; U.hide = () => { root.hidden = true; sheet.hidden = true; }; return U;
-}
 
 G.room3 = {
-  want, warm, ui, ready: id => !!(k3.ok && store[id] && store[id].state === 'ready'), coming: id => !!(store[id] && store[id].state === 'loading'),
+  want, warm, ready: id => !!(k3.ok && store[id] && store[id].state === 'ready'), coming: id => !!(store[id] && store[id].state === 'loading'),
   /* Put a room's set on show. Comes back empty if it cannot be (then the room paints itself as it always did). */
   open(id, label) {
     const S = store[id]; if (!k3.ok || !S || S.state !== 'ready') { want(id); return null; }
