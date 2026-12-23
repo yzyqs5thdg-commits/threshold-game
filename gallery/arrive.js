@@ -9,7 +9,7 @@ const { hand } = L, { tone, clamp } = G;
 /* place: [hand, seconds before it gives way, seconds to give way], pop: seconds */
 const HOW = {
   kitchen: { pop: 1.9 }, rooftop: { hand: ['paint', 0.54, 1.54] }, chai: { hand: ['pencil', 0.42, 1.4] }, dumplings: { pop: 1.9 }, medal: { hand: ['print', 0.48, 1.12] },
-  mexico: { hand: ['paint', 0.42, 1.26] }, city: { hand: ['film', 0.42, 1.26] }, un: { hand: ['blueprint', 0.36, 1.12] }, table: { hand: ['paint', 0.36, 1.26] },
+  city: { hand: ['film', 0.42, 1.26] }, un: { hand: ['blueprint', 0.36, 1.12] }, table: { hand: ['paint', 0.36, 1.26] },
   garden: { hand: ['paint', 0.42, 1.68] }, park: { hand: ['pencil', 0.42, 1.82] }, wardrobe: { pop: 1.8 }, booth: { hand: ['film', 0.48, 1.26] }, tarot: { hand: ['glass', 0.6, 1.4] }, bar: { hand: ['glass', 0.48, 1.26] }, jail: { hand: ['film', 0.66, 1.68] },
   lake: { hand: ['pencil', 0.42, 1.54] }, cake: { pop: 2 }, reef: { hand: ['squares', 0.42, 1.12] },
   walk: { hand: ['film', 0.42, 1.4] }, lib: { hand: ['pencil', 0.48, 1.54] }

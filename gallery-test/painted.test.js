@@ -111,3 +111,11 @@ test('the Bahamas: sail to a stop by tapping, drop anchor, look through its post
   for (let i = 0; i < n; i++) { await d(i => { const x = G.scenes.bahamas.debug; x.B.x = x.STOPS[i].x; x.B.v = 0; x.go(null); }, i); await step(4); assert.ok(await p.isVisible('#banchor'), 'anchor at ' + i); await p.click('#banchor'); assert.ok(await p.isVisible('#bview')); for (let k = 0; k < 6 && await p.isVisible('#bnext') && await p.isEnabled('#bnext'); k++) await p.click('#bnext'); await p.click('#bclose'); await step(4); }
   assert.equal((await B()).got, 7); await p.waitForSelector('#bend', { state: 'visible', timeout: 4000 }); await p.click('#bstay'); assert.equal(await p.isVisible('#bend'), false);
 }));
+
+test('the Mexico wing: break the paper star, walk to a picture and look closer, stamp every hall, and sit in front of the dawn', T, () => play('mexico', async ({ p, d, step }) => {
+  const D = f => d(f), at = (x, dy) => d(([x, dy]) => { const q = G.scenes.mexico.debug; return q.V.px(x * q.L.Q - q.camX, dy == null ? q.L.cy : dy); }, [x, dy]);
+  await step(20); await p.mouse.click(...await at(330, -240)); await step(6); assert.ok(await D(() => G.scenes.mexico.debug.sweets.length) > 0, 'sweets');
+  await d(() => { const q = G.scenes.mexico.debug; q.P.x = 940; q.camInit = false; }); await step(4); await p.mouse.click(...await at(1190)); await step(60); assert.ok(await p.isVisible('#xview'), 'she walks up to it and it opens'); assert.match(await p.getAttribute('#xvid', 'src'), /mx_boat\.mp4/); await p.click('#xclose'); assert.match(await p.textContent('#xstamps'), /1 of 6/);
+  for (const x of [2480, 3950, 5260, 6820, 7560]) { await d(x => { const q = G.scenes.mexico.debug; q.P.x = x; q.P.v = 0; q.camInit = false; }, x); await step(4); await p.click('#xlook'); assert.ok(await p.isVisible('#xview')); await p.keyboard.press('Escape'); }
+  assert.match(await p.textContent('#xstamps'), /6 of 6/); await step(3); await p.click('#xsit'); await step(130); assert.ok(await p.isVisible('#xend')); await p.click('#xstay'); await p.click('#xsit'); await step(6); assert.equal(await D(() => G.scenes.mexico.debug.P.seated), false);
+}));
