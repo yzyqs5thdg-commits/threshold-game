@@ -130,3 +130,13 @@ test('Spicy Village: six things found, the usual ordered, ten dumplings halved w
   for (let i = 0; i < 5; i++) { await tap(L.pj.x, L.pj.y); await step(30); } await step(60); assert.equal((await D()).eaten, 10); assert.equal((await D()).phase, 'noodles');
   await step(30); await p.mouse.move(...await d(([x, y]) => G.scenes.dumplings.debug.V.px(x, y), [L.pj.x, L.pj.y])); await p.mouse.down(); await step(80); await p.mouse.up(); await step(50); assert.ok(await p.isVisible('#ddone')); await p.click('#dagain'); assert.equal((await D()).phase, 'order');
 }));
+
+test('chai: spiced, caught before it boils over, coffee, milk, shaken, foamed, and handed across', T, () => play('chai', async ({ p, d, tap, step }) => {
+  const C = () => d(() => { const c = G.scenes.chai.debug.C; return { step: c.step, level: c.level, over: c.over, brew: c.brew, shaken: c.D.shaken, whip: c.whip, n: Object.values(c.spices).filter(Boolean).length }; }), L = await d(() => G.scenes.chai.debug.L), at = (x, y) => [L.ox + x * L.K, L.oy + y * L.K], px = (x, y) => d(([a, b]) => G.scenes.chai.debug.V.px(a, b), at(x, y));
+  const chip = async i => { const [x, y] = await d(k => { const c = G.scenes.chai.debug.chips()[k]; return [c.x, c.y]; }, i); await tap(x, y); };
+  for (const i of [0, 1, 2]) await chip(i); await chip(2); assert.equal((await C()).n, 2, 'a second tap takes one out'); await p.click('#cnext'); await tap(...at(0, -60)); assert.equal((await C()).step, 'boil', 'too early does nothing');
+  for (let i = 0; i < 90 && (await C()).level < .75; i++) await step(4); await tap(...at(0, -60)); await step(40); assert.deepEqual([(await C()).step, (await C()).over], ['moka', 0]);
+  await chip(0); await p.click('#cnext'); for (let i = 0; i < 60 && (await C()).brew < 1; i++) await step(6); await tap(...at(0, -60)); assert.equal((await C()).step, 'milk'); await chip(5); await p.click('#cnext'); await step(130); assert.equal((await C()).step, 'mode');
+  await chip(0); await step(20); await p.mouse.move(...await px(-54, -60)); await p.mouse.down(); for (let i = 0; i < 24 && (await C()).step === 'shake'; i++) { await p.mouse.move(...await px(-54, i % 2 ? -110 : -20)); await step(1); } await p.mouse.up(); await step(60); assert.deepEqual([(await C()).step, (await C()).shaken], ['foam', true]);
+  await chip(0); await p.mouse.move(...await px(-64, -50)); await p.mouse.down(); await step(90); await p.mouse.up(); await step(70); assert.equal((await C()).step, 'done'); await step(110); assert.ok(await p.isVisible('#cdone')); await p.click('#cagain'); assert.equal((await C()).step, 'spice');
+}));

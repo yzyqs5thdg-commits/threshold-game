@@ -23,9 +23,9 @@ test('it can be skipped, and is only offered after that', async () => {
 test('a crossing is played through for real, and the place is there after it', async () => {
   const X = await open({ size: [640, 360], still: true }), p = X.page;
   try {
-    await p.evaluate(() => { G.begin(); G.room3.want('chai'); }); await X.until(() => G.room3.ready('chai'), null, 30000);
-    await p.evaluate(() => { G.go('chai'); }); await X.step(6); assert.deepEqual(await p.evaluate(() => [G.wipe.busy, location.hash]), [true, '#map'], 'covering first');
-    await X.step(22); assert.equal(await p.evaluate(() => location.hash), '#chai'); await X.step(25); assert.equal(await p.evaluate(() => G.wipe.busy), false, 'the cover is off'); assert.equal(await p.evaluate(() => document.getElementById('wipe').hidden), true);
+    await p.evaluate(() => { G.begin(); G.room3.want('reef'); }); await X.until(() => G.room3.ready('reef'), null, 30000);
+    await p.evaluate(() => { G.go('reef'); }); await X.step(6); assert.deepEqual(await p.evaluate(() => [G.wipe.busy, location.hash]), [true, '#map'], 'covering first');
+    await X.step(22); assert.equal(await p.evaluate(() => location.hash), '#reef'); await X.step(25); assert.equal(await p.evaluate(() => G.wipe.busy), false, 'the cover is off'); assert.equal(await p.evaluate(() => document.getElementById('wipe').hidden), true);
     /* the brush: once through every hand and back to the place itself */
     for (let i = 0; i < 7; i++) { await p.click('#brush'); await X.step(28, .05); assert.equal(await p.evaluate(() => G.k3.look.hand.mode > 0 && G.k3.look.hand.k === 0), true, 'hand ' + i); } await p.click('#brush'); await X.step(28, .05); assert.equal(await p.evaluate(() => G.k3.look.hand.mode), 0);
     assert.deepEqual(X.errors, []);
