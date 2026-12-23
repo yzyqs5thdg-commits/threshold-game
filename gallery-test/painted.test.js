@@ -191,3 +191,15 @@ test('the library: five minutes of work, across the campus with the trees lit, a
   for (const [who, i] of [['j', 1], ['f', 2]]) { await tapAt(i); await step(2); assert.equal(await S(s => s.phase), 'pour'); await p.mouse.move(500, 400); await p.mouse.down(); await step(12); await p.mouse.up(); assert.match(await p.textContent('#libui .step'), /more/, 'not full yet'); await p.mouse.down(); await step(30); await p.mouse.up(); assert.equal(await d(w => G.scenes.lib.debug.S.pick[w], who), i); assert.ok(await d(w => G.scenes.lib.debug.S.fill[w] > .7, who)); await step(30); }
   await step(50); assert.equal(await at(), 'table'); assert.deepEqual(await S(s => s.pick), { j: 1, f: 2 }, 'the same two beers'); await tap(0, -200); await step(110); assert.ok(await p.isVisible('#libui .sheet')); await p.click('#libui .sheet button'); await step(2); assert.ok(await p.isVisible('#libpick'), 'once more');
 }));
+test('the walk home: each of the three ways goes from end to end without a hitch, they and the city answer a touch, and every ending comes round in its turn', T, () => play('walk', async ({ p, d, tap, step }) => {
+  const W = f => d(`(${f})(G.scenes.walk.debug)`), kinds = [];
+  for (let i = 1; i < 4; i++) {
+    await p.click(`#walkpick button:nth-of-type(${i})`); assert.ok(!(await p.isVisible('#walkpick'))); await step(14); assert.equal(await W(q => q.chap), 'walk'); const x = await W(q => q.S.p); await step(20); assert.ok(await W(q => q.S.p) > x + 150, 'they are walking');
+    const spots = await W(q => q.S.I.filter(o => o.t === 'sight').map(o => o.q)); assert.equal(spots.length, 7);
+    for (const q of spots) { await d(q => { G.scenes.walk.debug.S.p = q + 420; }, q); await step(3); }        /* past all seven */
+    await d(q => { G.scenes.walk.debug.S.p = q + 900; }, spots[1]); await step(1); const c = await d(() => { const q = G.scenes.walk.debug, o = q.S.I.filter(o => o.t === 'sight' && o.box)[1], b = o.box, x = o.side > 0 ? Math.min(b[0] + b[2] * .8, q.V.right - 30) : Math.max(b[0] + b[2] * .2, q.V.left + 30); return [x, b[1] + b[3] * .4]; }); await tap(...c); assert.ok(await W(q => q.S.I.some(o => o.t === 'sight' && o.on > 0 || o.t === 'pal' && o.up > 0)), 'touched, it lights up');
+    await tap(...await W(q => [-q.L.gx, q.L.fy - 300])); assert.ok(await W(q => q.S.spin.j > 0), 'and she shows off'); await step(40);
+    await p.click('#walkui .g3bar button:nth-of-type(1)'); await step(40); const s = await W(q => q.S.p); await step(10); assert.ok(await W(q => q.S.p) - s < 3, 'stopped'); await p.click('#walkui .g3bar button:nth-of-type(2)'); await step(20); assert.ok(await W(q => q.S.v) > 400, 'and off again, faster');
+    await d(() => { const q = G.scenes.walk.debug; q.S.p = q.LEN - 60; }); await step(46); assert.equal(await W(q => q.chap), 'table'); kinds.push(await W(q => q.kind)); await tap(0, -150); await step(140); assert.ok(await p.isVisible('#walkui .sheet')); await p.click('#walkui .sheet button'); await step(2); assert.ok(await p.isVisible('#walkpick'), 'another way, then');
+  } assert.deepEqual(kinds, ['froyo', 'wine', 'food']);
+}));
