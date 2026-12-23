@@ -117,7 +117,7 @@ function pick(my, i) { if (my.ph !== 'fan' || my.pt < .5 || my.gone.has(i)) retu
 function settle(my) { const c = CARDS[my.card]; if (c.good) { my.kept.push(my.card); if (my.kept.length >= 3) { my.done = 1; go(my, 'end'); [784, 988, 1175, 1568].forEach((f, i) => FX.bell(f, .06, 1.8, i * .12)); $end(my); } else go(my, 'fan'); } else { my.gone.clear(); my.held = 0; my.auto = false; go(my, 'shuffle'); my.toss = { id: my.card, t: 0 }; FX.noise(.3, .16, 'bandpass', 600, { to: 2600 }); } }
 const $end = my => { my.buttons([['Read again', () => { my.kept = []; my.gone.clear(); my.held = 0; my.auto = false; my.again = true; go(my, 'shuffle'); }], ['Back to the map', () => G.go('map'), 1]]); my.say('The Sun, the Star, the Magician.'); };
 
-const LINE_AT = my => { const c = CARDS[my.card]; if (my.ph === 'shuffle') return my.turn === 0 && my.t < 6 ? 'Will it all work out?' : my.toss && my.toss.t < 2.2 ? (my.turn % 2 ? 'Shuffle again.' : 'No. Again.') : ''; if (my.ph === 'react') return c.good ? c.say : my.pt < 1.2 ? '\u2026' : ''; return ''; };
+const LINE_AT = my => { const c = CARDS[my.card]; if (my.ph === 'shuffle') return my.turn === 0 && my.t < 6 ? 'Will it all work out?' : my.toss && my.toss.t < 2.2 ? (my.turn % 2 ? 'Shuffle again.' : 'No. Again.') : ''; if (my.ph === 'react') return c.good ? c.say : ''; return ''; };
 G.toonRoom('tarot', {
   label: 'The steps at Columbia at night, drawn as a cartoon. Jana and Meher sit cross-legged on a blanket among candles, with a deck of tarot cards. Shuffle, then choose a card.',
   enter(my) { Object.assign(my, { turn: 0, kept: [], gone: new Set(), held: 0, auto: false, again: false, card: null, toss: null, sparks: [], done: 0 }); go(my, 'shuffle'); },

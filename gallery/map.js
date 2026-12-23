@@ -140,7 +140,7 @@ function travel(p) {
 }
 function update(dt) {
   const t = G.time;
-  if (trip) { trip.u = Math.min(1, trip.u + dt / trip.dur); const k = sm(trip.u); av.x = lerp(trip.x0, trip.x1, k); av.y = lerp(trip.y0, trip.y1, k); av.phase += dt * 10; if (trip.u >= 1 && !trip.sent) { trip.sent = true; cur = trip.place.id; visited.add(cur); G.go(cur); } }
+  if (trip) { trip.u = Math.min(1, trip.u + dt / trip.dur); const k = sm(trip.u); av.x = lerp(trip.x0, trip.x1, k); av.y = lerp(trip.y0, trip.y1, k); av.phase += dt * 10; if (trip.u >= 1 && !trip.sent) { trip.sent = true; cur = trip.place.id; visited.add(cur); G.go(cur === 'kitchen' && G.scenes.maggi ? 'maggi' : cur); } }
   moth.x = lerp(moth.x, av.x + 24 + Math.sin(t * 1.1) * 8, 1 - Math.exp(-dt * 3)); moth.y = lerp(moth.y, av.y - 62 + Math.sin(t * 2.3) * 6, 1 - Math.exp(-dt * 3));
 }
 function route(g, a, b, bend, t) { const mx = (a[0] + b[0]) / 2 + (a[1] - b[1]) * bend, my = (a[1] + b[1]) / 2 + (b[0] - a[0]) * bend; g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2; g.setLineDash([3, 8]); g.lineDashOffset = -t * 9 * still(); g.lineCap = 'round'; g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(mx, my, b[0], b[1]); g.stroke(); g.setLineDash([]); return u => [(1 - u) * (1 - u) * a[0] + 2 * u * (1 - u) * mx + u * u * b[0], (1 - u) * (1 - u) * a[1] + 2 * u * (1 - u) * my + u * u * b[1]]; }

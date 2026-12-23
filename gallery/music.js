@@ -36,6 +36,7 @@ const TUNES = {
   dumplings: { style: 'swing', key: 9, bpm: 118, lead: 'vibes', comp: 'guitar', pent: true },
   bahamas: { style: 'calypso', key: 0, bpm: 118, lead: 'pan', comp: 'guitar' },
   mexico: { style: 'latin', key: 2, minor: true, bpm: 96, lead: 'trumpet', comp: 'guitar' },
+  maggi: { style: 'waltz', key: 5, bpm: 100, lead: 'piano', comp: 'piano', wet: .42 },
   reef: { style: 'dream', key: 4, bpm: 70, lead: 'vibes', comp: 'vibes', wet: .55 },
   puntacana: { style: 'calypso', key: 5, bpm: 126, lead: 'pan', comp: 'piano' },
   wardrobe: { style: 'funk', key: 3, bpm: 108, lead: 'vibes', comp: 'rhodes' },

@@ -25,7 +25,7 @@ const labels = document.createElement('div'); labels.id = 'm3labels'; labels.hid
 G.cv.after(cv3, labels);
 
 /* games that live at a place: each has its own label there; tapping it walks the two of them over and straight into the game */
-const GAMES = [{ id: 'lake', name: 'Turtle race on the Lake', at: 'garden' }, { id: 'cake', name: 'The cake counter', at: 'chai' }, { id: 'flat', name: 'The apartment', at: 'frontdoor' }, { id: 'sneak', name: 'The getaway', at: 'jail' }, { id: 'ring', name: 'The ring', at: 'medal' }, { id: 'reef', name: 'The reef', at: 'mexico' }, { id: 'walk', name: 'The sunset walk', at: 'road' }, { id: 'lib', name: 'The library, then the bar', at: 'tarot' }];
+const GAMES = [{ id: 'lake', name: 'Turtle race on the Lake', at: 'garden' }, { id: 'kitchen', name: 'Run the Maggi counter', at: 'kitchen' }, { id: 'cake', name: 'The cake counter', at: 'chai' }, { id: 'flat', name: 'The apartment', at: 'frontdoor' }, { id: 'sneak', name: 'The getaway', at: 'jail' }, { id: 'ring', name: 'The ring', at: 'medal' }, { id: 'reef', name: 'The reef', at: 'mexico' }, { id: 'walk', name: 'The sunset walk', at: 'road' }, { id: 'lib', name: 'The library, then the bar', at: 'tarot' }];
 
 /* ------------------------------------------------------------------ roads: the shortest way between two places, walked around the buildings and not through them */
 const adj = {}, plen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
@@ -314,7 +314,7 @@ function movePair(dt, t) {
     else { J.pos.copy(V(p.x, p.y, h)); const q = seg.mode === 'walk' && trip.s - seg.at > back ? along(seg, (trip.s - seg.at - back) / seg.cost) : { x: p.x - p.tx * back, y: p.y - p.ty * back }; F.pos.lerp(V(q.x, q.y, h), 1 - Math.exp(-dt * 14)); }
     goal.t.lerp(new T3.Vector3(J.pos.x, 1.2, J.pos.z), 1 - Math.exp(-dt * 1.1));
     if (trip.s >= trip.total) arrive(trip.id, trip.scene);
-  } else if (trip && trip.done) { trip.wait -= dt; if (trip.wait <= 0 && !trip.sent) { trip.sent = true; G.go(trip.scene || (trip.id === 'garden' && G.scenes.park && G.k3 && G.k3.ok ? 'park' : trip.id)); } }
+  } else if (trip && trip.done) { trip.wait -= dt; if (trip.wait <= 0 && !trip.sent) { trip.sent = true; G.go(trip.scene || (trip.id === 'kitchen' && G.scenes.maggi) && 'maggi' || (trip.id === 'garden' && G.scenes.park && G.k3 && G.k3.ok ? 'park' : trip.id)); } }
   const right = new T3.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
   for (const P of [J, F]) { const dx = P.pos.clone().sub(P.last), side = dx.dot(right); if (Math.abs(side) > .004) P.dir = side > 0 ? 1 : -1; P.last.copy(P.pos); P.walk = lerp(P.walk, moving, 1 - Math.exp(-dt * 10)); if (moving) P.phase += dt * 10.5;
     P.sp.position.copy(P.pos); if (onBoat) P.sp.position.y += Math.sin(t * 1.7) * .03;
