@@ -9,7 +9,7 @@ const CDN = 'https://cdn.jsdelivr.net/npm/three@0.128.0/';
 const TYPES = { '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html' };
 
 /* still: the page's own frame loop is held, and only step() moves it. Software rendering is slow, so a page that is not drawing all the time is many times quicker to work with. */
-exports.open = async ({ scene = 'map', size = [800, 450], touch = false, still = false, film = false, calm = false } = {}) => {
+exports.open = async ({ scene = 'map', size = [800, 450], touch = false, still = false, film = false, calm = false, dpr = 1 } = {}) => {
   const page0 = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:14px system-ui}[hidden]{display:none!important}</style></head><body>' + fs.readFileSync(ROOT + 'index.html', 'utf8') + '</body></html>';
   const server = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end(page0); }
@@ -18,7 +18,7 @@ exports.open = async ({ scene = 'map', size = [800, 450], touch = false, still =
   });
   await new Promise(ok => server.listen(0, ok));
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const page = await (await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch, reducedMotion: calm ? 'reduce' : 'no-preference' })).newPage();
+  const page = await (await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: touch, deviceScaleFactor: dpr, reducedMotion: calm ? 'reduce' : 'no-preference' })).newPage();
   await page.route(CDN + '**', rt => rt.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(THREE, rt.request().url().slice(CDN.length))) }));
   await page.route('https://fonts.googleapis.com/**', rt => rt.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   /* script errors, thrown or reported (the frame loop reports a place whose frame fails, and carries on); a missing photograph is neither */

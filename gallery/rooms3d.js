@@ -107,7 +107,7 @@ function Room(id, S) {
   R.pointAt = (e, y) => { aim(e); plane.set(up, -(y * K + GROUND)); return ray.ray.intersectPlane(plane, v3) ? root.worldToLocal(v3.clone()) : null; };
   R.fit = () => { const W = G.W, H = G.H, fw = Math.max(120, W - R.inset.l - R.inset.r), fh = Math.max(120, H - R.inset.t - R.inset.b), tan = Math.tan(camera.fov * Math.PI / 360), w = (cm.w || sz[0] + 8) * K, h = (cm.h || sz[2] + 6) * K;
     fitD = Math.max(w * H / (2 * tan * fw), h * H / (2 * tan * fh)) * (cm.pad || 1.04); camera.aspect = W / H; camera.setViewOffset(W, H, (R.inset.r - R.inset.l) / 2, (R.inset.b - R.inset.t) / 2, W, H); camera.updateProjectionMatrix(); };
-  R.size = () => { const r = k3.renderer; r.setPixelRatio(Math.min(window.devicePixelRatio || 1, k3.ratio)); r.setSize(G.W, G.H, false); R.fit(); fx.scale.value = r.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); if (!R.zoomed) { goal.d = fitD; } };
+  R.size = () => { const r = k3.renderer; r.setPixelRatio(k3.px ? k3.px() : Math.min(window.devicePixelRatio || 1, 2)); r.setSize(G.W, G.H, false); R.fit(); fx.scale.value = r.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); if (!R.zoomed) { goal.d = fitD; } };
   R.home = () => { R.zoomed = false; goal.th = base.th; goal.ph = base.ph; goal.d = fitD; goal.t.copy(base.t); goal.k = 1; };
   R.focus = (where, close, th, ph) => { R.zoomed = true; goal.t.copy(R.world(where)); goal.d = fitD * (close || .5); if (th != null) goal.th = th; if (ph != null) goal.ph = ph; };
   R.snap = () => { cam.th = goal.th; cam.ph = goal.ph; cam.d = goal.d; cam.t.copy(goal.t); };
@@ -136,6 +136,15 @@ function Room(id, S) {
 
   R.keysync = () => { R.keysDirty = false; keys.textContent = ''; for (const h of hots) { if (!h.tip || !h.on) continue; const b = document.createElement('button'); b.type = 'button'; b.textContent = h.tip; b.addEventListener('focus', () => setHover(h)); b.addEventListener('blur', () => { if (hover === h) setHover(null); }); b.addEventListener('click', () => fire(h)); keys.append(b); } };
 
+  /* a pop-up book: the place stands itself up out of the floor, the walls first and then what is nearest the middle, each thing whole and
+     about its own foot, a little too tall and then back. Only where things are drawn is changed, never the things themselves. */
+  let rising = null; const mA = new T3.Matrix4(), mB = new T3.Matrix4(), bx = new T3.Box3();
+  const rise = k => {
+    if (k <= 0 || !rising) { root.updateWorldMatrix(true, true); rising = []; let far = 1; for (const o of [...S.gltf.scene.children, ...root.children]) { if (o === S.gltf.scene) continue; bx.setFromObject(o); if (bx.isEmpty()) continue; const c = bx.getCenter(new T3.Vector3()), big = o.name === 'room'; c.y = Math.max(GROUND, Math.min(bx.min.y, bx.max.y)); far = Math.max(far, c.length()); rising.push({ o, c, big }); } for (const it of rising) it.at = it.big ? 0 : .35 + .65 * Math.hypot(it.c.x, it.c.z) / far; }
+    scene.updateMatrixWorld(); scene.autoUpdate = false;
+    for (const it of rising) { const q = clamp((k * 1.9 - it.at) / .9, 0, 1), b = q - 1, e = q <= 0 ? .001 : 1 + 2.7 * b * b * b + 1.7 * b * b, w = it.big ? 1 : Math.max(.001, .4 * Math.min(1, e) + .6 * e); mA.makeTranslation(it.c.x, it.big ? GROUND : it.c.y, it.c.z).multiply(mB.makeRotationY(it.big ? 0 : (1 - q) * (1 - q) * .8)).multiply(mB.makeScale(w, e, w)).multiply(mB.makeTranslation(-it.c.x, it.big ? -GROUND : -it.c.y, -it.c.z)); it.o.traverse(n => n.matrixWorld.premultiply(mA)); }
+    if (k > .98) rising = null; return true; };
+
   R.frame = dt => {
     const t = G.time, still = G.RM ? 0 : 1; dt = Math.min(dt, .1); TIME.value = t * still; if (R.keysDirty) R.keysync();
     for (const h of hots) { h.h = lerp(h.h, hover === h && h.on ? 1 : 0, 1 - Math.exp(-dt * 10)); h.kick = Math.max(0, (h.kick || 0) - dt * 2.4); if (!h.mover && !h.free) h.o.scale.copy(h.s0).multiplyScalar(1 + (h.grow == null ? .05 : h.grow) * h.h + .08 * Math.sin(h.kick * Math.PI)); }
@@ -158,7 +167,7 @@ function Room(id, S) {
     for (let i = says.length - 1; i >= 0; i--) { const s = says[i]; s.t += dt; if (s.t > s.life) { s.el.remove(); says.splice(i, 1); continue; } const w = s.where.mesh ? s.where.mesh.getWorldPosition(v4).setY(v4.y + s.where.o.h * K * (s.where.o.sayY || .95)) : s.where.isObject3D ? s.where.getWorldPosition(v4) : v4.copy(s.where); v3.copy(w).project(camera);
       let x = (v3.x + 1) / 2 * G.W; if (Math.abs(v3.x) < 1.2) { s.w = s.w || s.el.offsetWidth / 2 + 10; x = clamp(x, s.w, Math.max(s.w, G.W - s.w)); }                 /* kept whole at the sides of a narrow screen */
       s.el.style.opacity = Math.min(1, s.t * 6, (s.life - s.t) * 3); s.el.style.transform = `translate(${x.toFixed(1)}px,${((1 - v3.y) / 2 * G.H - s.t * 6).toFixed(1)}px) translate(-50%,-100%)`; }
-    k3.renderer.shadowMap.needsUpdate = true; if (k3.look) k3.look.render(scene, camera, R.look); else k3.renderer.render(scene, camera);
+    const up3 = k3.POP.value < 1 && rise(k3.POP.value); k3.renderer.shadowMap.needsUpdate = true; if (k3.look) k3.look.render(scene, camera, R.look); else k3.renderer.render(scene, camera); if (up3) scene.autoUpdate = true;
   };
   R.show = () => { mood(R.mats, R.lamps); R.size(); R.home(); R.snap(); R.keysync(); };
   R.close = () => { if (cur !== R) return; cur = null; R.hush(); R.flash(0); tip.hidden = true; keys.textContent = ''; over.hidden = true; cv3.hidden = true; G.cv.style.visibility = ''; hover = null; drag = null; ptrs.clear(); };

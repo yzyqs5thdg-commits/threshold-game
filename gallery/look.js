@@ -32,11 +32,16 @@ const mUp = mat(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform
   void main() { vec2 d = px; vec3 c = texture2D(t, vUv + vec2(-d.x, 0.)).rgb + texture2D(t, vUv + vec2(d.x, 0.)).rgb + texture2D(t, vUv + vec2(0., -d.y)).rgb + texture2D(t, vUv + vec2(0., d.y)).rgb
     + (texture2D(t, vUv + vec2(-d.x, -d.y) * .5).rgb + texture2D(t, vUv + vec2(d.x, -d.y) * .5).rgb + texture2D(t, vUv + vec2(-d.x, d.y) * .5).rgb + texture2D(t, vUv + vec2(d.x, d.y) * .5).rgb) * 2.; gl_FragColor = vec4(c / 12. * k, 1.); }`, { t: { value: null }, px: { value: new T3.Vector2() }, k: { value: 1 } }, true);
 /* the print: the picture and its glow together, darker towards the corners, with a breath of grain so that soft gradients do not band */
-const mOut = mat(AO_GLSL + `varying vec2 vUv; uniform sampler2D t, tg; uniform float bloom, vig, time; uniform vec2 res;
+const mOut = mat(AO_GLSL + `varying vec2 vUv; uniform sampler2D t, tg; uniform float bloom, vig, time, crisp, clear; uniform vec2 res;
   float h(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
-  void main() { vec3 c = texture2D(t, vUv).rgb, g = texture2D(tg, vUv).rgb; if (aok > 0.) c *= shade(vUv); if (aok < 0.) { gl_FragColor = vec4(vec3(texture2D(ta, vUv).r), 1.); return; } c = 1. - (1. - c) * (1. - clamp(g * bloom, 0., 1.));
+  void main() { vec3 c = texture2D(t, vUv).rgb, g = texture2D(tg, vUv).rgb; vec2 e = 1. / res;
+    /* crisp: each point is set off a little against its four neighbours, less where there is no room left above or below, so nothing rings */
+    vec3 n1 = texture2D(t, vUv + vec2(e.x, 0.)).rgb, n2 = texture2D(t, vUv - vec2(e.x, 0.)).rgb, n3 = texture2D(t, vUv + vec2(0., e.y)).rgb, n4 = texture2D(t, vUv - vec2(0., e.y)).rgb, lo = min(c, min(min(n1, n2), min(n3, n4))), hi = max(c, max(max(n1, n2), max(n3, n4))), w = -crisp * sqrt(clamp(min(lo, 1. - hi) / max(hi, vec3(.001)), 0., 1.)) * .2;
+    c = clamp((c + (n1 + n2 + n3 + n4) * w) / (1. + 4. * w), 0., 1.); if (aok > 0.) c *= shade(vUv); if (aok < 0.) { gl_FragColor = vec4(vec3(texture2D(ta, vUv).r), 1.); return; } c = 1. - (1. - c) * (1. - clamp(g * bloom, 0., 1.));
     vec2 q = (vUv - .5) * vec2(min(1., res.x / res.y), min(1., res.y / res.x)) * 2.; c *= 1. - vig * smoothstep(.55, 1.5, length(q));
-    c += (h(gl_FragCoord.xy + fract(time) * 61.) - .5) / 255. * 1.6; gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, tg: { value: null }, bloom: { value: .3 }, vig: { value: .2 }, time: { value: 0 }, res: { value: new T3.Vector2() }, ...AO_U() });
+    /* clear: fuller colour, and light and dark a little further apart, turning about a skin tone's shadow side so that no one's face gets darker */
+    float l0 = dot(c, vec3(.3, .59, .11)); c = max(vec3(0.), mix(vec3(l0), c, 1. + .14 * clear)); vec3 lc = clamp(c, 0., 1.); c = mix(lc, mix(lc * lc * (1.9 - .0 * lc) + lc * .15, 1. - pow(1. - lc, vec3(1.32)), smoothstep(.12, .5, l0)), .5 * clear);
+    c += (h(gl_FragCoord.xy + fract(time) * 61.) - .5) / 255. * 1.6; gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, tg: { value: null }, bloom: { value: .3 }, vig: { value: .2 }, crisp: { value: 1 }, clear: { value: 1 }, time: { value: 0 }, res: { value: new T3.Vector2() }, ...AO_U() });
 
 /* shade where things meet: the buffer also keeps how far away every point is, and wherever its neighbours crowd in front of a
    surface (a corner, a crevice, the foot of a wall, under a shelf) less of the sky's light could have reached it */
@@ -118,7 +123,7 @@ function ripple() {
   g.putImageData(im, 0, 0); const t = new T3.CanvasTexture(c); t.wrapS = t.wrapT = T3.RepeatWrapping; t.minFilter = T3.LinearMipmapLinearFilter; t.magFilter = T3.LinearFilter; return t;
 }
 
-let handT = null, W = 0, H = 0, soft = null, deepT = null, wet = null, aoT = null, halves = [], caust = null, bad = false, deepOK = true; const size = new T3.Vector2(), DEF = { bloom: .24, th: .9, vig: .2, ao: .7, aor: .36 };
+let handT = null, W = 0, H = 0, soft = null, deepT = null, wet = null, aoT = null, halves = [], caust = null, bad = false, deepOK = true; const size = new T3.Vector2(), DEF = { bloom: .16, th: .92, vig: .16, ao: .7, aor: .36, crisp: .85, clear: 1 };
 const target = (w, h, o) => { const t = new T3.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), Object.assign({ minFilter: T3.LinearFilter, magFilter: T3.LinearFilter, format: T3.RGBAFormat, depthBuffer: false, stencilBuffer: false }, o)); t.texture.generateMipmaps = false; return t; };
 function fit() {
   r.getDrawingBufferSize(size); if (size.x === W && size.y === H) return; W = size.x; H = size.y;
@@ -127,7 +132,18 @@ function fit() {
   if (deepOK) { soft.depthTexture = new T3.DepthTexture(W, H); soft.depthTexture.type = T3.UnsignedIntType; } aoT = target(Math.ceil(W / 2), Math.ceil(H / 2));      /* smooth edges, for the ordinary case */
   deepT = null; wet = null; halves = []; let w = W, h = H; for (let i = 0; i < 5; i++) { w = Math.ceil(w / 2); h = Math.ceil(h / 2); halves.push(target(w, h)); }
 }
+/* How sharp. The picture is made as fine as the screen, or half as fine again on an ordinary one, up to a number of points; and only if frame
+   after frame is slow, for seconds together, with nothing being fetched or crossed over, does it make do with fewer. One long frame
+   says nothing. Each new place starts by trying one step finer again. */
+const FINE = [6.6e6, 3.6e6, 2.2e6, 1.3e6], gaps = []; let level = 0, last = 0, rest = 0, tries = 0, where = '';
+k3.px = () => { const d = window.devicePixelRatio || 1; return Math.max(Math.min(d, 1), Math.min(d < 1.5 ? 1.5 : d, Math.sqrt(FINE[level] / Math.max(1, G.W * G.H)))); };
+function pace() {
+  const now = performance.now(), gap = now - last; last = now; const at = G.scene || ''; if (at !== where) { where = at; gaps.length = 0; rest = now + 2500; if (level && tries < 2) { level--; tries++; if (k3.level) k3.level(level); return true; } }
+  if (gap > 500 || document.hidden || now < rest || (G.wipe && G.wipe.busy) || (hand.mode && hand.k < 1)) { gaps.length = 0; return false; }
+  gaps.push(gap); if (gaps.length < 90) return false; const mid = gaps.slice().sort((a, b) => a - b)[45]; gaps.length = 0; if (mid < 31 || level >= FINE.length - 1) return false; level++; rest = now + 1500; if (k3.level) k3.level(level); return true;
+}
 function render(scene, camera, o) {
+  if (pace()) { if (G.room3 && G.room3.cur) G.room3.cur.size(); else if (G.scenes.map.resize) G.scenes.map.resize(); }
   if (bad) { r.setRenderTarget(null); r.render(scene, camera); return; }
   const drawn = hand.mode && hand.k < 1, now = G.time || 0;
   if (drawn && hand.hold && hand.scene === scene && r.domElement.width === W && r.domElement.height === H && now >= hand.at && now - hand.at < hand.hold) return;      /* a drawing is made a dozen times a second, not sixty, and stays up in between */
@@ -147,7 +163,7 @@ function render(scene, camera, o) {
     const auto = r.autoClear; let u = mBright.uniforms; u.t.value = src; u.px.value.set(1 / W, 1 / H); u.th.value = o.th == null ? DEF.th : o.th; pass(mBright, halves[0]);
     for (let i = 1; i < halves.length; i++) { u = mDown.uniforms; u.t.value = halves[i - 1].texture; u.px.value.set(1 / halves[i - 1].width, 1 / halves[i - 1].height); pass(mDown, halves[i]); }
     r.autoClear = false; for (let i = halves.length - 1; i > 0; i--) { u = mUp.uniforms; u.t.value = halves[i].texture; u.px.value.set(1 / halves[i].width, 1 / halves[i].height); u.k.value = 1; pass(mUp, halves[i - 1]); } r.autoClear = auto;
-    u = mOut.uniforms; u.t.value = src; u.tg.value = halves[0].texture; u.bloom.value = o.bloom == null ? DEF.bloom : o.bloom; u.vig.value = o.vig == null ? DEF.vig : o.vig; u.time.value = G.RM ? 0 : t; u.res.value.set(W, H);
+    u = mOut.uniforms; u.t.value = src; u.tg.value = halves[0].texture; u.bloom.value = o.bloom == null ? DEF.bloom : o.bloom; u.vig.value = o.vig == null ? DEF.vig : o.vig; u.crisp.value = o.crisp == null ? DEF.crisp : o.crisp; u.clear.value = o.clear == null ? DEF.clear : o.clear; u.time.value = G.RM ? 0 : t; u.res.value.set(W, H);
     if (!drawn) { pass(mOut, null); return; }
     if (!handT) handT = target(W, H); pass(mOut, handT); u = mHand.uniforms; u.t.value = handT.texture; u.td.value = dt || null; u.dep.value = dt ? 1 : 0; u.res.value.set(W, H); u.k.value = hand.k; u.time.value = G.RM ? 0 : t; u.seed.value = G.RM ? 1 : Math.floor(t * 8) % 97 + 1; u.mode.value = hand.mode; pass(mHand, null);
   } catch (err) { bad = true; console.warn('The finishing pass could not be used; scenes are drawn plainly.', err); r.setRenderTarget(null); r.render(scene, camera); }
