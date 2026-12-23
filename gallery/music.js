@@ -266,8 +266,9 @@ function graph(ctx) {
   const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return { out, verb, noise };
 }
 let live = null;
-function init() { if (live) return true; const ctx = G.audio && G.audio(); if (!ctx) return false; AC = ctx; const g = graph(ctx); live = { ctx, out: g.out, verb: g.verb, noise: g.noise }; OUT = g.out; VERB = g.verb; NOISE = g.noise; OUT.gain.value = 0; return true; }
-const on = () => G.sound && !document.hidden && primed, loudness = id => (/^rec/.test(id) ? 2.1 : 1);        /* a record is there to be listened to; the rest is background */
+function init() { if (live) return true; const ctx = G.audio && G.audio(); if (!ctx) return false; AC = ctx; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* an iPhone with its silent switch on stays silent */ } ctx.addEventListener('statechange', sync); const g = graph(ctx); live = { ctx, out: g.out, verb: g.verb, noise: g.noise }; OUT = g.out; VERB = g.verb; NOISE = g.noise; OUT.gain.value = 0; return true; }
+const film = () => !!(G.film && G.film.ui && !G.film.ui.done);        /* the cartoon has a tune of its own */
+const on = () => G.sound && !document.hidden && primed && !film(), loudness = id => (/^rec/.test(id) ? 2.1 : 1);        /* a record is there to be listened to; the rest is background */
 function level() { if (!live) return; const t = AC.currentTime; OUT.gain.cancelScheduledValues(t); OUT.gain.setValueAtTime(OUT.gain.value, t); OUT.gain.linearRampToValueAtTime(on() ? LEVEL * duck : 0, t + (on() ? 1.2 : .35)); }
 function tick() {
   if (!live || !on()) return; const t = AC.currentTime, id = override || record || wantId;
@@ -276,9 +277,10 @@ function tick() {
   let guard = 0; while (band.next < t + .35 && guard++ < 4) band.next += band.barAt(band.next);
 }
 function sync() { if (G.sound && !primed) return; if (G.sound && !init()) return; level(); if (on() && !timer) timer = setInterval(tick, 60); if (!on() && timer) { clearInterval(timer); timer = 0; } if (on()) tick(); }
-function prime() { if (primed) return; if (!init()) return; primed = true; const r = AC.resume && AC.resume(); if (r && r.then) r.then(sync, sync); else sync(); }
-for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, prime, { capture: true, passive: true });
-document.addEventListener('visibilitychange', sync);
+/* a page may make sound only once it is touched; an iPhone counts a finished tap, not the finger going down, and lets the sound sleep when it is locked. So it is asked for at every touch until it is on */
+function wake() { if (primed && AC.state === 'running' || !init()) return; const first = !primed; primed = true; const r = AC.resume && AC.resume(); if (r && r.then) r.then(sync, () => { /* at the next touch */ }); if (first) sync(); }
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, wake, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (primed && !document.hidden) wake(); sync(); });
 /* a clip with its own sound: the band waits */
 const loud = new Set(); const media = e => { const v = e.target; if (!(v instanceof HTMLMediaElement)) return; if (e.type === 'play' || e.type === 'volumechange') { if (!v.paused && !v.muted) loud.add(v); else loud.delete(v); } else loud.delete(v); const d = loud.size ? 0 : 1; if (d !== duck) { duck = d; level(); } };
 for (const ev of ['play', 'pause', 'ended', 'volumechange', 'emptied']) document.addEventListener(ev, media, true);
