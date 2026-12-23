@@ -44,7 +44,7 @@ const MENU = {
       ['garnish', 'Garnish', [['lime', 'Lime'], ['lemon', 'Lemon wheel'], ['orange', 'Orange slice'], ['cucumber', 'Cucumber'], ['olive', 'Olive'], ['mint', 'Mint'], ['none', 'None']]]], start: { glass: 'rocks', mix: 'stir', rim: 'none', ice: 'on', garnish: 'lime' } }
 };
 const CAP = 6;
-let S = 1, L = null, active = false, tab = 'mezcal';
+let L = null, active = false, tab = 'mezcal';
 /* how strong each pour is: enough of these and the evening ends at the jail */
 const STRONG = { mezcal: 1, gin: 1, campari: .6, limoncello: .6, aperol: .5, elder: .4, prosecco: .4, bubbly: .45, red: .45, white: .45, orange: .45, rose: .45 }, LIMIT = 10;
 let drunk = 0, hic = 0;
@@ -112,9 +112,8 @@ function counter(g) {
   g.save(); g.translate(-300, 214); for (const [a, b, c] of [[-24, -24, '#ffd23c'], [0, -30, '#ff9a3c'], [24, -24, '#b8d848'], [-10, -14, '#ffd23c'], [14, -13, '#ffd23c']]) { sh(g, el(a, b, 16, 14), c, 2); dot(g, a - 5, b - 5, 3.4, 'rgba(255,255,255,.8)'); } sh(g, 'M-46 -16 C-40 18 40 18 46 -16 Q0 0 -46 -16 Z', '#5ab0c0', 2.6); pen(g, 'M-34 -2 Q0 14 34 -2', 3, '#fff4e0'); g.restore();
   g.save(); g.translate(306, 212); for (const [a, b, q] of [[-18, -48, .2], [2, -54, -.3], [18, -47, .5]]) { g.save(); g.translate(a, b); g.rotate(q); sh(g, box(-11, -11, 22, 22, 1, 3), '#eefaff', 2); g.restore(); } sh(g, 'M-34 -44 H34 L27 6 H-27 Z', '#cfd8e8', 2.6); pen(g, 'M-24 -36 L-19 -2', 5, '#fff'); pen(g, 'M-34 -30 H34', 2, '#8a90b0'); g.restore();
 }
-const sheets = new Map(); function sheet(n, w, h, f, x0, y0) { const k = min(S * G.DPR, 2.4), key = n + k.toFixed(3); let c = sheets.get(n); if (!c || c.key !== key) { c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const g = c.getContext('2d'); g.scale(k, k); g.translate(-x0, -y0); g.lineCap = g.lineJoin = 'round'; f(g); c.key = key; c.d = [x0, y0, w, h]; sheets.set(n, c); } return c; }
-const lay = (g, c) => g.drawImage(c, ...c.d);
-function layout() { const land = G.W > G.H, pr = $('zpanel').getBoundingClientRect(), r = cv.getBoundingClientRect(), fw = land ? pr.left - r.left : G.W, fh = land ? G.H : pr.top - r.top, s = max(min(fw / 700, fh / 760), (G.W - fw / 2) / 920); S = s; L = { land, cx: fw / 2, cy: fh / 2 + (land ? 0 : 22), s, top: -fh / 2 / s, h: G.H / s }; $('zui').style.fontSize = clamp(G.W > G.H ? G.H / 45 : 16, 13, 18) + 'px'; }
+const V = Q.view(700, 760, 920);
+function layout() { const land = G.W > G.H, pr = $('zpanel').getBoundingClientRect(), r = cv.getBoundingClientRect(); if (land) V.fit(0, 0, pr.left - r.left, G.H); else V.fit(0, 44, G.W, pr.top - r.top); L = { land, get cx() { return V.cx; }, get cy() { return V.cy; }, get s() { return V.s; } }; $('zui').style.fontSize = clamp(land ? G.H / 45 : 16, 13, 18) + 'px'; }
 
 /* ------------------------------------------------------------------ making and serving */
 function setStep() { const tp = Math.round(tipsy() * 100); $('ztipsy').textContent = tp >= 100 ? 'Tipsy: very' : `Tipsy ${tp}%`; $('zstep').textContent = phase === 'cheers' ? 'Cheers.' : served.j && !served.f ? 'One down. Now make the second.' : 'Make a drink for each of you.'; const n = D.total; $('zserve').disabled = !n || phase !== 'make'; $('zserve').textContent = served.j ? 'Serve the second' : 'Serve the first'; $('zclear').hidden = !n || phase !== 'make'; }
@@ -150,22 +149,22 @@ function update(dt) {
 let juke = 0, ding = 0;
 const toast = () => (phase === 'cheers' ? sm(clamp(pt0 / .95, 0, 1)) * (1 - .55 * sm(clamp((pt0 - 1.5) / .8, 0, 1))) : phase === 'done' ? .45 : 0);
 function frame(dt) {
-  if (!L || !D) return; update(dt); const t = G.time, g = cx, on = G.RM ? 0 : 1, k = L.s * G.DPR, tip = tipsy(); juke = max(0, juke - dt); ding = max(0, ding - dt);
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#b8683c'; g.fillRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, L.cx * G.DPR, L.cy * G.DPR); g.lineCap = g.lineJoin = 'round';
+  if (!L || !D) return; update(dt); const t = G.time, g = cx, on = G.RM ? 0 : 1, tip = tipsy(); juke = max(0, juke - dt); ding = max(0, ding - dt);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#b8683c'; g.fillRect(0, 0, cv.width, cv.height); V.on(g);
   /* the street outside, with the snow coming down and a taxi going by */
-  lay(g, sheet('room', 1840, 1120, room, -920, -700)); g.save(); g.clip(WIN);
-  lay(g, sheet('street', 440, 420, g => { Q.sky(g, 900, 1000, 2, 0); g.save(); g.translate(0, 52); g.scale(.33, .33); for (const [x, w, n, c, s] of [[-700, 330, 3, '#b8503f', 3], [-360, 300, 4, '#d8785a', 8], [-50, 320, 3, '#a84848', 5], [280, 340, 4, '#c8664a', 12]]) G.ink.house(g, x, w, n, c, s); g.restore(); fill(g, box(-230, 44, 460, 40, 0, 1), '#e8e4f4'); T.glow(g, 0, 40, 240, 'rgba(255,200,130,.35)'); }, -220, -350));
+  V.lay(g, 'room', [-920, -700, 1840, 1120], room); g.save(); g.clip(WIN);
+  V.lay(g, 'street', [-220, -350, 440, 420], g => { Q.sky(g, 900, 1000, 2, 0); g.save(); g.translate(0, 52); g.scale(.33, .33); for (const [x, w, n, c, s] of [[-700, 330, 3, '#b8503f', 3], [-360, 300, 4, '#d8785a', 8], [-50, 320, 3, '#a84848', 5], [280, 340, 4, '#c8664a', 12]]) G.ink.house(g, x, w, n, c, s); g.restore(); fill(g, box(-230, 44, 460, 40, 0, 1), '#e8e4f4'); T.glow(g, 0, 40, 240, 'rgba(255,200,130,.35)'); });
   { const x = ((t * 62 * on) % 900) - 450; g.save(); g.translate(x, 48); sh(g, 'M-58 0 V-20 L-34 -24 L-20 -42 H20 L34 -24 L58 -18 V0 Z', '#ffc63c', 2.4); sh(g, 'M-28 -24 L-16 -37 H0 V-24 Z M4 -37 H17 L27 -24 H4 Z', '#fff0c0', 1.8); sh(g, box(-9, -50, 18, 8, 0, 1), '#fff8e0', 1.6); for (const a of [-34, 34]) { sh(g, el(a, 0, 11, 11), '#3a3048', 2); dot(g, a, 0, 4, '#d8d0e0'); } T.glow(g, 66, -10, 34, 'rgba(255,240,170,.9)'); g.restore(); for (let i = 0; i < 46; i++) { const v = 30 + (i * 37 % 30), y = ((i * 91 + t * v * on) % 430) - 350, u = ((i * 137) % 430) - 215 + sin(t + i) * 12; dot(g, u, y, 2 + i % 3, '#fff'); } } g.restore();
   g.save(); g.lineWidth = 9; pen(g, 'M0 -340 V58 M-206 -120 H206 M-104 -316 V58 M104 -316 V58', 9); pen(g, 'M0 -340 V58 M-206 -120 H206 M-104 -316 V58 M104 -316 V58', 5, '#c87a4c'); g.restore();
   /* neon, the jukebox's lights, three lamps on long cords, small lights along the top */
   { const f = on ? (sin(t * 1.3) > -.96 ? 1 : .3) : 1; g.save(); g.translate(318, -196); T.glow(g, 0, 0, 92, 'rgba(255,90,160,.75)', .8 * f); const a = 'M-34 -36 H34 L0 4 Z M0 4 V38 M-19 38 H19', b = 'M6 -20 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 M18 -26 L36 -48'; g.globalAlpha = .35 + .65 * f; pen(g, a, 10, '#ff4f9a'); pen(g, a, 4, '#ffe4f0'); pen(g, b, 8, '#7ae05c'); pen(g, b, 3.4, '#f0ffe4'); g.restore(); }
   { const q = juke ? 1 : .5; for (let i = 0; i < 9; i++) { const a = PI + i * PI / 8; dot(g, JUKE + cos(a) * 60, -24 + sin(a) * 64, 5, `hsl(${(i * 40 + t * 90 * on * q) % 360} 90% 66%)`); } T.glow(g, JUKE, -10, 110, 'rgba(255,190,110,.7)', .35 + .35 * q); if (juke) for (let i = 0; i < 4; i++) { const v = (t * .5 + i * .25) % 1; g.globalAlpha = 1 - v; pen(g, `M${JUKE + 30 + i * 16 + sin(t * 3 + i) * 8} ${-60 - v * 130} v-24 q12 2 14 13`, 4, '#fff0c0'); dot(g, JUKE + 25 + i * 16 + sin(t * 3 + i) * 8, -59 - v * 130, 6, '#fff0c0'); g.globalAlpha = 1; } }
-  for (const x of [-232, 0, 232]) { const y = L.top + (L.land ? 92 : 122) + (x ? 0 : 14), w = sin(t * .8 + x) * 1.5 * on; pen(g, `M${x} ${L.top - 20} L${x + w} ${y}`, 3.4); T.glow(g, x + w, y + 34, 130, 'rgba(255,214,120,.75)', .55); dot(g, x + w, y + 32, 10, '#fff6d0'); sh(g, `M${x + w - 38} ${y + 30} C${x + w - 34} ${y - 4} ${x + w - 14} ${y} ${x + w} ${y - 8} C${x + w + 14} ${y} ${x + w + 34} ${y - 4} ${x + w + 38} ${y + 30} Z`, '#e8405c', 2.6); }
+  for (const x of [-232, 0, 232]) { const y = V.top + (L.land ? 92 : 122) + (x ? 0 : 14), w = sin(t * .8 + x) * 1.5 * on; pen(g, `M${x} ${V.top - 20} L${x + w} ${y}`, 3.4); T.glow(g, x + w, y + 34, 130, 'rgba(255,214,120,.75)', .55); dot(g, x + w, y + 32, 10, '#fff6d0'); sh(g, `M${x + w - 38} ${y + 30} C${x + w - 34} ${y - 4} ${x + w - 14} ${y} ${x + w} ${y - 8} C${x + w + 14} ${y} ${x + w + 34} ${y - 4} ${x + w + 38} ${y + 30} Z`, '#e8405c', 2.6); }
   /* the two of them */
   const u = toast(), H = {}; for (const who of ['j', 'f']) { const d = who === 'j' ? 1 : -1, sv = served[who], x = JX[who] + d * 14 * u + sin(t * (1 + tip) + d) * 9 * tip * on, y = HD + sin(t * 1.4 + d) * 3 * tip * on, J = Q.pose(who, t * on, d, { roll: d * -.03 + sin(t * 1.1 + d) * .06 * tip * on + d * .05 * u }), sip = phase === 'cheers' && pt0 > 1.9 || phase === 'done' && (t + (d > 0 ? 0 : 1.7)) % 5 < 1.8; H[who] = [JX[who], SY - 2, 0, x, y]; const far = Q.hand(J, d, 'far', x, y, KG, x - d * 52, BAR + 2, 'rest'); void far;
-    if (sv && phase !== 'make' && phase !== 'toast') { const a = sip ? [x + d * 34, y + 104] : [lerp(JX[who] + d * 40, -d * 46, sm(clamp(pt0 / .95, 0, 1))), lerp(SY - 40, 6, sm(clamp(pt0 / .95, 0, 1)))], q = Q.hand(J, d, 'near', x, y, KG, a[0], a[1], 'hold'); H[who] = [q[0] + d * 5, q[1] + 46, sip ? -d * .3 : d * .14 * u, x, y]; } else if (sv && sv.u >= .9) Q.hand(J, d, 'near', x, y, KG, JX[who] + d * 26, SY - 40, 'hold'); else Q.hand(J, d, 'near', x, y, KG, x + d * 56, BAR + 2, 'rest');
+    if (sv && phase !== 'make' && phase !== 'toast') { const a = sip ? [x + d * 30, y + 78] : [lerp(JX[who] + d * 40, -d * 46, sm(clamp(pt0 / .95, 0, 1))), lerp(SY - 40, 6, sm(clamp(pt0 / .95, 0, 1)))], q = Q.hand(J, d, 'near', x, y, KG, a[0], a[1], 'hold'); H[who] = [q[0] + d * 5, q[1] + 46, sip ? -d * .3 : d * .14 * u, x, y]; } else if (sv && sv.u >= .9) Q.hand(J, d, 'near', x, y, KG, JX[who] + d * 26, SY - 40, 'hold'); else Q.hand(J, d, 'near', x, y, KG, x + d * 56, BAR + 2, 'rest');
     const e = u > .5 && !sip ? 'joy' : sip || (glad && glad.who === who) ? 'yum' : tip > .75 ? 'laugh' : tip > .4 ? 'grin' : 'smile'; Q.girl(g, who, x, y, KG, J, Q.mood(e, t, who, d, tip > .3 ? { blush: min(1, tip) } : {})); }
-  lay(g, sheet('counter', 1880, 1020, counter, -940, BAR - 14));
+  V.lay(g, 'counter', [-940, BAR - 14, 1880, 1020], counter);
   for (const who of ['j', 'f']) { const sv = served[who]; if (!sv) continue; const v = sm(sv.u), [x, y, q] = H[who], raised = phase === 'cheers' || phase === 'done'; g.save(); g.translate(lerp(0, x, v), lerp(GY, y, v)); g.rotate(q); glass(g, 0, 0, lerp(GS, 104, v), sv.d, t, sv.frac); g.restore(); void raised; }
   if (ding) { const [x, y] = BELL; for (let i = -1; i < 2; i++) pen(g, `M${x + i * 20} ${y - 36 - abs(i) * -5} l${i * 8} ${-13}`, 4, '#fff0a8'); }
   /* the bottles you can reach, the glass being made, and whatever is going into it */
@@ -173,15 +172,10 @@ function frame(dt) {
   if (phase === 'make') { sh(g, el(0, GY + 1, 66, 14), '#fff4e0', 2.4); pen(g, el(0, GY + 1, 52, 10), 2, '#e8405c'); glass(g, shakeT > 0 ? sin(t * 40) * 5 * on : 0, GY - 3, GS, D, t); if (!D.total && !pour) T.glow(g, 0, GY - 90, 90 + sin(t * 4) * 8, 'rgba(255,240,170,.35)');
     if (pour) { const q = ING[pour.id], v = sm(clamp(pour.t / .2, 0, 1)) * (1 - sm(clamp((pour.t - .65) / .2, 0, 1))), top = GY + SHAPE[kindOf(D)].top * GS; if (q.squeeze) { bottle(g, 0, top - 40 + sin(t * 30) * 3, 130, q); for (let i = 0; i < 5; i++) { const w = (pour.t * 2.2 + i / 5) % 1; sh(g, el((i - 2) * 9, lerp(top - 26, top + 60, w), 4, 7), `rgb(${q.col})`, 1.3); } } else { const by = top - 42; if (v > .1) pen(g, `M22 ${by + 4} Q0 ${by + 6} 0 ${top + 62}`, 8 * v, `rgb(${q.col})`); bottle(g, 142 - 26 * v, by - 20, 134, q, lerp(-.3, -1.8, v)); } } }
   for (const q of parts) { if (q.hic) { const w = q.hic < .5 ? 'j' : 'f', [, , , x, y] = H[w], a = clamp(q.life * 2, 0, 1), X0 = x + (w === 'j' ? 92 : -92), Y0 = y - 66 - (1.1 - q.life) * 26; g.globalAlpha = a; sh(g, el(X0, Y0, 38, 21), '#fffaf0', 2.4); g.fillStyle = INK; g.font = `800 20px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('hic!', X0, Y0 + 1); g.globalAlpha = 1; } else T.star(g, q.x, q.y, 3 + q.life * 5, '#fff0a8'); }
-  if (!$('zbust').hidden && on) { const c = sin(t * 9) > 0; T.glow(g, c ? -340 : 340, L.top + 30, 420, c ? 'rgba(255,60,80,.9)' : 'rgba(80,110,255,.9)'); }
+  if (!$('zbust').hidden && on) { const c = sin(t * 9) > 0; T.glow(g, c ? -340 : 340, V.top + 30, 420, c ? 'rgba(255,60,80,.9)' : 'rgba(80,110,255,.9)'); }
 }
-function touch(e, look) {
-  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left - L.cx) / L.s, y = (e.clientY - r.top - L.cy) / L.s; if (abs(x - JUKE) < 70 && y > -80 && y < 130) { if (!look) { juke = 5; [523, 659, 784, 1047, 880, 784, 659, 784].forEach((f, i) => FX.tone(f, .22, .05, { type: 'triangle', when: i * .16 })); } return true; }
-  if (phase !== 'make') return false; const i = MENU[tab].pour.slice(0, 6).findIndex((id, i) => { const [a, b] = shelf(i); return abs(x - a) < 36 && y > b - 140 && y < b + 24; }); if (i >= 0) { if (!look) add(MENU[tab].pour[i]); return true; }
-  if (Math.hypot(x - BELL[0], y - BELL[1] + 10) < 36 || (D.total && abs(x) < 70 && y > 180 && y < 380)) { if (!look) { if (D.total) { ding = .6; FX.bell(1568, .08, 1.2); serve(); } else no(); } return true; } return false;
-}
-const no = () => X.no();
-cv.addEventListener('pointerdown', e => { if (active && L) touch(e); }); cv.addEventListener('pointermove', e => { if (active && L && e.pointerType === 'mouse') cv.style.cursor = touch(e, true) ? 'pointer' : ''; });
+const song = () => { juke = 5; [523, 659, 784, 1047, 880, 784, 659, 784].forEach((f, i) => FX.tone(f, .22, .05, { type: 'triangle', when: i * .16 })); }, bell = () => { if (!D.total) { X.no(); return; } ding = .6; FX.bell(1568, .08, 1.2); serve(); };
+V.taps(() => active && L, () => [[JUKE - 70, -80, 140, 210, song], ...(phase !== 'make' ? [] : [...MENU[tab].pour.slice(0, 6).map((id, i) => { const [a, b] = shelf(i); return [a - 36, b - 140, 72, 164, () => add(id)]; }), [BELL[0] - 34, BELL[1] - 42, 68, 60, bell], ...(D.total ? [[-70, 182, 140, 196, bell]] : [])])]);
 for (const b of document.querySelectorAll('#ztabs button')) b.addEventListener('click', () => { if (phase !== 'make' || tab === b.dataset.tab) return; tab = b.dataset.tab; D = empty(tab); pour = null; render(); });
 $('zserve').addEventListener('click', serve); $('zclear').addEventListener('click', () => { if (phase === 'make') { D = empty(tab); pour = null; render(); } });
 $('zmore').addEventListener('click', again); $('zjail').addEventListener('click', () => { drunk = 0; G.go('jail', { arrested: true }); }); $('zback').addEventListener('click', () => G.go('map')); $('zleave').addEventListener('click', () => G.go('map'));
@@ -190,7 +184,7 @@ $('zsound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); 
 G.scenes.bar = {
   frame, resize: layout,
   enter() { active = true; juke = ding = 0; $('zui').hidden = false; soundLabel(); cv.setAttribute('aria-label', 'The bar, from behind the counter. Jana and Meher sit across it, with a snowy street behind them. The bottles, the bell and the jukebox can be tapped.'); D = empty(tab); served = { j: null, f: null }; phase = 'make'; pour = null; glad = null; parts = []; $('zend').hidden = true; $('zbust').hidden = true; layout(); render(); },
-  leave() { active = false; $('zend').hidden = true; $('zbust').hidden = true; $('zui').hidden = true; cv.style.cursor = ''; sheets.clear(); },
+  leave() { active = false; $('zend').hidden = true; $('zbust').hidden = true; $('zui').hidden = true; cv.style.cursor = ''; V.clear(); },
   debug: { add, serve, get drunk() { return drunk; }, get D() { return D; }, get L() { return L; }, get phase() { return phase; }, get served() { return served; } }
 };
 })();

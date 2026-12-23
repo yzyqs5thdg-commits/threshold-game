@@ -2,11 +2,10 @@
    interned together. Jana votes; the chair (the moth) bangs the gavel; each adopted resolution opens its photo or clip. */
 (() => {
 'use strict';
-const G = window.G; if (!G) return;
-const { cv, cx, lerp, clamp, sm, TAU, R, dab, glow, tone } = G;
+const G = window.G; if (!G || !G.stage) return;
+const { cv, cx, lerp, clamp, sm, tone } = G;
 const $ = id => document.getElementById(id);
 const UI = '"Nunito", "Avenir Next", system-ui, sans-serif';
-const INK = '#2c2a3d', PAPER = '#fbf3df';
 const AGENDA = [
   { text: 'That the badge be worn at all times, including at dinner.', items: [{ id: 'badge', media: 'photo', title: 'The badge' }] },
   { text: 'That the commute counts as part of the working day.', items: [{ id: 'commute', media: 'clip', title: 'The commute' }, { id: 'band', media: 'clip', title: 'The morning band' }] },
@@ -18,63 +17,9 @@ const AGENDA = [
   { text: 'That one week together was not enough.', items: [] }
 ];
 const LINES = { favour: 'Adopted.', against: 'Objection noted. Adopted anyway.', abstain: 'Adopted. One delegate pretended not to care.' };
-let S = 1, VW = 0, VH = 0, L = null, SPR = null, active = false, view = null;
+let L = null, active = false, view = null;
 const U = { i: 0, state: 'read', t: 0, vote: null, raise: 0, gavel: 0, done: 0, banged: false, endShown: false };
-const says = [], moth = { x: 0, y: 0 };
-const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
-const ell = (g, x, y, rx, ry, a0 = 0, a1 = TAU) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, a0, a1); };
-
-function layout() {
-  S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; const wide = VW >= 760, cxm = VW / 2, gw = wide ? 190 : 124;
-  const gt = wide ? 150 : 250, gb = VH - (wide ? 300 : 330);
-  L = { wide, cxm, gw, gt, gb, sw: wide ? 150 : 96, sh: wide ? 96 : 76, sy: gb - (wide ? 150 : 130), desk: VH - 196, jx: cxm - (wide ? 120 : 84), fx: cxm + (wide ? 120 : 84) };
-  const key = `${Math.round(VW)}x${Math.round(VH)}`; if (!SPR || SPR.key !== key) SPR = { key, hall: G.spr(VW, VH, drawHall, clamp(S * G.DPR, 1, 2.5)) };
-  $('uui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
-  if (R3) { const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 118 : 50, r: 0, b: tall ? 64 : 50 }; R3.size(); R3.my.ph = ''; }
-}
-function drawHall(g, w, h) {
-  const r = R(1945), cxm = L.cxm, gw = L.gw, gt = L.gt, gb = L.gb;
-  g.fillStyle = '#2b231c'; g.fillRect(0, 0, w, h);
-  /* slatted wood walls curving in toward the gold */
-  for (const d of [-1, 1]) {
-    const x0 = d < 0 ? 0 : cxm + gw / 2, x1 = d < 0 ? cxm - gw / 2 : w, gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(d < 0 ? 0 : 1, '#5a4228'); gr.addColorStop(d < 0 ? 1 : 0, '#9a7444'); g.fillStyle = gr;
-    g.beginPath(); g.moveTo(x0, gt - 60); g.lineTo(x1, gt - 60); g.lineTo(x1, gb); g.lineTo(x0, gb); g.fill();
-    g.strokeStyle = 'rgba(40,26,12,.4)'; g.lineWidth = 1.4; for (let x = x0; x < x1; x += 7) { g.beginPath(); g.moveTo(x, gt - 60); g.lineTo(x, gb); g.stroke(); }
-  }
-  /* ceiling and the ring of lights */
-  let gr = g.createLinearGradient(0, 0, 0, gt); gr.addColorStop(0, '#1c1712'); gr.addColorStop(1, '#3a2f24'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w, gt - 40); g.quadraticCurveTo(cxm, gt - 100, 0, gt - 40); g.fill();
-  g.fillStyle = '#0c1226'; ell(g, cxm, gt - 110 < 60 ? 60 : gt - 110, Math.min(w * .42, 420), L.wide ? 44 : 60); g.fill();
-  /* the gold wall and its emblem */
-  gr = g.createLinearGradient(cxm - gw / 2, 0, cxm + gw / 2, 0); gr.addColorStop(0, '#b98a2c'); gr.addColorStop(.5, '#e9c25a'); gr.addColorStop(1, '#b98a2c'); g.fillStyle = gr; g.beginPath(); g.moveTo(cxm - gw * .42, gt - 60); g.lineTo(cxm + gw * .42, gt - 60); g.lineTo(cxm + gw / 2, gb); g.lineTo(cxm - gw / 2, gb); g.fill();
-  for (let i = 0; i < 160; i++) dab(g, cxm - gw / 2 + r() * gw, gt - 60 + r() * (gb - gt + 60), 2 + r() * 5, 5 + r() * 10, 0, r() < .5 ? '#f6d87a' : '#a87a22', .2); g.globalAlpha = 1;
-  const ey = lerp(gt, gb, .42), er = gw * .22; g.fillStyle = '#8a6a44'; g.beginPath(); g.arc(cxm, ey, er * 1.25, 0, TAU); g.fill(); g.fillStyle = '#d8d2c0'; g.beginPath(); g.arc(cxm, ey, er * 1.1, 0, TAU); g.fill();
-  g.strokeStyle = '#7a6a4c'; g.lineWidth = 1.2; for (const k of [.3, .55, .8]) { g.beginPath(); g.arc(cxm, ey, er * k, 0, TAU); g.stroke(); } for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.beginPath(); g.moveTo(cxm, ey); g.lineTo(cxm + Math.cos(a) * er * .8, ey + Math.sin(a) * er * .8); g.stroke(); }
-  for (const d of [-1, 1]) for (let i = 0; i < 7; i++) { const a = Math.PI / 2 + d * (.35 + i * .32); dab(g, cxm + Math.cos(a) * er * .96, ey + Math.sin(a) * er * .96, er * .14, er * .06, a + Math.PI / 2, '#7a6a4c', 1); } g.globalAlpha = 1;
-  /* the rostrum */
-  g.fillStyle = '#1f3a34'; rr(g, cxm - gw * .34, gb - 40, gw * .68, 44, 3); g.fill(); g.fillStyle = '#2f5a50'; rr(g, cxm - gw * .22, gb - 16, gw * .44, 26, 3); g.fill(); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(cxm - gw * .34, gb - 40, gw * .68, 3);
-  /* carpet and the rows of desks */
-  gr = g.createLinearGradient(0, gb, 0, h); gr.addColorStop(0, '#3f6a60'); gr.addColorStop(1, '#2a4a44'); g.fillStyle = gr; g.fillRect(0, gb, w, h - gb);
-  const rows = 5; for (let k = 0; k < rows; k++) { const u = k / rows, y = gb + 22 + u * u * (L.desk - gb - 70) + k * 16, dh = 9 + k * 4, half = w * (.2 + .09 * k), gap = 22 + k * 10;
-    for (const d of [-1, 1]) { const x0 = d < 0 ? cxm - half : cxm + gap, ww = half - gap; g.fillStyle = '#1c2a44'; for (let x = x0 + 6; x < x0 + ww - 6; x += 16 + k * 5) { rr(g, x, y - dh * 1.5, 9 + k * 3, dh * 1.6, 3); g.fill(); } g.fillStyle = '#c9a66a'; rr(g, x0, y, ww, dh, 2); g.fill(); g.fillStyle = '#7f9a4c'; g.fillRect(x0, y, ww, dh * .34); } }
-}
-
-/* ------------------------------------------------------------------ the two delegates and their desk */
-function delegate(g, x, who, t) {
-  const j = who === 'j', y = L.desk + 76, d = j ? 1 : -1, k = G.people[who], raise = j ? (U.vote === 'favour' ? U.raise : 0) : U.raise;
-  g.fillStyle = '#1c2a44'; rr(g, x - 46, y - 40, 92, 150, 16); g.fill();
-  if (raise > 0) { const hx = x - d * 44, hy = y - 30 - 96 * sm(raise) + Math.sin(t * 9) * 2 * raise; g.lineCap = 'round'; g.strokeStyle = j ? '#fdfbf4' : k.skin; g.lineWidth = 15; g.beginPath(); g.moveTo(x - d * 30, y - 14); g.lineTo(hx, hy + 18); g.stroke(); g.fillStyle = k.skin; g.beginPath(); g.arc(hx, hy + 6, 9, 0, TAU); g.fill(); }
-  g.fillStyle = j ? (G.janaTop() ? G.janaTop().top : '#fdfbf4') : '#1c1c22'; g.beginPath(); g.moveTo(x - 44, y + 60); g.quadraticCurveTo(x - 42, y - 22, x - 14, y - 26); g.lineTo(x + 14, y - 26); g.quadraticCurveTo(x + 42, y - 22, x + 44, y + 60); g.closePath(); g.fill();
-  if (!j) { g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(x + i * 10, y - 22); g.lineTo(x + i * 11, y + 60); g.stroke(); } }
-  g.fillStyle = k.skin; g.fillRect(x - 7, y - 40, 14, 18);
-  g.strokeStyle = '#2f62c0'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 12, y - 26); g.lineTo(x + d * 4, y + 12); g.lineTo(x + 12, y - 26); g.stroke(); g.fillStyle = '#5f9fd8'; rr(g, x + d * 4 - 8, y + 10, 16, 22, 2); g.fill(); g.fillStyle = '#fdfbf4'; g.fillRect(x + d * 4 - 5, y + 13, 10, 8);
-  const expr = U.state === 'tally' ? (j && U.vote === 'against' ? 'smile' : 'joy') : 'smile';
-  g.save(); g.translate(x, y - 68); g.scale(d, 1); G.head(g, who, { r: 30, len: 76, expr, blink: !G.RM && ((t + (j ? 0 : 1.7)) % 3.6) < .12, t }); g.restore();
-}
-function plate(g, x, name) { g.fillStyle = '#17161a'; rr(g, x - 46, L.desk - 26, 92, 24, 3); g.fill(); g.fillStyle = '#fbf6ea'; g.font = `800 13px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; let w = 0; for (const ch of name) w += g.measureText(ch).width + 2; let lx = x - w / 2 + 1; g.textAlign = 'left'; for (const ch of name) { g.fillText(ch, lx, L.desk - 13.5); lx += g.measureText(ch).width + 2; } }
-function screen(g, x, title, big, col) {
-  const w = L.sw, h = L.sh, y = L.sy; g.fillStyle = '#0b0c10'; rr(g, x - w / 2, y, w, h, 4); g.fill(); g.strokeStyle = '#3a3c44'; g.lineWidth = 2; g.stroke();
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#8fb4ff'; g.font = `800 ${L.wide ? 11 : 9}px ${UI}`; g.fillText(title, x, y + h * .24); g.fillStyle = col; let fs = L.wide ? 30 : 22; g.font = `800 ${fs}px ${UI}`; while (g.measureText(big).width > w - 14 && fs > 10) { fs--; g.font = `800 ${fs}px ${UI}`; } g.fillText(big, x, y + h * .62);
-}
+const says = [];
 
 /* ------------------------------------------------------------------ the session */
 function setStep() {
@@ -91,80 +36,62 @@ function show() {
 function closeView() { const again = view && view.again; vid.pause(); vid.removeAttribute('src'); vid.load(); pic.removeAttribute('src'); $('uview').hidden = true; view = null; if (!again) advance(); }
 function advance() { if (U.i < AGENDA.length - 1) { U.i++; U.state = 'read'; U.vote = null; U.raise = 0; U.t = 0; setStep(); } }
 function update(dt) {
-  const t = G.time; U.t += dt; U.gavel = Math.max(0, U.gavel - dt * 4);
+  U.t += dt; U.gavel = Math.max(0, U.gavel - dt * 4);
   if (U.state === 'tally') {
     U.raise = Math.min(1, U.raise + dt * 3);
-    if (U.t > 1.1 && !U.banged) { U.banged = true; U.gavel = 1; U.done = U.i + 1; { const text = U.i === AGENDA.length - 1 ? 'Adopted unanimously.' : LINES[U.vote]; if (R3) { R3.say(R3.world([0, 16.4, -14]), text, 2.4); if (!G.RM) R3.fx.burst('spark', R3.world([2.9, 10.9, -14.6]), 12, .5); } else says.push({ text, life: 2.4 }); } tone(140, .12, 'square', .08); tone(110, .16, 'square', .06, .14); setStep(); }
+    if (U.t > 1.1 && !U.banged) { U.banged = true; U.gavel = 1; U.done = U.i + 1; { const text = U.i === AGENDA.length - 1 ? 'Adopted unanimously.' : LINES[U.vote]; says.push({ text, life: 2.4 }); } tone(140, .12, 'square', .08); tone(110, .16, 'square', .06, .14); setStep(); }
     if (U.t > 3 && $('uview').hidden && $('uend').hidden) { const a = AGENDA[U.i]; if (a.items.length) { view = { a, i: 0 }; $('uview').hidden = false; show(); $('uclose').focus(); } else if (!U.endShown) { U.endShown = true; U.state = 'over'; setStep(); $('uend').hidden = false; $('ustay').focus(); [523, 659, 784, 1047].forEach((f, i) => tone(f, .9, 'sine', .05, i * .22)); } }
   }
   for (let i = says.length - 1; i >= 0; i--) { says[i].life -= dt; if (says[i].life <= 0) says.splice(i, 1); }
-  moth.x = L.cxm + Math.sin(t * .8) * 6; moth.y = L.gb - 62 + Math.sin(t * 2.1) * 5;
 }
-/* ------------------------------------------------------------------ the same hall as a stage set (rooms3d.js)
-   The model is the hall. This adds the two delegates behind their desk (painted, each on a cut-out whose lower edge the desk hides),
-   the chair and its gavel, what the two screens say, and on the wall a small frame for each resolution once it has been adopted. */
-let R3 = null;
-const PW = 200, PH = 250, PU = .058;
-function board3(s, title, big, col) {
-  const key = title + '|' + big; if (s.key === key) return; s.key = key; const g = s.g, w = 420, h = 252;
-  g.fillStyle = '#0b0c10'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#8fb4ff'; g.font = `800 30px ${UI}`; g.fillText(title, w / 2, h * .25);
-  g.fillStyle = col; let fs = 92; g.font = `800 ${fs}px ${UI}`; while (g.measureText(big).width > w - 40 && fs > 20) { fs -= 2; g.font = `800 ${fs}px ${UI}`; } g.fillText(big, w / 2, h * .63); if (s.fr && s.fr.tex) s.fr.tex.needsUpdate = true;
+/* ------------------------------------------------------------------ the hall, painted: the gold wall, the chair, the other delegations, and their own desk in front */
+const Q = G.stage, A = G.park, X = G.dream, Tn = G.toon, { P, fill, rnd } = G.cast, { box, dot, gouache } = Tn, { el, inside } = X, { sh, pen, INK } = A, { sin, cos, PI, min, max, abs } = Math;
+const V = Q.view(752, 770, 1000), DESK = 236, HX = 122, HY = 26, KG = .56, frameAt = i => [(i % 4 < 2 ? -1 : 1) * [334, 240][(i % 2) ^ (i % 4 < 2 ? 0 : 1)], -196 + (i >> 2) * 84], thumbs = AGENDA.map(a => { if (!a.items.length) return null; const im = new Image(); im.onload = () => { im.ok = true; V.forget('hung'); }; im.src = `media/un_${a.items[0].id}.jpg`; return im; });
+const BTN = [['favour', -98, '#4fb86a'], ['against', 0, '#e8405c'], ['abstain', 98, '#ffc63c']], FLOCK = [['pigeon', -236, 0], ['raccoon', -330, 1], ['turtle', 236, 0], ['pup', 330, 1], ['swan', -440, 0], ['rat', 440, 1], ['raccoon', 540, 0], ['pigeon', -540, 1], ['turtle', -650, 0], ['pup', 650, 0]];
+function layout() { const tall = G.H > G.W; $('uui').style.fontSize = clamp(16 * min(G.W / 430, G.H / 720), 13, 18) + 'px'; V.fit(0, tall ? 118 : 46, G.W, G.H - (tall ? 74 : 72)); L = true; }
+function hall(g) {
+  const r = rnd(45), w = box(-1010, -900, 2020, 1000, 0, 1); fill(g, w, '#b8753f'); inside(g, w, () => { for (let x = -1010; x < 1010; x += 17) { fill(g, box(x, -900, 9, 1000, 0, 1), ['#c98a4c', '#a86434', '#d89a58'][r() * 3 | 0]); pen(g, `M${x + 9} -900 V100`, 1.6, 'rgba(80,30,50,.5)'); } for (let i = 0; i < 40; i++) { g.globalAlpha = .1; pen(g, `M${-1000 + r() * 2000} ${-800 + r() * 800} q60 14 ${160 + r() * 160} 0`, 20 + r() * 30, i % 2 ? '#ffe0a0' : '#7a2c4c'); } g.globalAlpha = 1; });
+  /* the ceiling with its ring of lights */ sh(g, 'M-1020 -900 H1020 V-430 Q0 -330 -1020 -430 Z', '#3a3070', 3); sh(g, el(0, -430, 470, 62), '#ffe9b8', 3); sh(g, el(0, -434, 420, 48), '#2a2458', 2.6); for (let i = 0; i < 40; i++) dot(g, cos(i * .157) * 445, -432 + sin(i * .157) * 55, 5, '#fffbe8');
+  /* the gold */ const go = P('M-128 -372 Q0 -356 128 -372 L142 92 H-142 Z'), u = g.createLinearGradient(-140, 0, 140, 0); u.addColorStop(0, '#e09a2c'); u.addColorStop(.5, '#ffdc6c'); u.addColorStop(1, '#e09a2c'); fill(g, go, u); inside(g, go, () => { for (let i = 0; i < 190; i++) { g.globalAlpha = .3; g.fillStyle = ['#fff0a8', '#c87a20', '#ffe88c'][r() * 3 | 0]; g.fillRect(-140 + r() * 280, -372 + r() * 460, 8 + r() * 18, 12 + r() * 24); } g.globalAlpha = 1; }); pen(g, go, 3);
+  /* a globe between two branches */ g.save(); g.translate(0, -214); sh(g, el(0, 0, 66, 66), '#fff6da', 2.8); for (const k of [16, 32, 48]) pen(g, el(0, 0, k, k), 2.4, '#4a8ad0'); for (let i = 0; i < 4; i++) pen(g, `M${cos(i * PI / 4) * 48} ${sin(i * PI / 4) * 48} L${-cos(i * PI / 4) * 48} ${-sin(i * PI / 4) * 48}`, 2.2, '#4a8ad0'); for (const [a, b, c] of [[-20, -14, 12], [12, -20, 10], [18, 10, 13], [-12, 18, 9]]) sh(g, el(a, b, c, c * .7), '#6cc08a', 1.8); for (const d of [-1, 1]) for (let i = 0; i < 8; i++) { const q = PI / 2 + d * (.3 + i * .29), x = cos(q) * 58, y = sin(q) * 58; g.save(); g.translate(x, y); g.rotate(q + PI / 2 + d * .5); sh(g, el(0, 0, 11, 4.6), '#5aa84c', 1.6); g.restore(); } g.restore();
+  /* the chair's desk */ sh(g, 'M-94 -30 H94 L102 92 H-102 Z', '#2f7a6a', 3); for (const x of [-60, -20, 20, 60]) pen(g, `M${x} -18 L${x * 1.08} 84`, 2.4, 'rgba(20,40,60,.4)'); sh(g, box(-106, -42, 212, 17, 0, 1), '#58b094', 2.8); sh(g, box(-58, 22, 116, 72, 1, 3), '#d89a58', 2.8); sh(g, box(-66, 14, 132, 14, 0, 1), '#f2bc78', 2.6);
+  /* where the pictures will go, and the carpet */ for (let i = 0; i < 8; i++) { const [x, y] = frameAt(i); pen(g, box(x - 38, y - 32, 76, 64, 0, 1), 2, 'rgba(80,30,50,.35)'); } fill(g, box(-1010, 92, 2020, 900, 0, 1), '#3f8f86'); for (let i = 0; i < 60; i++) { g.globalAlpha = .14; pen(g, `M${-1000 + r() * 2000} ${110 + r() * 500} h${80 + r() * 200}`, 8 + r() * 18, i % 2 ? '#8fd8c0' : '#1f4a66'); } g.globalAlpha = 1; pen(g, 'M-1010 92 H1010', 3);
+}
+function screen(g, d, title, big, col) { const x = d * 288; sh(g, box(x - 90, -330, 180, 82, 1, 4), '#241a30', 3); sh(g, box(x - 82, -322, 164, 66, 0, 1), '#1c2456', 1.6); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#a8c4ff'; let f = 15; do g.font = `800 ${f--}px ${UI}`; while (g.measureText(title).width > 150); g.fillText(title, x, -306); g.fillStyle = col; g.font = `800 36px ${UI}`; g.fillText(big, x, -278); }
+/* the desk in front: green leather, nameplates, water, and three buttons to vote with */
+function desk(g) {
+  sh(g, `M-1010 ${DESK} H1010 V1000 H-1010 Z`, '#d89a58', 3); const r = rnd(4); for (let i = 0; i < 46; i++) { g.globalAlpha = .25; pen(g, `M${-1000 + r() * 1900} ${DESK + 60 + r() * 420} q80 ${(r() - .5) * 16} ${200 + r() * 200} 0`, 3 + r() * 8, i % 2 ? '#a85c34' : '#ffd8a0'); } g.globalAlpha = 1; sh(g, box(-1010, DESK - 8, 2020, 40, 0, 1), '#8fc45c', 3); pen(g, `M-1010 ${DESK - 2} H1010`, 4, 'rgba(255,255,220,.7)'); sh(g, box(-1010, DESK + 32, 2020, 9, 0, 1), '#f2bc78', 2.2);
+  for (const [n, d] of [['JANA', -1], ['MEHER', 1]]) { const x = d * 236; sh(g, `M${x - 72} ${DESK + 24} L${x - 64} ${DESK - 24} H${x + 64} L${x + 72} ${DESK + 24} Z`, '#241a30', 2.8); g.fillStyle = '#fffaf0'; g.font = `800 25px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, x, DESK + 2); const m = d * 34; pen(g, `M${m} ${DESK + 14} q${d * 2} -46 ${d * 18} -56`, 5); sh(g, el(m + d * 20, DESK - 46, 8, 11), '#4a4260', 2.4); sh(g, el(m, DESK + 15, 15, 5), '#4a4260', 2.2); const q = d * 338; sh(g, `M${q - 14} ${DESK - 26} H${q + 14} L${q + 11} ${DESK + 18} H${q - 11} Z`, '#d8f0fa', 2.4); fill(g, P(`M${q - 12} ${DESK - 8} H${q + 12} L${q + 10} ${DESK + 16} H${q - 10} Z`), '#8ccdea'); }
+  for (const [, x] of BTN) sh(g, box(x - 42, DESK + 60, 84, 62, 1, 3), '#7a3a4c', 2.8);
+  /* a week's worth of things: a notebook with drawings in it, iced coffee, a rainbow bagel, a folder, a pen */
+  g.save(); g.translate(-262, DESK + 190); g.rotate(-.08); fill(g, box(-90, -56, 190, 128, 0, 1), 'rgba(90,30,40,.25)'); sh(g, box(-96, -64, 94, 128, .6, 3), '#fffaf0', 2.6); sh(g, box(-2, -64, 94, 128, .6, 4), '#fffaf0', 2.6); for (let i = 0; i < 6; i++) pen(g, `M-84 ${-44 + i * 18} q20 ${i % 2 ? 4 : -4} ${66 - (i * 17) % 30} 0`, 2.4, 'rgba(70,60,150,.7)'); pen(g, X.heart(26, -30, 13), 3, '#e8405c'); pen(g, 'M50 30 m-22 0 a22 22 0 1 0 44 0 a22 22 0 1 0 -44 0 M42 26 v2 M58 26 v2 M40 38 q10 9 20 0', 2.8, '#4a7ad8'); for (let i = 0; i < 7; i++) pen(g, `M-8 ${-54 + i * 18} h12`, 4, '#8a90b0'); g.restore();
+  g.save(); g.translate(-122, DESK + 214); g.rotate(.5); sh(g, box(-5, -58, 10, 104, 0, 1), '#4a8ae8', 2.4); sh(g, 'M-5 46 L0 62 L5 46 Z', '#fff4e0', 2); g.restore();
+  for (const [x, y, c] of [[-10, DESK + 286, '#a8643c'], [76, DESK + 268, '#d8a070']]) { fill(g, el(x + 6, y + 3, 38, 10), 'rgba(90,30,40,.25)'); const q = P(`M${x - 34} ${y - 104} H${x + 34} L${x + 26} ${y} Q${x} ${y + 8} ${x - 26} ${y} Z`); fill(g, q, '#f4faff'); inside(g, q, () => { g.fillStyle = c; g.fillRect(x - 40, y - 82, 80, 100); for (const [a, b] of [[-14, -70], [10, -62], [-4, -44], [16, -36]]) { g.save(); g.translate(x + a, y + b); g.rotate(a); fill(g, box(-10, -10, 20, 20, 0, 1), 'rgba(255,255,255,.55)'); g.restore(); } g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(x - 24, y - 100, 6, 90); }); pen(g, q, 2.6); pen(g, `M${x + 4} ${y - 106} L${x + 14} ${y - 142}`, 8); pen(g, `M${x + 4} ${y - 106} L${x + 14} ${y - 142}`, 4.4, '#f7a8c0'); sh(g, box(x - 38, y - 112, 76, 12, 0, 1), '#fffaf0', 2.4); }
+  g.save(); g.translate(252, DESK + 206); fill(g, el(6, 12, 104, 30), 'rgba(90,30,40,.25)'); sh(g, el(0, 4, 104, 32), '#fffaf0', 2.8); pen(g, el(0, 2, 82, 23), 2.2, '#4a8ae8'); const b = P('M-62 -4 C-66 -50 66 -50 62 -4 C60 14 -60 14 -62 -4 Z'); fill(g, b, '#ff8a9c'); inside(g, b, () => ['#e85a7c', '#ffa04c', '#ffd84c', '#6cc87c', '#5a9ae8', '#a86ad8'].forEach((c, i) => { for (const d of [-1, 1]) pen(g, `M${d * (4 + i * 11)} -50 Q${d * (16 + i * 12)} -20 ${d * (2 + i * 12)} 16`, 8, c); })); pen(g, b, 2.8); sh(g, el(0, -27, 17, 7), '#c86a7c', 2.4); g.restore();
+  g.save(); g.translate(-60, DESK + 372); g.rotate(.03); sh(g, box(-240, -64, 200, 210, 1, 6), '#4a8ae8', 2.8); sh(g, box(-226, -78, 170, 40, 1, 2), '#8cb8f4', 2.4); sh(g, box(30, -70, 260, 210, 1, 7), '#fffaf0', 2.8); for (let i = 0; i < 6; i++) pen(g, `M54 ${-34 + i * 24} h${150 + (i * 37) % 60}`, 4, 'rgba(90,50,80,.35)'); sh(g, el(250, 70, 24, 24), '#ffc84c', 2.4); g.restore();
+}
+const press = { favour: 0, against: 0, abstain: 0 };
+function frame(dt) {
+  if (!L) return; update(dt); const g = cx, on = G.RM ? 0 : 1, t = G.time * on, s = U.state, tally = s === 'tally' || s === 'over', up = sm(U.raise) * (s === 'read' ? 0 : 1); V.on(g); V.lay(g, 'hall', [-1000, -900, 2000, 1700], hall);
+  for (let i = 0; i < 20; i++) Tn.glow(g, cos(i * .314) * 445, -432 + sin(i * .314) * 55, 26, 'rgba(255,240,180,.8)', .5 + .5 * sin(t * 2 + i * 1.7)); Tn.glow(g, 0, -150, 260, 'rgba(255,230,130,.4)', .8 + .2 * sin(t * 1.3));
+  screen(g, -1, 'RESOLUTION', `${U.i + 1} / ${AGENDA.length}`, '#fffaf0'); { const q = !tally ? ['THE VOTE', '· · ·', '#a8c4ff'] : U.vote === 'favour' ? ['IN FAVOUR', '2 – 0', '#8cf08c'] : U.vote === 'against' ? ['TIE, CHAIR DECIDES', '1 – 1', '#ffc63c'] : ['ONE ABSTENTION', '1 – 0', '#8cf08c']; screen(g, 1, q[0], q[1], q[2]); }
+  /* what has been adopted hangs on the wall from then on */
+  for (let i = 0; i < U.done; i++) { const [x, y] = frameAt(i), k = i === U.done - 1 && s === 'tally' ? sm(clamp((U.t - 1.1) * 2.4, 0, 1)) : 1, im = thumbs[i]; if (k <= 0) continue; g.save(); g.translate(x, y); g.rotate((1 - k) * .6 + sin(i * 9) * .02); g.scale(k, k); sh(g, box(-42, -36, 84, 72, .6, i + 2), '#ffc84c', 2.8); const q = box(-33, -27, 66, 54, 0, 1); fill(g, q, '#fff4e0'); if (im && im.ok) inside(g, q, () => { const z = max(66 / im.naturalWidth, 54 / im.naturalHeight); g.drawImage(im, -im.naturalWidth * z / 2, -im.naturalHeight * z / 2, im.naturalWidth * z, im.naturalHeight * z); }); else if (!im) sh(g, X.heart(0, 0, 19), '#e8405c', 2); pen(g, q, 2); g.restore(); }
+  /* the chair of the assembly: the moth, with its gavel */
+  { const x = sin(t * .8) * 9, y = -84 + sin(t * 2.1) * 6, f = on ? abs(sin(t * 15)) : .7; Tn.glow(g, x, y, 74, 'rgba(255,240,170,.9)', .75); g.save(); g.translate(x, y); for (const d of [-1, 1]) { g.save(); g.scale(d * (.35 + .65 * f), 1); sh(g, 'M2 -2 C12 -34 44 -40 48 -18 C50 -4 28 6 4 6 Z', '#fff2cc', 2.6); sh(g, 'M3 6 C18 6 36 14 30 28 C22 40 6 24 2 12 Z', '#ffd89a', 2.4); dot(g, 30, -18, 6, '#e8a05c'); dot(g, 30, -18, 2.6, INK); g.restore(); } sh(g, el(0, 4, 8, 20), '#ffe9b0', 2.6); for (const v of [4, 11]) pen(g, `M-6 ${v} q6 4 12 0`, 2.2, '#d89a58'); sh(g, el(0, -17, 10, 9), '#fff6da', 2.4); for (const d of [-1, 1]) { dot(g, d * 4, -17, 2.4, INK); pen(g, `M${d * 3} -25 q${d * 4} -14 ${d * 13} -15`, 2.4); } pen(g, 'M-3 -12 q3 3 6 0', 1.8); g.restore(); }
+  g.save(); g.translate(62, -42); g.rotate(-.75 + U.gavel * .85); pen(g, 'M0 0 H-44', 10); pen(g, 'M0 0 H-44', 5.6, '#c87650'); sh(g, box(-66, -15, 26, 30, .6, 2), '#a85034', 2.8); g.restore(); if (U.gavel > .5) for (let i = -2; i < 3; i++) pen(g, `M${i * 9 + 14} ${-56 - (2 - abs(i)) * 5} l${i * 6} -13`, 4, '#fff6cc');
+  /* the other delegations */
+  for (const [kind, x, row] of FLOCK) { const y = 176 + row * 14, hand = tally && U.t > .25 && U.t < 2.6 || s === 'over'; X.guest({ sheet: V.sheet }, g, kind, null, x, y + 26 + (on ? sin(t * 2 + x) * 1.6 : 0), .62, hand ? 1 : 0, x < 0 ? 1 : -1); }
+  V.lay(g, 'rows', [-1000, 140, 2000, 80], g => { for (const d of [-1, 1]) { sh(g, box(d > 0 ? 176 : -1010, 158, 834, 60, 0, 1), '#c98a4c', 2.8); sh(g, box(d > 0 ? 170 : -1010, 150, 840, 14, 0, 1), '#8fc45c', 2.6); for (let i = 0; i < 9; i++) sh(g, box(d * (236 + i * 102) - 26, 172, 52, 16, 0, 1), '#241a30', 2); } });
+  /* the two of them */
+  for (const who of ['j', 'f']) { const d = who === 'j' ? 1 : -1, x = -d * HX, y = HY + sin(t * 1.6 + d) * 1.5, J = Q.pose(who, t, d), mine = who === 'f' || U.vote === 'favour', h = mine ? up : 0; Q.hand(J, d, 'near', x, y, KG, x + d * 62, DESK + 2, 'rest'); if (h > .02) Q.hand(J, d, 'far', x, y, KG, lerp(x - d * 66, x - d * 92, h), lerp(DESK, y - 74, h) + sin(t * 9 + d) * 3 * h, 'open'); else Q.hand(J, d, 'far', x, y, KG, x - d * 62, DESK + 2, 'rest');
+    Q.girl(g, who, x, y, KG, J, Q.mood(h > .5 ? 'joy' : s === 'read' ? 'smile' : who === 'j' && U.vote === 'against' ? 'smirk' : 'smile', t, who, d)); const n = y + 196 * KG; pen(g, `M${x - 22} ${n - 6} L${x} ${n + 66} L${x + 22} ${n - 6}`, 7); pen(g, `M${x - 22} ${n - 6} L${x} ${n + 66} L${x + 22} ${n - 6}`, 3.8, '#4a8ae8'); sh(g, box(x - 13, n + 64, 26, 34, .5, 2), '#fffaf0', 2.4); fill(g, box(x - 11, n + 66, 22, 9, 0, 1), '#4a8ae8'); sh(g, X.heart(x, n + 86, 6), '#e8405c', 1.4); }
+  V.lay(g, 'desk', [-1000, DESK - 70, 2000, 700], desk);
+  for (const [v, x, c] of BTN) { press[v] = max(0, press[v] - dt * 3); const q = s === 'read' ? 0 : U.vote === v ? 5 : 2, y = DESK + 72 + q, lit = s === 'read' && on ? .3 + .3 * sin(t * 3 + x) : 0; if (lit) Tn.glow(g, x, y + 8, 66, c, lit); g.save(); g.translate(x, y + 8); g.scale(1.55, 1.55); g.translate(-x, -y - 6); sh(g, `M${x - 21} ${y + 6} V${y + 16} A21 9 0 0 0 ${x + 21} ${y + 16} V${y + 6} Z`, c, 2.4); sh(g, el(x, y + 6, 21, 9), c, 2.4); pen(g, v === 'favour' ? `M${x - 8} ${y + 6} l6 4 l10 -8` : v === 'against' ? `M${x - 7} ${y + 2} l14 8 m0 -8 l-14 8` : `M${x - 8} ${y + 6} h16`, 3.4, '#fff'); g.restore(); }
+  for (const q of says) Q.say(g, q.text, 0, -176 - (2.4 - q.life) * 8, q.life * 2);
 }
 const busy = () => !$('uview').hidden || !$('uend').hidden;
-function set3() {
-  const R = R3, my = R.my, T3 = R.T3; my.ph = '';
-  R.tap = name => { if (busy()) return; if (name === 'favour' || name === 'against' || name === 'abstain') { vote(name); return; } if (name === 'gavel') { if (U.state !== 'tally') { U.gavel = 1; tone(140, .12, 'square', .08); } return; }
-    const m = /^frame:r(\d)$/.exec(name); if (m && +m[1] < U.done && U.state !== 'tally' && AGENDA[+m[1]].items.length) { view = { a: AGENDA[+m[1]], i: 0, again: true }; $('uview').hidden = false; show(); $('uclose').focus(); tone(660, .1, 'sine', .05); } };
-  if (my.made) { for (const s of my.scr) s.key = ''; return; } my.made = true; my.hung = [];
-  my.scr = [0, 1].map(i => { const c = document.createElement('canvas'); c.width = 420; c.height = 252; const s = { c, g: c.getContext('2d'), key: '' }; s.fr = R.hang('scr' + i, c, { tap: false }); return s; });
-  for (const who of ['j', 'f']) { const at = R.at(who === 'j' ? 'pj' : 'pf'), sg = who === 'j' ? -1 : 1; my[who] = R.person(who, { at: [at.x, 0, at.z - .3], h: 16, state: Object.assign({ sit: 1, seat: 3.4, yaw: -sg * .2, look: [0, 0], outfit: 'run', bib: false, badge: true }, who === 'j' ? { base: { top: '#fdfbf4', dark: '#e2dccc', leg: '#3a3a44', shoe: '#3a2c20' } } : { colors: { top: '#23232b', dark: '#131318', leg: '#22222a', shoe: '#2a2a32' } }) }); }
-  R.mover('gavel').after = m => { m.o.rotation.x = .28 + 1.06 * U.gavel; };
-  my.moth = R.actor({ at: [0, 13, -14], w: 2.6, h: 2.6, cw: 96, ch: 96, shadow: false, turn: 1, draw: (g, w, h, t) => { const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.translate(w / 2, h / 2); g.scale(1.9, 1.9); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * (2 + 4.5 * f), -2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(d * (1.5 + 3 * f), 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, 0, 0, 2.2, 4.6); g.fill(); } }); my.moth.mesh.geometry.translate(0, -1.3, 0);
-  { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, 'rgba(255,255,255,.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-    my.mothGlow = new T3.Sprite(new T3.SpriteMaterial({ map: new T3.CanvasTexture(c), color: 0xffd682, blending: T3.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); my.mothGlow.scale.setScalar(4.8); my.mothGlow.renderOrder = 6; R.root.add(my.mothGlow); }
-}
-function frame3(dt) {
-  const R = R3, my = R.my, t = G.time, s = U.state, tally = s === 'tally' || s === 'over';
-  /* on a tall screen: close on the two of them and the chair, stepping back once the gavel has come down to show the wall */
-  { const v = G.H > G.W * 1.1 && !(tally && U.banged && U.t > 1.7) ? 'near' : 'set'; if (my.ph !== v) { my.ph = v; if (v === 'near') R.focus([0, 12.6, -5], .6, 0, 1.15); else R.home(); if (G.RM) R.snap(); } }
-  board3(my.scr[0], 'RESOLUTION', `${U.i + 1} / ${AGENDA.length}`, '#fbf6ea');
-  { const res = !tally ? ['THE VOTE', '· · ·', '#8fb4ff'] : U.vote === 'favour' ? ['IN FAVOUR', '2 – 0', '#7fe08a'] : U.vote === 'against' ? ['TIE, CHAIR DECIDES', '1 – 1', '#ffb53c'] : ['ONE ABSTENTION', '1 – 0', '#7fe08a']; board3(my.scr[1], res[0], res[1], res[2]); }
-  /* what has been adopted hangs on the wall from then on */
-  for (let i = 0; i < AGENDA.length; i++) { if (i >= U.done) { if (my.hung[i]) my.hung[i].mesh.visible = false; continue; } const it = AGENDA[i].items[0];
-    if (!my.hung[i]) { if (it) my.hung[i] = R.hang('r' + i, `media/un_${it.id}.jpg`, { tap: () => R.tap('frame:r' + i), play: it.media === 'clip' }); else { const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d'); g.fillStyle = '#fbf3df'; g.fillRect(0, 0, 160, 160); g.fillStyle = '#d8504a'; g.beginPath(); g.moveTo(80, 124); g.bezierCurveTo(10, 78, 36, 28, 80, 58); g.bezierCurveTo(124, 28, 150, 78, 80, 124); g.fill(); my.hung[i] = R.hang('r' + i, c, { tap: false }); }
-      if (my.hung[i] && U.state === 'tally' && !G.RM) R.fx.burst('spark', my.hung[i].mesh.getWorldPosition(new R.T3.Vector3()), 12, .4); }
-    if (my.hung[i]) my.hung[i].mesh.visible = true; }
-  for (const k of ['favour', 'against', 'abstain']) R.mover('vote_' + k).hot.on = s === 'read';
-  my.moth.mesh.position.set(Math.sin(t * .8) * 1.4, 13 + Math.sin(t * 2.1) * .45, -14 + Math.cos(t * .6) * .6); my.mothGlow.position.copy(my.moth.mesh.position); my.mothGlow.material.opacity = .42 + .1 * Math.sin(t * 6);
-  /* hands up for the vote: hers when she is in favour, her friend's every time */
-  for (const who of ['j', 'f']) { const st = my[who].state, sg = who === 'j' ? -1 : 1, up = sm(who === 'j' ? (U.vote === 'favour' ? U.raise : 0) : U.raise), a = up > .01 ? [.06 * up, .1 + 2.4 * up + Math.sin(t * 9 + sg) * .05 * up * (G.RM ? 0 : 1), -.9 + .75 * up, 0] : null; st.armR = who === 'j' ? a : null; st.armL = who === 'f' ? a : null; st.expr = up > .5 ? 'joy' : U.state === 'read' ? 'smile' : who === 'j' && U.vote === 'against' ? 'smirk' : 'smile'; st.look = up > .5 ? [-sg * .3, -.05] : [0, .06]; }
-  R.frame(dt);
-}
-function frame(dt) {
-  if (!L || !SPR) return; if (!R3 && !busy() && U.state !== 'tally' && G.room3 && G.room3.ready('un')) { G.scenes.un.leave(); G.scenes.un.enter(); return; }
-  update(dt); if (R3) { frame3(dt); return; }
-  const t = G.time, g = cx, cxm = L.cxm, a = AGENDA[U.i]; g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  g.drawImage(SPR.hall, 0, 0, VW, VH);
-  /* the ring of lights, the glow on the gold */
-  const ry = L.gt - 110 < 60 ? 60 : L.gt - 110, rx = Math.min(VW * .42, 420), rry = L.wide ? 44 : 60; g.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 34; i++) { const an = i / 34 * TAU, x = cxm + Math.cos(an) * rx * .86, y = ry + Math.sin(an) * rry * .76, tw = G.RM ? .8 : .7 + .3 * Math.sin(t * 2 + i * 1.7); glow(g, x, y, 9, '230,240,255', .7 * tw); g.fillStyle = `rgba(255,255,255,${tw})`; g.fillRect(x - 1.2, y - 1.2, 2.4, 2.4); }
-  glow(g, cxm, lerp(L.gt, L.gb, .5), L.gw * 1.5, '255,214,120', .16 + .03 * Math.sin(t * 1.3)); g.globalCompositeOperation = 'source-over';
-  /* the two screens: the item, and the vote */
-  const off = L.gw / 2 + L.sw / 2 + (L.wide ? 26 : 8), tally = U.state === 'tally' || U.state === 'over';
-  screen(g, cxm - off, 'RESOLUTION', `${U.i + 1} / ${AGENDA.length}`, '#fbf6ea');
-  const res = !tally ? ['THE VOTE', '· · ·', '#8fb4ff'] : U.vote === 'favour' ? ['IN FAVOUR', '2 – 0', '#7fe08a'] : U.vote === 'against' ? ['TIE, CHAIR DECIDES', '1 – 1', '#ffb53c'] : ['ONE ABSTENTION', '1 – 0', '#7fe08a']; screen(g, cxm + off, res[0], res[1], res[2]);
-  /* the chair: the moth, with a gavel */
-  g.save(); g.translate(cxm + 22, L.gb - 34); g.rotate(-.9 + U.gavel * 1.1); g.fillStyle = '#6e4628'; rr(g, -2, -22, 4, 24, 2); g.fill(); g.fillStyle = '#8a5e3c'; rr(g, -9, -30, 18, 10, 3); g.fill(); g.restore();
-  g.globalCompositeOperation = 'lighter'; glow(g, moth.x, moth.y, 40, '255,214,130', .4 + .08 * Math.sin(t * 6)); g.globalCompositeOperation = 'source-over';
-  { const f = G.RM ? .6 : Math.abs(Math.sin(t * 17)); g.fillStyle = 'rgba(255,246,214,.94)'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(moth.x + d * (2 + 4.5 * f), moth.y - 2, 1.6 + 5 * f, 5.4, d * .5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(moth.x + d * (1.5 + 3 * f), moth.y + 4, 1.2 + 3 * f, 3.4, d * -.4, 0, TAU); g.fill(); } g.fillStyle = '#ffd874'; ell(g, moth.x, moth.y, 2.2, 4.6); g.fill(); }
-  /* their desk, nameplates, microphones, and the two of them */
-  const dy = L.desk, dw = Math.min(VW - 16, L.wide ? 620 : 420); g.fillStyle = 'rgba(0,0,0,.25)'; rr(g, cxm - dw / 2 + 3, dy + 4, dw, 30, 5); g.fill(); g.fillStyle = '#c9a66a'; rr(g, cxm - dw / 2, dy, dw, 30, 5); g.fill(); g.fillStyle = '#8fae58'; g.fillRect(cxm - dw / 2, dy, dw, 9); g.fillStyle = 'rgba(255,240,200,.35)'; g.fillRect(cxm - dw / 2, dy, dw, 2);
-  const px = L.wide ? 232 : 150; plate(g, cxm - px, 'JANA'); plate(g, cxm + px, 'MEHER');
-  g.strokeStyle = '#17161a'; g.lineWidth = 2.4; g.lineCap = 'round'; for (const x of [cxm - 22, cxm + 22]) { g.beginPath(); g.moveTo(x, dy + 2); g.quadraticCurveTo(x, dy - 24, x + (x < cxm ? -10 : 10), dy - 34); g.stroke(); g.fillStyle = '#17161a'; ell(g, x + (x < cxm ? -11 : 11), dy - 36, 4, 5.4); g.fill(); }
-  delegate(g, L.jx, 'j', t); delegate(g, L.fx, 'f', t);
-  for (const q of says) { const y = L.gb - 96; g.font = `700 15px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(q.text).width + 26; g.globalAlpha = Math.min(1, q.life * 2); g.fillStyle = PAPER; rr(g, cxm - w / 2, y - 15, w, 30, 15); g.fill(); g.fillStyle = INK; g.fillText(q.text, cxm, y + .5); g.globalAlpha = 1; }
-  G.paper(g, .42);
-}
+V.taps(() => active && L && !busy(), () => [...(U.state === 'read' ? BTN.map(([v, x]) => [x - 46, DESK + 52, 92, 76, () => vote(v)]) : []), ...AGENDA.slice(0, U.state === 'tally' ? 0 : U.done).map((a, i) => { const [x, y] = frameAt(i); return a.items.length && [x - 44, y - 38, 88, 76, () => { view = { a, i: 0, again: true }; $('uview').hidden = false; show(); $('uclose').focus(); tone(660, .1, 'sine', .05); }]; }).filter(Boolean), ...(U.state !== 'tally' ? [[-70, -100, 150, 70, () => { U.gavel = 1; tone(140, .12, 'square', .08); }]] : [])]);
 
 addEventListener('keydown', e => {
   if (!active || e.metaKey || e.ctrlKey) return;
@@ -184,8 +111,8 @@ vid.addEventListener('error', () => { if (!$('uview').hidden && vid.getAttribute
 
 G.scenes.un = {
   frame, resize: layout,
-  enter() { active = true; $('uui').hidden = false; R3 = G.room3 ? G.room3.open('un', 'The General Assembly hall as a small stage set: the gold wall and the rostrum, and the two delegates at their desk at the front. The three voting buttons on the desk, the gavel and the frames on the wall can be tapped.') : null; layout(); if (R3) set3(); if (U.state === 'tally') { U.state = 'read'; U.vote = null; } setStep(); soundLabel(); if (document.fonts && document.fonts.load) document.fonts.load('800 13px Nunito'); },
-  leave() { active = false; if (!$('uview').hidden) { vid.pause(); $('uview').hidden = true; view = null; } $('uend').hidden = true; $('uui').hidden = true; if (R3) { R3.close(); R3 = null; } },
-  debug: { U, AGENDA, vote, get R3() { return R3; } }
+  enter() { active = true; $('uui').hidden = false; cv.setAttribute('aria-label', 'The General Assembly hall: the gold wall, the chair, and the two delegates at their desk at the front. The three voting buttons on the desk, the gavel and the pictures on the wall can be tapped.'); layout(); if (U.state === 'tally') { U.state = 'read'; U.vote = null; } setStep(); soundLabel(); },
+  leave() { active = false; if (!$('uview').hidden) { vid.pause(); $('uview').hidden = true; view = null; } $('uend').hidden = true; $('uui').hidden = true; V.clear(); },
+  debug: { U, AGENDA, vote, V }
 };
 })();
