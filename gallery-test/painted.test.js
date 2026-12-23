@@ -23,3 +23,12 @@ test('table for two: eleven courses, then the window, the flowers and the frames
   for (let i = 0; i < 11; i++) { await step(34); await tap(0, 240); await step(50); assert.ok(await p.isVisible('#tbview'), 'course ' + (i + 1)); await p.click('#tbclose'); await step(2); }
   assert.ok(await p.isVisible('#tbend'), 'the menu is found'); await p.click('#tbstay'); for (const [x, y] of [[0, -240], [-300, 180], [-260, -250], [260, -250], [-346, -70], [346, -70]]) { await tap(x, y); assert.ok(await p.isVisible('#tbview'), `something opens at ${x}, ${y}`); await p.click('#tbclose'); }
 }));
+
+test('the photo booth: a strip acted out again, then four poses of our own and the strip kept in the window', T, () => play('booth', async ({ p, d, step, tap }) => {
+  const mode = () => d(() => G.scenes.booth.debug.mode), mid = q => [q.cx || q.x + q.w / 2, q.y + q.h / 2]; await tap(...mid(await d(() => G.scenes.booth.debug.stripRect(4)))); await step(30); assert.equal(await mode(), 'play', 'the strip is acted out');
+  await p.click('#pskip'); await step(2); assert.ok(await p.isVisible('#pview'), 'the real strip'); await p.click('#pclose'); assert.equal(await mode(), 'wall');
+  await tap(...mid(await d(() => G.scenes.booth.debug.L.easel))); assert.ok(await p.isVisible('#pview'), 'the painting'); await p.click('#pclose');
+  await tap(...mid(await d(() => G.scenes.booth.debug.L.door))); await step(30); assert.equal(await mode(), 'in', 'in through the curtain');
+  for (let i = 0; i < 4; i++) { await p.click(`#pbody .chip:nth-child(${i * 2 + 2})`); await p.click('#psnap'); await step(46); } await step(60); assert.ok(await p.isVisible('#pout'), 'the strip is printed'); await p.click('#pback');
+  await tap(...mid(await d(() => G.scenes.booth.debug.L.disp))); assert.ok(await p.isVisible('#pout'), 'and it is kept in the window');
+}));

@@ -2,8 +2,8 @@
    and inside the booth Jana picks four poses for the two of them and a strip prints out for her to keep. */
 (() => {
 'use strict';
-const G = window.G; if (!G) return;
-const { cv, cx, lerp, clamp, sm, TAU, R, dab, glow, tone } = G;
+const G = window.G; if (!G || !G.stage) return;
+const { cv, cx, lerp, clamp, sm, TAU, R, tone } = G, Q = G.stage, V = Q.view(1236, 672, 1100), X = G.dream, { P, fill, rnd } = G.cast, { box, dot, glow } = G.toon, { el, inside } = X, { sh, pen } = G.park;
 const $ = id => document.getElementById(id);
 const UI = '"Nunito", "Avenir Next", system-ui, sans-serif', DISPLAY = '"Fraunces", "Iowan Old Style", Georgia, serif';
 const INK = '#2c2a3d';
@@ -149,7 +149,7 @@ function shot(g, w, h, s, P, t, live) {
   const r = h * .19, u = r * .5, bg = s.bg && s.bg[0] === '#' ? s.bg : (BGS.find(q => q.id === s.bg) || BGS[0]).sw, left = s.left || 'j';
   g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   let gr;
-  if (!s.bare) { g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  { g.fillStyle = bg; g.fillRect(0, 0, w, h);
     gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.3)'); gr.addColorStop(.6, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(40,40,70,.14)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(60,60,90,.035)'; g.lineWidth = w * .012; for (let i = 1; i < 7; i++) { g.beginPath(); g.moveTo(w * i / 7, 0); g.lineTo(w * i / 7 + w * .01, h); g.stroke(); } }
   const mk = (who, sg, bx) => { const p = Object.assign({}, P[who]), bob = live && !G.RM ? Math.sin(t * 1.5 + (who === 'f' ? 1.4 : 0)) * r * .018 : 0; if (p.dx > 0) p.dx *= .68; const hx = bx + sg * (p.dx || 0) * r, hy = h * .4 + (p.dy || 0) * r + bob;
@@ -180,7 +180,7 @@ function shot(g, w, h, s, P, t, live) {
     const [hx, hy] = heartAt, INK = G.cast.INK, lw = Math.max(1.2, r * .042);
     for (const q of ppl) { const d = -q.sg, C = G.cast.CAST[q.who]; g.save(); g.beginPath(); g.rect(d < 0 ? hx - so * 2 : hx, hy - so * 2, so * 2, so * 4); g.clip(); g.lineJoin = 'round'; heartPath(g, hx, hy, so); g.fillStyle = C.skin; g.fill(); g.strokeStyle = INK; g.lineWidth = lw * 2; g.stroke();
       g.lineCap = 'round'; g.lineWidth = lw * .8; for (const [ax, ay] of [[.3, -.72], [.62, -.7], [.83, -.44], [.82, -.06]]) { g.beginPath(); g.moveTo(hx + d * so * ax * .96, hy + so * ay * .96); g.lineTo(hx + d * so * ax * .66, hy + so * (ay * .66 + .03)); g.stroke(); } g.restore(); }
-    g.save(); heartPath(g, hx, hy + hs * .05, si); g.clip(); if (!s.bare) { g.fillStyle = bg; g.fillRect(0, 0, w, h); } people(); g.restore(); heartPath(g, hx, hy + hs * .05, si); g.strokeStyle = INK; g.lineWidth = lw * 1.3; g.stroke();
+    g.save(); heartPath(g, hx, hy + hs * .05, si); g.clip(); g.fillStyle = bg; g.fillRect(0, 0, w, h); people(); g.restore(); heartPath(g, hx, hy + hs * .05, si); g.strokeStyle = INK; g.lineWidth = lw * 1.3; g.stroke();
   }
   if (P.fx === 'hearts') for (let i = 0; i < 4; i++) { const k = live && !G.RM ? (t * .35 + i / 4) % 1 : [.25, .55, .8, .42][i], x = w * (.5 + [-.05, .04, -.02, .07][i]) + Math.sin(k * 7 + i) * r * .16, y = h * (.6 - k * .52); g.globalAlpha = Math.min(1, (1 - k) * 2.4, k * 6); g.fillStyle = i % 2 ? '#e8527a' : '#f2849a'; heartPath(g, x, y, r * (.1 + .08 * k)); g.fill(); } g.globalAlpha = 1;
   /* the film */
@@ -189,7 +189,6 @@ function shot(g, w, h, s, P, t, live) {
   if (s.film === 'bw') { g.globalCompositeOperation = 'soft-light'; g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
   if (s.film === 'violet') { g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ddd2f6'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'screen'; g.fillStyle = '#141032'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
   if (s.film === 'flash') { g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ffeeda'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; gr = g.createRadialGradient(w / 2, h * .4, 0, w / 2, h * .4, w * .5); gr.addColorStop(0, 'rgba(255,250,236,.26)'); gr.addColorStop(1, 'rgba(255,250,236,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
-  if (s.bare) { g.restore(); return; }
   gr = g.createRadialGradient(w / 2, h * .45, w * .34, w / 2, h / 2, w * .78); gr.addColorStop(0, 'rgba(20,16,30,0)'); gr.addColorStop(1, `rgba(20,16,30,${s.film === 'flash' ? .42 : .24})`); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   g.restore();
 }
@@ -210,134 +209,118 @@ function drawStrip(g, rec, fw) {
 }
 const record = () => ({ poses: shots.slice(0, 4), film: st.film, edge: st.edge, bg: st.bg, fout: st.fout, fsh: st.fsh, look: Object.assign({}, G.look), date: today() });
 function stripCanvas(rec, fw) { const d = dims(fw), c = document.createElement('canvas'); c.width = Math.round(d.W); c.height = Math.round(d.H); drawStrip(c.getContext('2d'), rec, fw); return c; }
-function mineSprite() { SPR.mine = last ? G.spr(dims(100).W, dims(100).H, g => drawStrip(g, last, 100), clamp(L.disp.w / dims(100).W * S * G.DPR, .5, 3)) : null; }
+function mineSprite() { SPR.mine = last ? G.spr(dims(100).W, dims(100).H, g => drawStrip(g, last, 100), clamp(L.disp.w / dims(100).W * V.s * G.DPR, .5, 3)) : null; }
 
-/* ------------------------------------------------------------------ layout */
+/* ------------------------------------------------------------------ layout: the wall is on the stage's own measure (V), the booth's screen on the page's (S) */
+const WIDE = { wide: 1, wall: 176, rows: [[-600, 232, -276]], th: 208, booth: { x: 270, y: -276, w: 326, h: 526 }, door: { x: 286, y: -212, w: 182, h: 410 }, disp: { x: 489, y: -148, w: 86 }, easel: { x: -592, y: -8, w: 240, h: 153 }, girls: [-108, 44, 322, 2.62], print: [-312, -30, 104, 142], arrow: [204, 0], bird: [190, 292], lamps: [-460, -190, 80, 760], lampY: -330 },
+  TALL = { wall: 440, rows: [[-336, 336, -500], [-336, 336, -196]], th: 262, booth: { x: 16, y: 126, w: 312, h: 400 }, door: { x: 30, y: 190, w: 170, h: 286 }, disp: { x: 222, y: 238, w: 74 }, easel: { x: -330, y: 118, w: 246, h: 157 }, girls: [-258, -122, 566, 2.22], print: [-1000, 0, 100, 134], arrow: [-30, 148], bird: [322, 566], lamps: [-190, 190], lampY: -566 };
+for (const q of [WIDE, TALL]) q.disp.h = q.disp.w / (dims(100).W / dims(100).H); WIDE.gum = [-168, 232, .82];
 function layout() {
-  S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; const wide = VW >= 760, floor = VH - (wide ? 96 : 122);
-  const bw = wide ? 250 : 168, bh = wide ? Math.min(440, floor - 150) : 312, bx = VW - bw - (wide ? 70 : 12), by = floor - bh;
-  const x0 = wide ? 50 : 10, x1 = wide ? bx - 44 : VW - 10, ly = wide ? 92 : 112, n = MET, gap = (x1 - x0) / n, th = clamp(gap * (wide ? 2.5 : 2.62), 90, wide ? 252 : 126);
-  const dw = bw * .56, pw = bw - dw - 34, dspw = pw - (wide ? 16 : 6), dsph = dspw / (dims(100).W / dims(100).H);
-  const ex = wide ? x0 + (x1 - x0) * .3 : 98, ew = wide ? 236 : 152, eh = ew / 1.566, ey = floor - (wide ? 268 : 226);
-  L = { wide, floor, n, x0, x1, ly, gap, th, booth: { x: bx, y: by, w: bw, h: bh, dw, pw }, disp: { x: bx + 12 + dw + 10 + (pw - dspw) / 2, y: by + 56 + (wide ? 58 : 48), w: dspw, h: dsph }, easel: { x: ex - ew / 2, y: ey, w: ew, h: eh }, people: wide ? [bx - 150, bx - 92, 1.5] : [176, 214, 1.08] };
+  S = Math.min(G.W / 430, G.H / 720); VW = G.W / S; VH = G.H / S; const land = G.W > G.H, wide = G.W > G.H * 1.05; L = Object.assign({}, wide ? WIDE : TALL);
+  V.fit(0, wide ? 50 : 74, G.W, G.H - (wide ? 58 : 74), wide ? 1236 : 700, wide ? 672 : 1140); if (V.wide !== wide) { V.wide = wide; V.forget('room'); }
   /* inside the booth: the screen sits in whatever the panel leaves free */
-  const land = G.W > G.H, prc = $('ppanel').getBoundingClientRect(), crc = cv.getBoundingClientRect(), shown = mode === 'in' && !$('ppanel').hidden && prc.width > 0;
+  const prc = $('ppanel').getBoundingClientRect(), crc = cv.getBoundingClientRect(), shown = mode === 'in' && !$('ppanel').hidden && prc.width > 0;
   const fw = land && shown ? (prc.left - crc.left) / S : VW, fh = !land && shown ? (prc.top - crc.top) / S : VH, top = land ? 62 : 74, tH = land ? 70 : 46, avail = fh - top - 14 - tH - 22;
   const sw = Math.min(fw - (land ? 90 : 36), avail * 4 / 3), sh = sw * .75, sx = (fw - sw) / 2, sy = top + Math.max(0, (avail - sh) * (shown ? .5 : .4)), tw = tH * 4 / 3, tg = Math.min(14, (sw - tw * 4) / 3);
   L.in = { fw, fh, x: sx, y: sy, w: sw, h: sh, tH, tw, tg, tx: sx + (sw - (tw * 4 + tg * 3)) / 2, ty: sy + sh + 24 };
   const q = clamp(S * G.DPR, 1, 2.5);
-  SPR = { room: G.spr(VW, VH, drawRoom, q), inside: G.spr(VW, VH, drawInside, Math.min(q, 1.5)) };
+  SPR = { inside: G.spr(VW, VH, drawInside, Math.min(q, 1.5)) };
   mineSprite(); thumbs = mode === 'play' && pl ? thumbs.map((q, i) => reelThumb(pl.reel, i)) : shots.map(mkThumb); if (pr && pr.rec) pr.spr = outSprite(pr.rec);
   $('pui').style.fontSize = clamp(16 * S, 13, 18) + 'px';
-  if (R3) { const tall = G.H > G.W; R3.inset = { l: 0, t: tall ? 96 : 50, r: 0, b: 60 }; R3.size(); R3.my.cam = ''; }
 }
-const lineY = x => L.ly + Math.sin((x - L.x0) / (L.x1 - L.x0) * Math.PI) * (L.wide ? 16 : 9);
-const stripRect = i => { const s = ITEMS[i], x = L.x0 + L.gap * (i + .5), w = L.th * s.a; return { x: x - w / 2, y: lineY(x) + 7, w, h: L.th, cx: x }; };
 const mkThumb = id => G.spr(L.in.tw, L.in.tH, (g, w, h) => shot(g, w, h, st, id, 3, false), clamp(S * G.DPR, 1, 3));
 const reelThumb = (reel, n) => { let c; withLook(reelLook(reel), () => { c = G.spr(L.in.tw, L.in.tH, (g, w, h) => shot(g, w, h, reelSet(reel, n), reel.frames[n], 3, false), clamp(S * G.DPR, 1, 3)); }); return c; };
 const outSprite = rec => { const fw = 200, d = dims(fw); return G.spr(d.W, d.H, g => drawStrip(g, rec, fw), clamp(S * G.DPR * 1.2, 1, 3)); };
 
-/* ------------------------------------------------------------------ the room with the booth in it */
-function drawRoom(g, w, h) {
-  const r = R(2606), fl = L.floor, B = L.booth;
-  let gr = g.createLinearGradient(0, 0, 0, fl); gr.addColorStop(0, '#2c5560'); gr.addColorStop(1, '#3d6f76'); g.fillStyle = gr; g.fillRect(0, 0, w, fl);
-  for (let i = 0; i < w * fl / 2400; i++) dab(g, r() * w, r() * fl, 20 + r() * 60, 8 + r() * 18, r() * 3, r() < .5 ? '#4f858a' : '#234852', .1); g.globalAlpha = 1;
-  g.fillStyle = 'rgba(255,255,255,.035)'; for (let y = 18; y < fl - 70; y += 34) for (let x = (Math.round(y / 34) % 2) * 17 + 6; x < w; x += 34) { g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 4, y); g.lineTo(x, y + 5); g.lineTo(x - 4, y); g.fill(); }
-  g.globalCompositeOperation = 'lighter'; glow(g, (L.x0 + L.x1) / 2, L.ly + L.th * .5, Math.max(260, (L.x1 - L.x0) * .62), '255,226,170', .16); g.globalCompositeOperation = 'source-over';
-  /* wainscot and a chequered floor */
-  const wy = fl - (L.wide ? 74 : 60); gr = g.createLinearGradient(0, wy, 0, fl); gr.addColorStop(0, '#5a3a30'); gr.addColorStop(1, '#46291f'); g.fillStyle = gr; g.fillRect(0, wy, w, fl - wy); g.fillStyle = '#7a5444'; g.fillRect(0, wy - 5, w, 6); g.strokeStyle = 'rgba(30,14,10,.3)'; g.lineWidth = 1.4; for (let x = 20; x < w; x += 64) g.strokeRect(x, wy + 10, 50, fl - wy - 20);
-  const rows = 3, tile = L.wide ? 70 : 54, yk = k => fl + (h - fl) * Math.pow(k / rows, 1.25), sc = y => 1 + (y - fl) / (h - fl) * .55, n = Math.ceil(w / tile) + 4;
-  for (let k = 0; k < rows; k++) { const y0 = yk(k), y1 = yk(k + 1); for (let i = -n; i < n; i++) { g.fillStyle = (i + k) % 2 ? '#efe2c6' : '#2a2630'; g.beginPath(); g.moveTo(w / 2 + i * tile * sc(y0), y0); g.lineTo(w / 2 + (i + 1) * tile * sc(y0), y0); g.lineTo(w / 2 + (i + 1) * tile * sc(y1), y1 + .6); g.lineTo(w / 2 + i * tile * sc(y1), y1 + .6); g.fill(); } }
-  gr = g.createLinearGradient(0, fl, 0, fl + 26); gr.addColorStop(0, 'rgba(20,14,24,.4)'); gr.addColorStop(1, 'rgba(20,14,24,0)'); g.fillStyle = gr; g.fillRect(0, fl, w, 26);
-  /* a framed print, a clock, and (where there is room) a gumball machine, a stool of paints by the easel and a plant */
-  { const E0 = L.easel, wd = L.wide, px = wd ? E0.x + E0.w + 64 : 20, pw2 = wd ? 88 : 60, ph2 = pw2 * 1.34, py = wd ? fl - 262 : fl - 362;
-    g.fillStyle = 'rgba(14,20,30,.3)'; g.fillRect(px + 4, py + 5, pw2, ph2); g.fillStyle = '#e9b44c'; g.fillRect(px - 3, py - 3, pw2 + 6, ph2 + 6); g.fillStyle = '#fbf3df'; g.fillRect(px, py, pw2, ph2);
-    ['#bcd8ee', '#f4c6d2', '#f6e7a8', '#dfe0e4'].forEach((c, i) => { const cx0 = px + pw2 * (.1 + (i % 2) * .43), cy0 = py + ph2 * (.08 + Math.floor(i / 2) * .32), cw = pw2 * .37, ch = ph2 * .28; g.fillStyle = c; g.fillRect(cx0, cy0, cw, ch); g.fillStyle = '#6d422a'; g.beginPath(); g.arc(cx0 + cw * .34, cy0 + ch * .56, cw * .2, 0, TAU); g.fill(); g.fillStyle = '#201c26'; g.beginPath(); g.arc(cx0 + cw * .68, cy0 + ch * .56, cw * .2, 0, TAU); g.fill(); g.fillStyle = '#f8d8c0'; g.beginPath(); g.arc(cx0 + cw * .34, cy0 + ch * .62, cw * .13, 0, TAU); g.fill(); g.fillStyle = '#dcab82'; g.beginPath(); g.arc(cx0 + cw * .68, cy0 + ch * .62, cw * .13, 0, TAU); g.fill(); });
-    g.fillStyle = INK; g.font = `800 ${pw2 * .12}px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('4 PHOTOS', px + pw2 / 2, py + ph2 * .8); g.fillStyle = '#c8463a'; heartPath(g, px + pw2 / 2, py + ph2 * .91, pw2 * .05); g.fill();
-    const kx = wd ? px + pw2 + 74 : px + pw2 + 44, ky = py + (wd ? 38 : 30), kr = wd ? 26 : 18; g.fillStyle = 'rgba(14,20,30,.3)'; g.beginPath(); g.arc(kx + 3, ky + 4, kr, 0, TAU); g.fill(); g.fillStyle = '#26222c'; g.beginPath(); g.arc(kx, ky, kr, 0, TAU); g.fill(); g.fillStyle = '#fbf6ea'; g.beginPath(); g.arc(kx, ky, kr * .86, 0, TAU); g.fill(); g.fillStyle = INK; for (let i = 0; i < 12; i++) { const a = i * TAU / 12; g.fillRect(kx + Math.cos(a) * kr * .72 - 1, ky + Math.sin(a) * kr * .72 - 1, 2, 2); } L.clock = [kx, ky, kr];
-    if (wd) {
-      const gx = kx + 4, gy = fl + 8; g.fillStyle = 'rgba(20,14,24,.3)'; ell(g, gx + 4, gy + 2, 30, 7); g.fill(); g.fillStyle = '#b8262c'; g.beginPath(); g.moveTo(gx - 20, gy); g.lineTo(gx + 20, gy); g.lineTo(gx + 14, gy - 46); g.lineTo(gx - 14, gy - 46); g.fill(); g.fillStyle = '#8f949c'; g.fillRect(gx - 7, gy - 30, 14, 12); g.fillStyle = '#26222c'; g.fillRect(gx - 4, gy - 14, 8, 6); g.fillStyle = '#b8262c'; g.fillRect(gx - 17, gy - 52, 34, 7);
-      g.fillStyle = 'rgba(226,240,246,.5)'; g.beginPath(); g.arc(gx, gy - 74, 25, 0, TAU); g.fill(); const rb = R(8); for (let i = 0; i < 34; i++) { const a = rb() * TAU, d = Math.sqrt(rb()) * 20; g.fillStyle = ['#e0604a', '#f2c21c', '#2f8a8c', '#f4a8c0', '#8fc86a', '#5f7fd0'][i % 6]; g.beginPath(); g.arc(gx + Math.cos(a) * d, gy - 68 + Math.abs(Math.sin(a)) * d * .8, 4.2, 0, TAU); g.fill(); } g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.6; g.beginPath(); g.arc(gx, gy - 74, 25, 0, TAU); g.stroke(); g.beginPath(); g.arc(gx - 8, gy - 82, 12, 3.4, 4.6); g.stroke(); g.fillStyle = '#b8262c'; g.beginPath(); g.arc(gx, gy - 100, 7, Math.PI, 0); g.fill();
-      const sx2 = E0.x - 46, sy2 = fl + 4; g.fillStyle = 'rgba(20,14,24,.3)'; ell(g, sx2 + 3, sy2 + 3, 26, 6); g.fill(); g.strokeStyle = '#8a5c38'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(sx2 - 12, sy2 - 44); g.lineTo(sx2 - 18, sy2); g.moveTo(sx2 + 12, sy2 - 44); g.lineTo(sx2 + 18, sy2); g.moveTo(sx2, sy2 - 44); g.lineTo(sx2, sy2 - 4); g.stroke(); g.fillStyle = '#a8703f'; ell(g, sx2, sy2 - 46, 22, 6); g.fill();
-      for (const [bx2, c] of [[-9, '#c8463a'], [-4, '#2f62c0'], [2, '#f2c21c'], [7, '#4f9a50']]) { g.strokeStyle = '#d9b98a'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx2 - 6 + bx2 * .3, sy2 - 56); g.lineTo(sx2 - 6 + bx2, sy2 - 84); g.stroke(); g.fillStyle = c; g.beginPath(); g.arc(sx2 - 6 + bx2, sy2 - 86, 2.6, 0, TAU); g.fill(); } g.fillStyle = 'rgba(190,220,236,.85)'; g.fillRect(sx2 - 13, sy2 - 64, 14, 16); g.fillStyle = '#efe2c6'; g.beginPath(); g.ellipse(sx2 + 10, sy2 - 50, 9, 5, -.2, 0, TAU); g.fill(); for (const [dx2, c] of [[6, '#c8463a'], [10, '#2f62c0'], [14, '#f2c21c']]) { g.fillStyle = c; g.beginPath(); g.arc(sx2 + dx2, sy2 - 51, 1.8, 0, TAU); g.fill(); }
-      for (const [dx2, dy2, c] of [[-70, 22, '#c8463a'], [-52, 30, '#2f62c0'], [-84, 34, '#f2c21c'], [-30, 36, '#e8709c']]) dab(g, E0.x + E0.w / 2 + dx2, fl + dy2, 5, 2, 0, c, .7); g.globalAlpha = 1;
-      const plx = Math.min(w - 34, B.x + B.w + 44), ply = fl + 10; g.fillStyle = 'rgba(20,14,24,.3)'; ell(g, plx + 4, ply + 2, 24, 6); g.fill(); for (const [a, len] of [[-1.9, 78], [-1.2, 92], [-2.5, 70], [-.8, 66], [-1.55, 104]]) { g.strokeStyle = '#3f7a4a'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(plx, ply - 30); g.quadraticCurveTo(plx + Math.cos(a) * len * .4, ply - 30 + Math.sin(a) * len * .7, plx + Math.cos(a) * len * .7, ply - 30 + Math.sin(a) * len); g.stroke(); g.save(); g.translate(plx + Math.cos(a) * len * .7, ply - 30 + Math.sin(a) * len); g.rotate(a + Math.PI / 2); g.fillStyle = '#4f9a5a'; g.beginPath(); g.ellipse(0, 0, 13, 17, 0, 0, TAU); g.fill(); g.fillStyle = '#2c5560'; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * 9, 2, 5, 2.4, d * .5, 0, TAU); g.fill(); } g.strokeStyle = '#3a7a46'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -15); g.lineTo(0, 15); g.stroke(); g.restore(); }
-      g.fillStyle = '#c66c32'; g.beginPath(); g.moveTo(plx - 18, ply - 32); g.lineTo(plx + 18, ply - 32); g.lineTo(plx + 13, ply); g.lineTo(plx - 13, ply); g.fill(); g.fillStyle = '#a8562a'; g.fillRect(plx - 20, ply - 36, 40, 7);
-    } }
-  /* the line the strips hang from */
-  g.strokeStyle = '#e9dcc0'; g.lineWidth = 1.6; g.beginPath(); for (let x = L.x0 - 8; x <= L.x1 + 8; x += 6) g.lineTo(x, lineY(clamp(x, L.x0, L.x1)) + 1); g.stroke();
-  for (const x of [L.x0 - 8, L.x1 + 8]) { g.fillStyle = '#d9a03c'; g.beginPath(); g.arc(x, L.ly + 1, 3.4, 0, TAU); g.fill(); }
-  /* the easel */
-  const E = L.easel, ecx = E.x + E.w / 2; g.strokeStyle = '#8a5c38'; g.lineWidth = L.wide ? 7 : 5; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(ecx, E.y - 22); g.lineTo(ecx - E.w * .42, fl + 6); g.moveTo(ecx, E.y - 22); g.lineTo(ecx + E.w * .42, fl + 6); g.moveTo(ecx, E.y - 22); g.lineTo(ecx + 4, fl - 10); g.stroke();
-  g.fillStyle = '#74492a'; g.fillRect(E.x - 8, E.y + E.h + 4, E.w + 16, L.wide ? 9 : 7); g.fillStyle = 'rgba(20,14,24,.25)'; g.fillRect(E.x + 5, E.y + 7, E.w, E.h);
-  /* the booth */
-  const { x, y, w: bw, h: bh, dw, pw } = B, dx = x + 12, dy = y + 56, dh = bh - 56 - 24, px = dx + dw + 10;
-  g.fillStyle = 'rgba(20,14,24,.3)'; ell(g, x + bw / 2 + 8, fl + 6, bw * .62, 15); g.fill();
-  g.fillStyle = '#26222c'; rr(g, x - 5, y + bh - 14, bw + 10, 16, 4); g.fill();
-  gr = g.createLinearGradient(x, 0, x + bw, 0); gr.addColorStop(0, '#f6ead0'); gr.addColorStop(.8, '#efdfc0'); gr.addColorStop(1, '#d6c4a2'); g.fillStyle = gr; rr(g, x, y + 30, bw, bh - 42, 9); g.fill();
-  g.fillStyle = '#e0604a'; g.fillRect(x, y + bh * .78, bw, 11); g.fillStyle = '#2f8a8c'; g.fillRect(x, y + bh * .78 + 15, bw, 6);
-  g.fillStyle = '#b8262c'; rr(g, x - 9, y, bw + 18, 46, 11); g.fill(); g.fillStyle = '#2a1c24'; rr(g, x - 1, y + 7, bw + 2, 28, 7); g.fill();
-  g.fillStyle = '#ffe9a8'; g.font = `italic 600 ${L.wide ? 23 : 18}px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(255,200,110,.9)'; g.shadowBlur = 10; g.fillText('PHOTOS', x + bw / 2, y + 22); g.shadowBlur = 0;
-  /* a brass kick plate with rivets, and a mat at the door */
-  g.fillStyle = '#b89a5c'; g.fillRect(x + 3, y + bh - 30, bw - 6, 13); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(x + 3, y + bh - 30, bw - 6, 2); g.fillStyle = '#7a5c2c'; for (let xx = x + 9; xx < x + bw - 6; xx += 14) { g.beginPath(); g.arc(xx, y + bh - 23, 1.4, 0, TAU); g.fill(); }
-  g.fillStyle = '#7a1c2c'; ell(g, x + 12 + dw / 2, fl + 16, dw * .62, 10); g.fill(); g.strokeStyle = '#e9b44c'; g.lineWidth = 1.4; ell(g, x + 12 + dw / 2, fl + 16, dw * .5, 7); g.stroke();
-  /* the doorway, a stool, and the curtain */
-  g.fillStyle = '#241820'; rr(g, dx, dy, dw, dh, 5); g.fill(); g.save(); rr(g, dx, dy, dw, dh, 5); g.clip();
-  g.globalCompositeOperation = 'lighter'; glow(g, dx + dw * .5, dy + dh * .5, dw * .9, '255,214,170', .22); g.globalCompositeOperation = 'source-over';
-  g.fillStyle = '#8f949c'; g.fillRect(dx + dw * .5 - 3, dy + dh * .78, 6, dh * .22); g.fillStyle = '#c8463a'; ell(g, dx + dw * .5, dy + dh * .78, dw * .26, 7); g.fill();
-  const ch = dh * .62, pl = 7; for (let i = 0; i < pl; i++) { const cx0 = dx + dw * i / pl, cw = dw / pl + 1, hem = ch + Math.sin(i * 1.9) * 7 + (i > 4 ? -ch * .22 * (i - 4) : 0); gr = g.createLinearGradient(cx0, 0, cx0 + cw, 0); gr.addColorStop(0, '#7a1c2c'); gr.addColorStop(.45, '#b83246'); gr.addColorStop(1, '#84202f'); g.fillStyle = gr; g.beginPath(); g.moveTo(cx0, dy); g.lineTo(cx0 + cw, dy); g.lineTo(cx0 + cw, dy + hem - 3); g.quadraticCurveTo(cx0 + cw / 2, dy + hem + 7, cx0, dy + hem); g.fill(); }
-  g.restore(); g.fillStyle = '#8f949c'; g.fillRect(dx - 3, dy - 3, dw + 6, 4);
-  /* the panel: a lens, a window for the newest strip, and the slot the strips drop into */
-  g.fillStyle = '#26222c'; g.beginPath(); g.arc(px + pw / 2, dy + 16, L.wide ? 12 : 9, 0, TAU); g.fill(); g.fillStyle = '#5f7f9c'; g.beginPath(); g.arc(px + pw / 2, dy + 16, L.wide ? 7 : 5, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(px + pw / 2 - 2, dy + 14, 2, 0, TAU); g.fill();
-  g.fillStyle = INK; g.font = `800 ${L.wide ? 9.5 : 7.5}px ${UI}`; g.fillText('4 POSES', px + pw / 2, dy + (L.wide ? 40 : 34));
-  const D = L.disp; g.fillStyle = '#26222c'; rr(g, D.x - 4, D.y - 4, D.w + 8, D.h + 8, 3); g.fill();
-  for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(44,42,61,.35)'; g.fillRect(px + 6, D.y + D.h + 12 + i * 4, pw - 12, 1.6); } g.fillStyle = '#b89a5c'; rr(g, px + pw / 2 - 7, D.y + D.h + 32, 14, 18, 3); g.fill(); g.fillStyle = '#17141c'; g.fillRect(px + pw / 2 - 1.2, D.y + D.h + 36, 2.4, 9);
-  g.fillStyle = '#17141c'; rr(g, px + 2, y + bh - 70, pw - 4, 13, 5); g.fill(); g.fillStyle = 'rgba(44,42,61,.6)'; g.font = `800 ${L.wide ? 7.5 : 6}px ${UI}`; g.fillText('PHOTOS', px + pw / 2, y + bh - 49);
+/* ------------------------------------------------------------------ the room with the booth in it, painted on the shared stage (stage.js) */
+const lineY = u => 16 * Math.sin(u * Math.PI);
+const stripRect = i => { const s = ITEMS[i], per = MET / L.rows.length, r = L.rows[Math.floor(i / per)], u = (i % per + .5) / per, w = L.th * s.a, x = lerp(r[0], r[1], u); return { x: x - w / 2, y: r[2] + lineY(u) + 7, w, h: L.th, cx: x }; };
+const heart = (x, y, s) => P(`M${x} ${y + s} C${x - s * 1.7} ${y - s * .1} ${x - s * .8} ${y - s * 1.3} ${x} ${y - s * .4} C${x + s * .8} ${y - s * 1.3} ${x + s * 1.7} ${y - s * .1} ${x} ${y + s} Z`);
+/* a print of a strip, with the two of them in all four */
+function print(g, x, y, w, h) {
+  fill(g, box(x + 5, y + 7, w, h, 0, 1), 'rgba(40,30,60,.25)'); sh(g, box(x - 7, y - 7, w + 14, h + 14, .6, 2), '#f2b84a', 2.6); sh(g, box(x, y, w, h, 0, 1), '#fff8ea', 2);
+  ['#a8d4f0', '#ffc4d4', '#ffe690', '#c8ecc8'].forEach((c, i) => { const a = x + w * (.08 + (i % 2) * .44), b = y + h * (.07 + (i > 1) * .35), p = P(box(a, b, w * .4, h * .31, 0, 1)); fill(g, p, c); inside(g, p, () => { for (const who of ['j', 'f']) { const d = who === 'j' ? 1 : -1, k = w * .00115; Q.girl(g, who, a + w * (.2 - d * .075), b + h * .15, k, Q.pose(who, 1, d), { tilt: d * [.1, -.06, .2, .12][i], t: d * [.3, .1, .4, .2][i], happy: i === 2 ? 1 : 0, mouth: ['smile', 'tongue', 'open', 'kiss'][i], sway: 0, wob: 1 }, 'out'); } }); pen(g, p, 1.8); });
+  g.fillStyle = INK; g.font = `800 ${w * .13}px ${UI}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('4 PHOTOS', x + w / 2, y + h * .84); sh(g, heart(x + w / 2, y + h * .93, w * .045), '#e8486c', 1.4);
+}
+function gumballs(g, x, y, k) {
+  g.save(); g.translate(x, y); g.scale(k, k); fill(g, el(6, 2, 44, 10), 'rgba(50,20,50,.28)'); sh(g, 'M-30 0 L-21 -62 H21 L30 0 Q0 8 -30 0 Z', '#d8344c', 3); pen(g, 'M-16 -4 L-12 -56', 4, '#ff8a8a'); sh(g, box(-12, -44, 24, 20, .6, 2), '#d8dce6', 2.2); pen(g, 'M0 -40 V-28 M-6 -34 H6', 3); sh(g, box(-9, -18, 18, 11, .4, 3), '#4a2438', 2); sh(g, box(-27, -74, 54, 14, .5, 4), '#b8243c', 2.6);
+  const b = P('M-22 -76 C-54 -92 -46 -154 0 -154 C46 -154 54 -92 22 -76 Z'), r = rnd(8); fill(g, b, 'rgba(236,250,255,.9)'); inside(g, b, () => { for (let i = 0; i < 74; i++) { const v = -78 - r() * 52, a = (r() - .5) * 78; sh(g, el(a, v, 6.4, 6.4), ['#ff6a5c', '#ffcf3c', '#3cb0b0', '#ff9ac0', '#8ad05c', '#6a8ae8', '#fff4e0'][i % 7], 1.3); dot(g, a - 2, v - 2, 1.6, 'rgba(255,255,255,.9)'); } pen(g, 'M-28 -100 Q-30 -132 -8 -142', 6, 'rgba(255,255,255,.75)'); }); pen(g, b, 3); sh(g, 'M-20 -154 Q0 -176 20 -154 Z', '#d8344c', 2.6); sh(g, el(0, -168, 6, 6), '#f2b84a', 2); g.restore();
+}
+function jukebox(g, x, y) {
+  g.save(); g.translate(x, y); fill(g, el(8, 4, 110, 16), 'rgba(50,20,50,.28)'); sh(g, 'M-96 0 V-196 C-96 -300 96 -300 96 -196 V0 Z', '#a8483c', 3.4); for (const [i, c] of ['#ffcf4a', '#ff7a5c', '#ff8ac0', '#7ac8e8'].entries()) { const q = 86 - i * 9; pen(g, `M${-q} -10 V-196 C${-q} ${-288 + i * 10} ${q} ${-288 + i * 10} ${q} -196 V-10`, 7, INK); pen(g, `M${-q} -10 V-196 C${-q} ${-288 + i * 10} ${q} ${-288 + i * 10} ${q} -196 V-10`, 5, c); }
+  const p = P('M-50 -120 V-194 C-50 -246 50 -246 50 -194 V-120 Z'); fill(g, p, '#4a2a5c'); inside(g, p, () => { for (let i = 0; i < 5; i++) { sh(g, el(-34 + i * 17, -172, 5, 26), '#2a2036', 1.6); } sh(g, el(0, -146, 40, 10), '#2a2036', 2); sh(g, el(0, -146, 14, 4), '#ff8a5c', 1.4); }); pen(g, p, 3); sh(g, box(-54, -118, 108, 24, .4, 2), '#fff4dc', 2.4); for (let i = 0; i < 8; i++) sh(g, box(-49 + i * 12.6, -113, 9, 14, 0, 1), ['#ff8ac0', '#ffcf4a', '#7ac8e8', '#ff7a5c'][i % 4], 1.2); sh(g, box(-46, -84, 92, 70, .5, 3), '#7a2c3c', 2.6); for (let i = 0; i < 7; i++) pen(g, `M${-36 + i * 12} -78 V-20`, 3.4, '#f2b84a'); g.restore();
+}
+function room(g) {
+  const r = rnd(26), w = box(-1160, -1010, 2320, 1010 + L.wall, 0, 1), F = L.wall; fill(g, w, '#58aaa6');
+  inside(g, w, () => { for (let i = 0; i < 170; i++) { g.globalAlpha = .12; pen(g, `M${-1150 + r() * 2300} ${-1000 + r() * (1000 + F)} q60 ${(r() - .5) * 26} ${120 + r() * 200} ${(r() - .5) * 14}`, 14 + r() * 36, ['#8ad4c8', '#2f7f88', '#b0e4d0', '#4a9aa0'][i % 4]); } g.globalAlpha = 1;
+    /* the wallpaper: a daisy and a leaf, over and over, each put on by hand */
+    for (let j = 0; j < 26; j++) for (let i = -16; i < 17; i++) { const x = i * 72 + (j % 2) * 36 + (r() - .5) * 5, y = -980 + j * 52 + (r() - .5) * 5; if (y > F - 90) continue; g.globalAlpha = .42; if ((i + j) % 2) { for (let a = 0; a < 6; a++) fill(g, el(x + Math.cos(a * 1.047) * 5.4, y + Math.sin(a * 1.047) * 5.4, 3.5, 3.5), '#e8fff0'); fill(g, el(x, y, 3, 3), '#ffd86c'); } else { pen(g, `M${x} ${y + 9} V${y - 7} M${x} ${y + 3} q-8 -2 -9 -9 M${x} ${y} q8 -2 9 -9`, 2.2, '#c8f0dc'); } } g.globalAlpha = 1; });
+  /* a rail to hang things from, wooden panels below, and the boards' skirting */
+  const y0 = F - 84; sh(g, box(-1160, y0 - 12, 2320, 14, 0, 1), '#d88a5c', 2.6); fill(g, box(-1160, y0, 2320, 84, 0, 1), '#b8604c'); for (let x = -1150; x < 1150; x += 92) { sh(g, box(x + 8, y0 + 14, 76, 50, .5, x + 2000), '#c8745a', 2.4); pen(g, `M${x + 16} ${y0 + 56} V${y0 + 22} H${x + 76}`, 3, 'rgba(255,214,170,.55)'); for (let i = 0; i < 2; i++) pen(g, `M${x + 22 + r() * 20} ${y0 + 30 + i * 16} q16 -5 34 1`, 1.6, 'rgba(100,34,50,.3)'); } pen(g, `M-1160 ${y0 + 1} H1160`, 2.6);
+  /* a chequered floor, going away from us */
+  const f = P(`M-1160 ${F} H1160 V1010 H-1160 Z`); fill(g, f, '#fff0d8'); inside(g, f, () => { const yk = k => F + 26 * k + 7.5 * k * k, sc = y => 1 + (y - F) / 300; for (let k = 0; k < 9; k++) { const a = yk(k), b = yk(k + 1); for (let i = -20; i < 20; i++) { if ((i + k) % 2) fill(g, P(`M${i * 58 * sc(a)} ${a} H${(i + 1) * 58 * sc(a)} L${(i + 1) * 58 * sc(b)} ${b} H${i * 58 * sc(b)} Z`), ['#7a4a6c', '#6c4064', '#84527a'][Math.floor(r() * 3)]); } pen(g, `M-1160 ${a} H1160`, 1.4, 'rgba(74,36,64,.3)'); }
+    for (let i = 0; i < 60; i++) pen(g, `M${-1100 + r() * 2200} ${F + 10 + r() * 340} q30 -5 ${50 + r() * 70} 0`, 5, r() < .5 ? 'rgba(255,255,255,.16)' : 'rgba(255,190,150,.16)'); g.fillStyle = 'rgba(70,24,60,.2)'; g.fillRect(-1160, F, 2320, 13); }); pen(g, `M-1160 ${F} H1160`, 3.4);
+  /* along the wall */
+  print(g, ...L.print); if (L.gum) gumballs(g, ...L.gum);
+  if (L.wide) {
+    jukebox(g, -800, F + 34); Q.pot(g, -668, F + 30, 1, 'palm', 3); Q.pot(g, 672, F + 40, 1.15, 'olive', 5);
+    /* the street outside, towards evening */
+    for (const d of [1, -1]) { const x = d * 1000 - (d > 0 ? 130 : 60), p = P(box(x - 90, -270, 180, 300, 0, 1)); sh(g, box(x - 104, -284, 208, 328, .5, 2), '#d88a5c', 3); g.save(); inside(g, p, () => { g.translate(x, 0); Q.sky(g, 260, 700, 1, 40); Q.city(g, 260, 40, 5 + d, { k: .8, ex: -30, cx: 60 }); }); g.restore(); pen(g, p, 3); pen(g, `M${x} -270 V30 M${x - 90} -120 H${x + 90}`, 8); pen(g, `M${x} -270 V30 M${x - 90} -120 H${x + 90}`, 4, '#e8a070'); sh(g, box(x - 114, 38, 228, 14, 0, 1), '#e8a070', 2.6); }
+  }
+  /* the line, and the easel with its stool of paints */
+  for (const [a, b, y] of L.rows) { let d = ''; for (let i = 0; i <= 24; i++) d += `${i ? 'L' : 'M'}${lerp(a - 14, b + 14, i / 24)} ${y + lineY(i / 24)}`; pen(g, d, 4.4); pen(g, d, 2.2, '#fff0d0'); for (const x of [a - 14, b + 14]) { sh(g, el(x, y, 7, 7), '#f2b84a', 2.2); dot(g, x - 2, y - 2, 2, '#fff4d0'); } }
+  const E = L.easel, cx0 = E.x + E.w / 2, ft = F + 74; fill(g, el(cx0, ft, E.w * .5, 13), 'rgba(50,20,50,.24)'); const leg = d => { pen(g, d, 13); pen(g, d, 8, '#c88a54'); pen(g, d, 2, 'rgba(255,230,180,.7)'); }; leg(`M${cx0} ${E.y - 34} L${cx0 + 8} ${ft - 26}`); leg(`M${cx0 - 6} ${E.y - 40} L${cx0 - E.w * .4} ${ft}`); leg(`M${cx0 + 6} ${E.y - 40} L${cx0 + E.w * .4} ${ft}`); sh(g, box(E.x - 14, E.y + E.h + 6, E.w + 28, 13, .5, 1), '#b0703c', 2.6); sh(g, box(cx0 - 16, E.y - 48, 32, 20, .5, 2), '#b0703c', 2.6);
+  if (L.wide) { const x = E.x + E.w + 34, y = ft + 6; fill(g, el(x + 4, y, 32, 8), 'rgba(50,20,50,.24)'); for (const q of [-1, 0, 1]) { pen(g, `M${x + q * 14} ${y - 54} L${x + q * 24} ${y - Math.abs(q) * 0}`, 9); pen(g, `M${x + q * 14} ${y - 54} L${x + q * 24} ${y}`, 5, '#c88a54'); } sh(g, el(x, y - 56, 32, 9), '#e0a468', 2.6); for (const [a, c] of [[-12, '#e8486c'], [-4, '#3a78d0'], [5, '#ffcf3c'], [13, '#4ab06c']]) { pen(g, `M${x - 8 + a * .3} ${y - 66} L${x - 8 + a} ${y - 112}`, 4.6); pen(g, `M${x - 8 + a * .3} ${y - 66} L${x - 8 + a} ${y - 112}`, 2.2, '#f0d0a0'); sh(g, el(x - 8 + a, y - 114, 3.6, 7), c, 1.5); } sh(g, `M${x - 20} ${y - 86} H${x + 4} L${x + 2} ${y - 60} H${x - 18} Z`, '#a8d8ec', 2.4); sh(g, el(x + 18, y - 62, 11, 5), '#fff4dc', 1.8); for (const [a, c] of [[12, '#e8486c'], [18, '#3a78d0'], [24, '#ffcf3c']]) dot(g, x + a, y - 63, 2.2, c); for (const [a, b, c] of [[-60, 6, '#e8486c'], [-84, 14, '#3a78d0'], [-104, 4, '#ffcf3c'], [-40, 18, '#ff9ac0']]) fill(g, el(x + a, y + b, 7, 2.6), c); }
+  booth(g);
+}
+/* the booth itself, all but the curtain, the bulbs and the strip in its window */
+function booth(g) {
+  const { x, y, w, h } = L.booth, D = L.door, W = L.disp, b = y + h, r = rnd(5), px = D.x + D.w + 14, pw = x + w - 12 - px;
+  fill(g, el(x + w / 2 + 10, b + 2, w * .6, 18), 'rgba(50,20,50,.32)'); sh(g, box(x - 8, b - 20, w + 16, 22, .5, 1), '#5a3a5c', 3);
+  const p = P(box(x, y + 40, w, h - 58, .6, 2)); fill(g, p, '#ffeccb'); inside(g, p, () => { for (let i = 0; i < 46; i++) { g.globalAlpha = .2; pen(g, `M${x + r() * w} ${y + 50 + r() * h} q4 40 -3 ${60 + r() * 60}`, 6 + r() * 14, ['#fff8e8', '#ffd0a0', '#f8dcb8'][i % 3]); } g.globalAlpha = 1; for (const [a, c, q] of [[0, '#ff7a5c', 15], [18, '#ffc24a', 11], [32, '#3fa8a8', 9]]) { fill(g, box(x - 4, b - 110 + a, w + 8, q, 0, 1), c); pen(g, `M${x} ${b - 110 + a} H${x + w} M${x} ${b - 110 + a + q} H${x + w}`, 1.4, 'rgba(74,36,64,.45)'); } g.fillStyle = 'rgba(190,90,90,.16)'; g.fillRect(x + w - 15, y, 15, h); g.fillRect(x, y + 60, w, 12); }); pen(g, p, 3.4);
+  sh(g, box(x + 4, b - 46, w - 8, 24, .3, 3), '#e8bc64', 2.6); pen(g, `M${x + 10} ${b - 40} H${x + w - 10}`, 3, '#fff0b8'); for (let a = x + 15; a < x + w - 8; a += 20) sh(g, el(a, b - 33, 2.6, 2.6), '#a8743c', 1.2);
+  /* the sign, scalloped, with its row of bulbs */
+  const n = 6, c = w + 36; let d = `M${x - 18} ${y + 46} V${y + 8}`; for (let i = 0; i < n; i++) d += ` Q${x - 18 + c * (i + .5) / n} ${y - 20 - Math.sin((i + .5) / n * Math.PI) * 26} ${x - 18 + c * (i + 1) / n} ${y + 8 - Math.sin((i + 1) / n * Math.PI) * 12 * (i < n - 1)}`; d += ` V${y + 46} Z`; sh(g, d, '#e0384c', 3.4); sh(g, box(x - 6, y + 2, w + 12, 32, 1, 4), '#4a1c34', 2.8); g.font = `italic 700 ${Math.min(30, w * .105)}px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,170,90,.35)'; g.fillText('PHOTOS', x + w / 2 + 2, y + 21); g.fillStyle = '#ffe9a0'; g.fillText('PHOTOS', x + w / 2, y + 19); for (const q of [-1, 1]) sh(g, heart(x + w / 2 + q * w * .36, y + 18, 6.5), '#ff8ab0', 1.6);
+  /* the doorway: warm light, a stool */
+  const o = P(box(D.x, D.y, D.w, D.h, 0, 1)); fill(g, o, '#7a2c4c'); inside(g, o, () => { glow(g, D.x + D.w / 2, D.y + D.h * .45, D.w * .95, 'rgba(255,214,150,.9)', .8); for (let i = 1; i < 6; i++) pen(g, `M${D.x + D.w * i / 6} ${D.y} V${D.y + D.h}`, 2, 'rgba(74,20,50,.3)'); const X0 = D.x + D.w / 2, Y0 = D.y + D.h - 78; pen(g, `M${X0} ${Y0} V${D.y + D.h}`, 13); pen(g, `M${X0} ${Y0} V${D.y + D.h}`, 7, '#d8dce6'); sh(g, el(X0, D.y + D.h - 4, 30, 8), '#d8dce6', 2.4); sh(g, `M${X0 - 38} ${Y0} v10 q38 14 76 0 v-10 Z`, '#c8304c', 2.6); sh(g, el(X0, Y0, 38, 11), '#ff6a7a', 2.6); }); pen(g, o, 3.4);
+  sh(g, el(D.x + D.w / 2, b + 20, D.w * .66, 13), '#c8304c', 2.8); pen(g, el(D.x + D.w / 2, b + 19, D.w * .52, 8.5), 2.4, '#ffd86c');
+  /* the side with the lens, the newest strip, the coin box and the slot they drop from */
+  const m = px + pw / 2; sh(g, el(m, D.y + 22, 19, 19), '#5a3a5c', 2.8); sh(g, el(m, D.y + 22, 12, 12), '#7ab8d8', 2.2); dot(g, m - 4, D.y + 18, 3.6, '#fff'); sh(g, box(W.x - 8, W.y - 8, W.w + 16, W.h + 16, .5, 5), '#5a3a5c', 2.8);
+  const cy = W.y + W.h + 20; sh(g, box(m - 17, cy, 34, 32, .5, 6), '#e8bc64', 2.4); pen(g, `M${m} ${cy + 7} V${cy + 24}`, 5); dot(g, m + 10, cy + 8, 3, '#ff6a5c'); const sy = b - 140 + (L.wide ? 0 : 4); sh(g, box(px + 4, sy, pw - 8, 17, .5, 7), '#4a1c34', 2.6);
+}
+const TARGETS = () => [...ITEMS.map((s, i) => i), ...(last ? ['mine'] : []), 'booth'];
+const isHot = k => hover === k || (focus >= 0 && TARGETS()[focus] === k), halo = (g, x, y, q) => glow(g, x, y, q, 'rgba(255,240,170,.95)', .8);
+function drawWall(g, t) {
+  const on = G.RM ? 0 : 1, B = L.booth, D = L.door, W = L.disp, u = walk ? clamp(walk.u, 0, 1) : 0, open = sm(clamp((u - .3) / .4, 0, 1)); V.on(g); V.lay(g, 'room', [-1150, -1000, 2300, 2000], room);
+  /* lamps down from the ceiling */ for (const x of L.lamps) { const y = L.lampY, q = Math.sin(t * .8 + x) * 3 * on; if (V.top > y - 20) continue; pen(g, `M${x} ${V.top - 10} L${x + q} ${y - 26}`, 4); glow(g, x + q, y + 12, 120, 'rgba(255,232,150,.7)', .6); sh(g, `M${x + q - 40} ${y + 6} Q${x + q - 34} ${y - 28} ${x + q} ${y - 32} Q${x + q + 34} ${y - 28} ${x + q + 40} ${y + 6} Z`, '#ff8a5c', 3); sh(g, el(x + q, y + 7, 40, 7), '#fff0b0', 2.2); }
+  /* bulbs round the sign, one after another, and a neon arrow to the door */
+  for (let i = 0, n = Math.floor((B.w + 26) / 24); i < n; i++) { const x = B.x - 10 + (B.w + 20) * i / (n - 1), q = on ? .5 + .5 * Math.sin(t * 4 - i * .9) : 1; if (q > .3) glow(g, x, B.y + 41, 18, 'rgba(255,220,120,.9)', q * .8); sh(g, el(x, B.y + 41, 5, 5), q > .5 ? '#fff4b8' : '#ffc86a', 1.8); }
+  { const [x, y] = L.arrow, run = on ? Math.floor(t * 3) % 4 : 3, d = `M${x - 46} ${y - 18} Q${x - 6} ${y - 34} ${x + 26} ${y + 2} M${x + 30} ${y - 24} L${x + 28} ${y + 4} L${x + 1} ${y + 1}`; glow(g, x - 6, y - 8, 70, 'rgba(255,130,180,.8)', on ? .6 + .15 * Math.sin(t * 5) : .7); pen(g, d, 11); pen(g, d, 7, '#ff6aa0'); pen(g, d, 2.6, '#fff0f4'); for (let i = 0; i < 3; i++) sh(g, el(x - 42 + i * 19, y + 16 + i * 4, 4.6, 4.6), i <= run ? '#ffe67a' : '#a85a7c', 1.8); }
+  /* the curtain, drawn aside for them */
+  if (isHot('booth')) halo(g, D.x + D.w / 2, D.y + D.h * .5, D.h * .72);
+  g.save(); g.beginPath(); g.rect(D.x, D.y, D.w, D.h); g.clip(); { const n = 7, cw = D.w * (1 - open * .72) / n, len = D.h * .72; for (let i = 0; i < n; i++) { const x = D.x + i * cw, sw = Math.sin(t * 1.4 + i * .8) * 3 * on + open * 6, h = len + (i % 2) * 5; sh(g, `M${x} ${D.y - 6} H${x + cw + 1} Q${x + cw + 3 + sw * .4} ${D.y + h * .6} ${x + cw + 1 + sw} ${D.y + h} Q${x + cw * .5 + sw} ${D.y + h + 9} ${x + sw} ${D.y + h} Q${x + sw * .4 - 2} ${D.y + h * .6} ${x} ${D.y - 6} Z`, i % 2 ? '#d8344c' : '#ee5464', 2.4); pen(g, `M${x + cw * .3} ${D.y + 8} Q${x + cw * .25 + sw * .4} ${D.y + h * .6} ${x + cw * .3 + sw} ${D.y + h - 14}`, 2.4, 'rgba(255,190,180,.7)'); } } g.restore();
+  pen(g, `M${D.x - 4} ${D.y + 2} H${D.x + D.w + 4}`, 9); pen(g, `M${D.x - 4} ${D.y + 2} H${D.x + D.w + 4}`, 5, '#d8dce6'); if (isHot('booth')) pen(g, box(D.x - 3, D.y - 3, D.w + 6, D.h + 6, 0, 1), 5, '#ffe67a');
+  /* the newest strip she made, in the window on the booth */
+  if (isHot('mine')) halo(g, W.x + W.w / 2, W.y + W.h / 2, W.h * .8); if (SPR.mine) g.drawImage(SPR.mine, W.x, W.y, W.w, W.h); else { g.fillStyle = '#fffaf0'; g.fillRect(W.x, W.y, W.w, W.h); const d = dims(W.w / 1.14); for (let i = 0; i < 4; i++) { const a = W.x + d.m, b = W.y + d.m + i * (d.fh + d.gap), q = W.w - 2 * d.m; g.fillStyle = ['#a8d4f0', '#ffc4d4', '#ffe690', '#c8ecc8'][i]; g.fillRect(a, b, q, d.fh); fill(g, heart(a + q / 2, b + d.fh * .5, d.fh * .2), '#fff'); } } pen(g, box(W.x, W.y, W.w, W.h, 0, 1), 2);
+  /* the painting on the easel */
+  const E = L.easel, hot = isHot(MET), up = hot ? 4 : 0; if (hot) halo(g, E.x + E.w / 2, E.y + E.h / 2, E.w * .8); sh(g, box(E.x - 8, E.y - 8 - up, E.w + 16, E.h + 16, .5, 1), '#fffaf0', 3); if (img.met.ok) g.drawImage(img.met, E.x, E.y - up, E.w, E.h); pen(g, box(E.x, E.y - up, E.w, E.h, 0, 1), 1.8);
+  /* the strips, pegged to the line */
+  for (let i = 0; i < MET; i++) { const s = ITEMS[i], q = stripRect(i), hot = isHot(i); g.save(); g.translate(q.cx, q.y - 7); g.rotate((Math.sin(t * .9 + i * 1.7) * .02 + (hot ? Math.sin(t * 7) * .03 : 0)) * on + s.rot); if (hot) { halo(g, 0, q.h / 2, q.h * .7); g.scale(1.06, 1.06); }
+    g.fillStyle = 'rgba(30,40,70,.28)'; g.fillRect(-q.w / 2 + 5, 14, q.w, q.h); g.fillStyle = '#fff8ea'; g.fillRect(-q.w / 2, 7, q.w, q.h); if (img[s.id].ok) g.drawImage(img[s.id], -q.w / 2, 7, q.w, q.h); pen(g, box(-q.w / 2, 7, q.w, q.h, 0, 1), 2.2); sh(g, box(-5, -9, 10, 26, .4, i + 1), ['#ffb05c', '#ff8ab0', '#8ad0c8'][i % 3], 2); pen(g, 'M-5 4 H5', 1.6); g.restore(); }
+  /* a regular, waiting for a turn */ X.guest({ sheet: V.sheet }, g, 'pigeon', 'bow', ...L.bird, .42, 0, -1, Math.sin(t * .7) * .06);
+  /* the two of them, on their way in */
+  const k = sm(u), ph = u * 13, at = D.x + D.w / 2; g.globalAlpha = walk ? clamp((1 - u) * 4, 0, 1) : 1; for (const [who, x, y, p] of [['f', L.girls[0], L.girls[2], 1.4], ['j', L.girls[1], L.girls[2] + 8, 0]]) { const a = lerp(x, at + (who === 'j' ? 14 : -14), k), b = lerp(y, B.y + B.h + 16, k), q = L.girls[3] * (1 - .08 * k); fill(g, el(a, b, 52, 9), 'rgba(50,20,50,.26)'); G.figure(g, a, b, who, { dir: 1, sc: q, walk: walk ? 1 : 0, phase: ph + p, outfit: 'coat' }); } g.globalAlpha = 1;
 }
 function drawInside(g, w, h) {
-  const pl = Math.ceil(w / 46); for (let i = 0; i < pl; i++) { const gr = g.createLinearGradient(i * 46, 0, i * 46 + 46, 0); gr.addColorStop(0, '#5a1220'); gr.addColorStop(.5, '#9a2a3c'); gr.addColorStop(1, '#621624'); g.fillStyle = gr; g.fillRect(i * 46, 0, 47, h); }
-  let gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(20,6,14,.62)'); gr.addColorStop(.22, 'rgba(20,6,14,.08)'); gr.addColorStop(.7, 'rgba(20,6,14,.1)'); gr.addColorStop(1, 'rgba(20,6,14,.6)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const n = Math.ceil(w / 40); fill(g, box(-4, -4, w + 8, h + 8, 0, 1), '#c8304c'); for (let i = 0; i < n; i++) { const x = i * 40; sh(g, `M${x} -4 C${x + 5} ${h * .3} ${x - 4} ${h * .7} ${x + 2} ${h + 4} H${x + 42} C${x + 36} ${h * .7} ${x + 45} ${h * .3} ${x + 40} -4 Z`, i % 2 ? '#c42e4a' : '#d8445a', 2); pen(g, `M${x + 12} 0 C${x + 16} ${h * .3} ${x + 8} ${h * .7} ${x + 13} ${h}`, 3, 'rgba(255,170,160,.45)'); pen(g, `M${x + 31} 0 C${x + 35} ${h * .3} ${x + 28} ${h * .7} ${x + 33} ${h}`, 5, 'rgba(110,16,50,.28)'); }
 }
 
 /* ------------------------------------------------------------------ drawing a frame */
 function frame(dt) {
   if (!L || !SPR) return; const t = G.time, g = cx; update(dt);
-  /* out at the wall the room is a stage set; inside the booth it is the booth's own screen, painted as ever */
-  if (mode === 'wall' && !R3 && active && G.room3 && G.room3.ready('booth')) open3(); else if (mode !== 'wall' && R3) { R3.close(); R3 = null; }
-  if (R3) { frame3(dt); return; }
-  g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-  if (mode === 'wall') drawWall(g, t); else drawIn(g, t);
+  if (mode === 'wall') drawWall(g, t); else { g.setTransform(S * G.DPR, 0, 0, S * G.DPR, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; drawIn(g, t); }
   if (flash > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = `rgba(255,252,240,${Math.min(1, flash) * (G.RM ? .5 : .96)})`; g.fillRect(0, 0, cv.width, cv.height); }
   G.paper(g, .32);
-}
-const TARGETS = () => [...ITEMS.map((s, i) => i), ...(last ? ['mine'] : []), 'booth'];
-const door = () => L.booth.x + 12 + L.booth.dw / 2;
-const isHot = k => hover === k || (focus >= 0 && TARGETS()[focus] === k);
-function drawWall(g, t) {
-  g.drawImage(SPR.room, 0, 0, VW, VH); const B = L.booth, still = G.RM ? 0 : 1;
-  /* the clock's hands, and a neon arrow towards the booth */
-  if (L.clock) { const [kx, ky, kr] = L.clock; g.strokeStyle = INK; g.lineCap = 'round'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(kx, ky); g.lineTo(kx + Math.cos(-1.1) * kr * .46, ky + Math.sin(-1.1) * kr * .46); g.stroke(); g.lineWidth = 1.6; const ma = t * .1 * still - 1.57; g.beginPath(); g.moveTo(kx, ky); g.lineTo(kx + Math.cos(ma) * kr * .68, ky + Math.sin(ma) * kr * .68); g.stroke(); g.strokeStyle = '#c8463a'; g.lineWidth = 1; const sa = Math.floor(t) * TAU / 60 * (still ? 1 : 0) - 1.57; g.beginPath(); g.moveTo(kx, ky); g.lineTo(kx + Math.cos(sa) * kr * .74, ky + Math.sin(sa) * kr * .74); g.stroke(); }
-  if (L.wide) { const ax = B.x - 124, ay = L.floor - 236, on = G.RM ? 1 : .86 + .14 * Math.sin(t * 5), run = G.RM ? 3 : Math.floor(t * 3) % 4; g.globalCompositeOperation = 'lighter'; glow(g, ax, ay, 70, '255,170,90', .22 * on); g.globalCompositeOperation = 'source-over'; g.lineCap = 'round'; g.lineJoin = 'round';
-    for (const [lw, col] of [[8, `rgba(255,150,70,${.3 * on})`], [3, `rgba(255,232,200,${on})`]]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(ax - 44, ay); g.lineTo(ax + 34, ay); g.moveTo(ax + 16, ay - 16); g.lineTo(ax + 36, ay); g.lineTo(ax + 16, ay + 16); g.stroke(); }
-    for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(255,220,150,${i <= run ? .95 : .25})`; g.beginPath(); g.arc(ax - 34 + i * 20, ay + 26, 3.4, 0, TAU); g.fill(); } }
-  /* bulbs along the sign */
-  for (let i = 0; i < Math.floor(B.w / 17); i++) { const bx = B.x + 6 + i * 17, on = .55 + .45 * Math.sin(t * 3.2 + i * 1.3) * still; g.globalCompositeOperation = 'lighter'; glow(g, bx, B.y + 41, 9, '255,214,130', .5 * on); g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(255,236,170,${.6 + .4 * on})`; g.beginPath(); g.arc(bx, B.y + 41, 2.6, 0, TAU); g.fill(); }
-  if (isHot('booth')) { g.globalCompositeOperation = 'lighter'; glow(g, B.x + B.w * .34, B.y + B.h * .55, B.w * .8, '255,226,170', .3); g.globalCompositeOperation = 'source-over'; }
-  /* the newest strip she made, in the window on the booth */
-  const D = L.disp; if (SPR.mine) { if (isHot('mine')) { g.globalCompositeOperation = 'lighter'; glow(g, D.x + D.w / 2, D.y + D.h / 2, D.h * .7, '255,240,190', .5); g.globalCompositeOperation = 'source-over'; } g.drawImage(SPR.mine, D.x, D.y, D.w, D.h); }
-  else { g.fillStyle = '#fbfaf5'; g.fillRect(D.x, D.y, D.w, D.h); const d = dims(D.w / 1.14); for (let i = 0; i < 4; i++) { g.fillStyle = '#d9d6cc'; g.fillRect(D.x + d.m, D.y + d.m + i * (d.fh + d.gap), D.w - 2 * d.m, d.fh); } }
-  /* the painting on the easel */
-  const E = L.easel, hotE = isHot(MET), lift = hotE ? 3 : 0; if (hotE) { g.globalCompositeOperation = 'lighter'; glow(g, E.x + E.w / 2, E.y + E.h / 2, E.w * .8, '255,240,190', .4); g.globalCompositeOperation = 'source-over'; }
-  g.fillStyle = '#fbf6ea'; g.fillRect(E.x - 4, E.y - 4 - lift, E.w + 8, E.h + 8); if (img.met.ok) g.drawImage(img.met, E.x, E.y - lift, E.w, E.h); g.strokeStyle = 'rgba(60,40,30,.35)'; g.lineWidth = 1; g.strokeRect(E.x - 4, E.y - 4 - lift, E.w + 8, E.h + 8);
-  /* the strips, pegged to the line */
-  for (let i = 0; i < L.n; i++) { const s = ITEMS[i], q = stripRect(i), hot = isHot(i), sway = (Math.sin(t * .9 + i * 1.7) * .02 + (hot ? Math.sin(t * 7) * .03 : 0)) * still + s.rot;
-    g.save(); g.translate(q.cx, q.y - 7); g.rotate(sway); if (hot) { g.globalCompositeOperation = 'lighter'; glow(g, 0, q.h / 2, q.h * .7, '255,240,190', .45); g.globalCompositeOperation = 'source-over'; g.scale(1.05, 1.05); }
-    g.fillStyle = 'rgba(14,20,30,.3)'; g.fillRect(-q.w / 2 + 3, 10, q.w, q.h); g.fillStyle = '#f4f1e8'; g.fillRect(-q.w / 2, 7, q.w, q.h); if (img[s.id].ok) g.drawImage(img[s.id], -q.w / 2, 7, q.w, q.h);
-    g.fillStyle = '#e2b074'; rr(g, -3.5, -5, 7, 17, 2); g.fill(); g.strokeStyle = 'rgba(90,55,25,.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-3.5, 3); g.lineTo(3.5, 3); g.stroke(); g.restore(); }
-  /* the two of them, on their way in */
-  const [fx, jx, sc] = L.people, k = walk ? sm(clamp(walk.u, 0, 1)) : 0, ph = walk ? walk.u * 9 : 0, dxx = door(); g.globalAlpha = walk ? clamp((1 - walk.u) * 3.2, 0, 1) : 1;
-  G.figure(g, lerp(fx, dxx - 8, k), L.floor + (L.wide ? 40 : 30) - k * 14, 'f', { dir: 1, sc: sc * (1 - .1 * k), walk: walk ? 1 : 0, phase: ph + 1.4, outfit: 'coat' }); G.figure(g, lerp(jx, dxx + 10, k), L.floor + (L.wide ? 44 : 34) - k * 16, 'j', { dir: 1, sc: sc * (1 - .1 * k), walk: walk ? 1 : 0, phase: ph, outfit: 'coat' }); g.globalAlpha = 1;
 }
 function drawIn(g, t) {
   g.drawImage(SPR.inside, 0, 0, VW, VH); const I = L.in;
@@ -353,7 +336,7 @@ function drawIn(g, t) {
   g.save(); g.translate(I.x, I.y); if (mode === 'play') withLook(reelLook(pl.reel), () => shot(g, I.w, I.h, reelSet(pl.reel, pl.n), pl.pose, t, true)); else shot(g, I.w, I.h, st, sel, t, true); g.restore();
   /* the lens and its light */
   const lx = I.x + I.w / 2, lyy = I.y - 30; g.fillStyle = '#17141c'; g.beginPath(); g.arc(lx, lyy, 11, 0, TAU); g.fill(); g.fillStyle = '#3d5a78'; g.beginPath(); g.arc(lx, lyy, 6.5, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(lx - 2, lyy - 2, 2, 0, TAU); g.fill();
-  const hold = mode === 'play' && pl.ph === 'hold', lit = (cd && (cd.t % .7) < .4) || (hold && (pl.u % .42) < .24); g.fillStyle = lit ? '#ff5a4a' : '#5a1a1a'; g.beginPath(); g.arc(lx + 24, lyy, 4, 0, TAU); g.fill(); if (lit) { g.globalCompositeOperation = 'lighter'; glow(g, lx + 24, lyy, 16, '255,90,70', .6); g.globalCompositeOperation = 'source-over'; }
+  const hold = mode === 'play' && pl.ph === 'hold', lit = (cd && (cd.t % .7) < .4) || (hold && (pl.u % .42) < .24); g.fillStyle = lit ? '#ff5a4a' : '#5a1a1a'; g.beginPath(); g.arc(lx + 24, lyy, 4, 0, TAU); g.fill(); if (lit) { g.globalCompositeOperation = 'lighter'; glow(g, lx + 24, lyy, 16, 'rgba(255,90,70,.8)', .7); g.globalCompositeOperation = 'source-over'; }
   if (cd || hold) { const n = 3 - Math.min(2, Math.floor(cd ? cd.t / .7 : pl.u / .42)), k = cd ? (cd.t % .7) / .7 : (pl.u % .42) / .42, sz = I.h * .5 * (G.RM ? 1 : 1.18 - .18 * sm(Math.min(1, k * 3))); g.globalAlpha = 1 - Math.max(0, k - .7) / .3; g.font = `600 ${sz}px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(20,16,30,.45)'; g.fillText(n, I.x + I.w / 2 + 3, I.y + I.h / 2 + 4); g.fillStyle = '#fffaf0'; g.fillText(n, I.x + I.w / 2, I.y + I.h / 2); g.globalAlpha = 1; }
   /* the four frames of this strip, filling up */
   const tn = mode === 'play' ? pl.reel.frames.length : 4, nx = mode === 'play' ? thumbs.length : shots.length, tx0 = I.x + (I.w - (tn * I.tw + (tn - 1) * I.tg)) / 2;
@@ -414,46 +397,14 @@ function openView(i) { view = i; const im = $('pimg'), it = ITEMS[i]; im.src = `
 function closeView() { $('pview').hidden = true; $('pimg').removeAttribute('src'); view = -1; if (mode !== 'wall' && active) toWall(); }
 function openMine() { pr = { rec: last, u: 1, spr: outSprite(last) }; showOut(); }
 
-/* ------------------------------------------------------------------ the room as a stage set (rooms3d.js)
-   The model is the room and the booth. This hangs the real strips on the line and the painting on the easel, shows the newest strip in the
-   booth's window, and walks the two of them in through the curtain. Once they are inside, the stage is put away and the booth's screen takes over. */
-let R3 = null;
-function open3() {
-  R3 = G.room3 ? G.room3.open('booth', 'The room with the photo booth in it: real photo strips pegged to a line along the wall, a painting on an easel, and the red booth with its curtain. The strips, the painting, the window on the booth and the curtain can be tapped.') : null;
-  if (R3) { set3(); layout(); }
-}
-function mine3() {
-  const q = R3.my.mine, g = q.g, d = dims(100), k = q.c.width / d.W; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, d.W, d.H);
-  if (last) drawStrip(g, last, 100); else { g.fillStyle = '#fbfaf5'; g.fillRect(0, 0, d.W, d.H); for (let i = 0; i < 4; i++) { g.fillStyle = '#d9d6cc'; g.fillRect(d.m, d.m + i * (d.fh + d.gap), d.W - 2 * d.m, d.fh); } }
-  if (q.fr && q.fr.tex) q.fr.tex.needsUpdate = true; if (q.fr) q.fr.hot.on = !!last;
-}
-function set3() {
-  const R = R3, my = R.my; my.cam = '';
-  R.tap = name => { if (busy()) return; if (name === 'booth') act('booth'); };
-  if (my.made) { mine3(); return; } my.made = true;
-  ITEMS.forEach((s, i) => { if (i === MET) R.hang('met', 'media/pb_met.jpg', { tap: () => { if (!busy()) act(MET); }, tip: 'Look closer' }); else R.hang('s_' + s.id, `media/pb_${s.id}.jpg`, { tap: () => { if (!busy()) act(i); }, tip: 'Watch it happen again' }); });
-  { const d = dims(100), c = document.createElement('canvas'); c.width = Math.round(d.W * 2.6); c.height = Math.round(d.H * 2.6); my.mine = { c, g: c.getContext('2d') }; my.mine.fr = R.hang('mine', c, { tap: () => { if (!busy() && last) act('mine'); }, tip: 'Your newest strip' }); }
-  my.door = R.at('door');
-  my.pair = [['f', 'pf', 17.4, -.9, 1.4], ['j', 'pj', 18, 1.1, 0]].map(([who, at, h, dx, ph]) => { const from = R.at(at); return { from, dx, ph, doll: R.person(who, { at: from.toArray(), h, state: { dir: 1, outfit: 'coat' } }) }; });
-  mine3();
-}
-function frame3(dt) {
-  const R = R3, my = R.my, tall = G.H > G.W * 1.05, k = walk ? sm(clamp(walk.u, 0, 1)) : 0, door = my.door;
-  for (const { doll, from, dx, ph } of my.pair) { doll.mesh.position.set(lerp(from.x, door.x + dx, k), 0, lerp(from.z, door.z - 1, k)); doll.state.walk = walk ? 1 : 0; doll.state.phase = (walk ? walk.u * 9 : 0) + ph; }
-  { const m = R.mover('curtain'); if (m) m.boost = walk ? 1 : 0; }
-  { const want = tall ? 't' : 'w'; if (my.cam !== want) { my.cam = want; if (tall) R.focus([-2, 17, 0], .8, 0); else R.home(); R.snap(); } }
-  R.frame(dt);
-}
-
 /* ------------------------------------------------------------------ input and wiring */
-const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S]; };
 const within = (q, x, y, pad = 4) => x > q.x - pad && x < q.x + q.w + pad && y > q.y - pad && y < q.y + q.h + pad;
-function pick(x, y) { for (let i = 0; i < L.n; i++) if (within(stripRect(i), x, y, 2)) return i; if (within(L.easel, x, y, 8)) return MET; if (last && within(L.disp, x, y, 6)) return 'mine'; if (within(L.booth, x, y, 0)) return 'booth'; return null; }
+function pick(x, y) { for (let i = 0; i < MET; i++) if (within(stripRect(i), x, y, 2)) return i; if (within(L.easel, x, y, 8)) return MET; if (last && within(L.disp, x, y, 6)) return 'mine'; if (within(L.booth, x, y, 0)) return 'booth'; return null; }
 function act(k) { if (k == null || walk) return; if (k === 'mine') openMine(); else if (k === MET) openView(k); else { walk = { k, u: 0 }; hover = null; focus = -1; tone(523, .1, 'sine', .06); tone(784, .18, 'sine', .05, .1); } }
 function stepIn() { restart(); }
 const busy = () => !active || !$('pview').hidden || !$('pout').hidden;
-cv.addEventListener('pointerdown', e => { if (busy() || !L || R3) return; const [x, y] = pt(e); if (mode === 'wall') act(pick(x, y)); });
-cv.addEventListener('pointermove', e => { if (busy() || !L || mode !== 'wall' || e.pointerType !== 'mouse') return; const [x, y] = pt(e), k = pick(x, y); if (k !== hover) { hover = k; focus = -1; } });
+cv.addEventListener('pointerdown', e => { if (busy() || !L) return; const [x, y] = V.at(e); if (mode === 'wall') act(pick(x, y)); });
+cv.addEventListener('pointermove', e => { if (busy() || !L || mode !== 'wall' || e.pointerType !== 'mouse') return; const [x, y] = V.at(e), k = pick(x, y); if (k !== hover) { hover = k; focus = -1; } cv.style.cursor = k == null ? '' : 'pointer'; });
 addEventListener('keydown', e => {
   if (!active || e.metaKey || e.ctrlKey) return;
   if (!$('pview').hidden) { if (e.key === 'Escape') closeView(); return; }
@@ -471,12 +422,10 @@ $('pleave').addEventListener('click', () => G.go('map'));
 const soundLabel = () => { $('psound').textContent = G.sound ? 'Sound on' : 'Sound off'; $('psound').setAttribute('aria-pressed', G.sound); };
 $('psound').addEventListener('click', () => { G.sound = !G.sound; soundLabel(); });
 
-/* other places can seat the same two, from the chest up, in whatever she chose for the booth */
-G.duo = { draw: (g, w, h, P, t, o) => shot(g, w, h, Object.assign({}, st, { film: 'none', bare: true }, o), P, t, true), mix: mixPose };
 G.scenes.booth = {
   frame, resize: layout,
-  enter() { active = true; $('pui').hidden = false; soundLabel(); toWall(); open3(); if (document.fonts && document.fonts.load) { document.fonts.load(`italic 600 20px Fraunces`).then(() => { if (active) layout(); }).catch(() => { /* the fallback serif is fine */ }); document.fonts.load('700 14px Nunito'); } },
-  leave() { active = false; cd = null; walk = null; closeView(); $('pout').hidden = true; $('pui').hidden = true; if (R3) { R3.close(); R3 = null; } },
-  debug: { get R3() { return R3; }, act: k => act(k), toWall: () => toWall(), play, get pl() { return pl; }, MET, POSES, ITEMS, REEL, reelSet, reelLook, withLook, mixPose, START, st, shot, snap, stepIn, get L() { return L; }, get mode() { return mode; }, get shots() { return shots; }, get last() { return last; }, stripRect, set sel(v) { sel = v; render(); } }
+  enter() { active = true; $('pui').hidden = false; soundLabel(); toWall(); if (document.fonts && document.fonts.load) { document.fonts.load(`italic 600 20px Fraunces`).then(() => { if (active) { V.forget('room'); layout(); } }).catch(() => { /* the fallback serif is fine */ }); document.fonts.load('700 14px Nunito'); } },
+  leave() { active = false; cd = null; walk = null; closeView(); $('pout').hidden = true; $('pui').hidden = true; V.clear(); },
+  debug: { V, act: k => act(k), toWall: () => toWall(), play, get pl() { return pl; }, MET, POSES, ITEMS, REEL, reelSet, reelLook, withLook, mixPose, START, st, shot, snap, stepIn, get L() { return L; }, get mode() { return mode; }, get shots() { return shots; }, get last() { return last; }, stripRect, set sel(v) { sel = v; render(); } }
 };
 })();
