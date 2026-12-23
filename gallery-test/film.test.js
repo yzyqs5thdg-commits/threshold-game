@@ -32,7 +32,7 @@ test('a crossing is played through for real, and the place is there after it', a
 test('the brush goes through every hand and back', async () => {
   const X = await open({ size: [320, 200], still: true }), p = X.page;
   try {
-    await p.evaluate(() => { G.begin(); G.room3.want('libb'); }); await X.until(() => G.room3.ready('libb'), null, 30000); await p.evaluate(() => { G.go('libb'); }); await X.step(53);
+    await p.evaluate(() => { G.begin(); G.room3.want('walkb'); }); await X.until(() => G.room3.ready('walkb'), null, 30000); await p.evaluate(() => { G.go('walkb'); }); await X.step(53);
     for (let i = 0; i < 8; i++) { await p.evaluate(() => document.getElementById('brush').click()); await X.step(28, .05); assert.deepEqual(await p.evaluate(() => [G.k3.look.hand.mode > 0, G.k3.look.hand.k === 0]), i < 7 ? [true, true] : [false, await p.evaluate(() => G.k3.look.hand.k === 0)], 'hand ' + i); }
     assert.deepEqual(X.errors, []);
   } finally { await X.close(); }
