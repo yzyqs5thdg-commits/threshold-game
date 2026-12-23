@@ -8,7 +8,7 @@ test('the cartoon plays from the button, all of it can be drawn, and it opens th
   try {
     await X.step(2, .05); assert.ok(await p.evaluate(() => !!G.film.ui && !G.film.ui.on && document.getElementById('title').classList.contains('wait')), 'the first picture is up');
     const ink = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'), out = []; for (let t = .3; t < G.film.LEN; t += .5) { G.film.at(g, 320, 200, t); const d = g.getImageData(0, 0, 320, 200).data, s = new Set(); for (let i = 0; i < d.length; i += 404) s.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); out.push(s.size); } return out; }); assert.ok(Math.min(...ink) > 3, 'something is drawn at every moment: ' + ink);
-    await tap(p, 'tplay'); await X.step(20, .05); assert.ok(await p.evaluate(() => G.film.ui.on && G.film.ui.t > .5), 'it moves');
+    await tap(p, 'tplay'); await X.step(20, .05); assert.ok(await X.until(() => { window.__step(1, .05); return G.film.ui.on && G.film.ui.t > .5; }, null, 15000), 'it moves');              /* it keeps time with its music, so in real seconds */
     assert.ok(await X.until(() => { window.__step(1, .05); return G.k3.mapReady(); }, null, 60000)); await p.evaluate(() => G.film.ui.seek(G.film.LEN)); await X.step(4); assert.ok(await X.until(() => { window.__step(1, .05); return !document.getElementById('film'); }, null, 9000), 'it goes'); assert.equal(await p.evaluate(() => G.started), true, 'and the map is open');
     if (SHOT) await p.screenshot({ path: SHOT + '-2.png', timeout: 90000 }); await X.step(60, .05); assert.equal(await p.evaluate(() => G.k3.look.hand.mode), 0, 'in full colour'); assert.deepEqual(X.errors, []);
   } finally { await X.close(); }
