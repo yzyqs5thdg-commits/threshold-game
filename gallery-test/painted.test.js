@@ -65,3 +65,16 @@ test('the front door: four visits, each seen on the screen, swiped in, and hung 
   }
   assert.ok(await p.isVisible('#fend'), 'the spare key'); await p.click('#fstay'); await p.mouse.click(...await d(() => { const q = G.scenes.frontdoor.debug; return q.V.px(...q.frameAt(1)); })); assert.ok(await p.isVisible('#fview'), 'a picture on the wall opens again'); await p.click('#fclose'); assert.equal(await state(), 'done');
 }));
+
+test('the getaway: caught once, hidden behind the crates, and out to the cab', T, () => play('sneak', async ({ p, d, step }) => {
+  const s = () => d(() => { const q = G.scenes.sneak.debug, D = q.D; return { x: D.x, spotted: D.spotted, done: D.done, watched: D.guards.some(g => g.st !== 'sleep' && Math.abs(g.x - D.x) < q.ZONE + 40), hid: q.HIDE.some(h => Math.abs(D.x - h) < 40) }; });
+  const b = await p.locator('#snui .g3bar button').first().boundingBox(); await p.mouse.move(b.x + 20, b.y + 10); await p.mouse.down(); await step(20); await p.mouse.up(); const a = await s(); assert.ok(a.x > 260, 'the button creeps forward'); await step(10); assert.ok(Math.abs((await s()).x - a.x) < 1, 'letting go freezes');
+  await d(() => { const q = G.scenes.sneak.debug; q.D.x = 760; Object.assign(q.D.guards[0], { st: 'awake', t: 3 }); q.hold(true); }); await step(3); assert.equal((await s()).spotted, 1, 'moving in the light is seen'); await d(() => G.scenes.sneak.debug.hold(false)); await step(30); assert.ok((await s()).x < 560, 'back to the crates');
+  let n = 0, q; while (!(q = await s()).done && n++ < 300) { await d(v => G.scenes.sneak.debug.hold(v), !q.watched || q.hid); await step(4); } assert.ok(q.done, 'at the gate'); await d(() => G.scenes.sneak.debug.hold(false)); await step(84); assert.ok(await p.isVisible('#snui .sheet'), 'out'); await p.click('#snui .sheet button'); assert.equal((await s()).done, 0);
+}));
+
+test('the globe shop: one shaken by hand, one looked into, all of them at once', T, () => play('globes', async ({ p, d, step }) => {
+  const spot = i => d(i => G.scenes.globes.debug.spot(i), i), e = i => d(i => G.scenes.globes.debug.Q[i].e, i), near = () => d(() => G.scenes.globes.debug.near); await step(170); assert.ok(await e(0) < .2, 'the snow has settled');
+  const [x, y] = await spot(0); await p.mouse.move(x, y); await p.mouse.down(); for (let i = 0; i < 6; i++) { await p.mouse.move(x + (i % 2 ? -50 : 50), y - 14, { steps: 2 }); await step(3); } await p.mouse.up(); await step(2); assert.ok(await e(0) > .5, 'shaken'); assert.equal(await near(), -1, 'a shake is not a tap');
+  await p.mouse.click(...await spot(2)); await step(30); assert.equal(await near(), 2, 'close to New York'); await p.click('#glui [aria-label="The next one"]'); await step(20); assert.equal(await near(), 3); await p.click('#glui .g3bar button:last-child'); await step(20); assert.equal(await near(), -1); await p.click('#glui .g3bar button:nth-child(2)'); await step(4); for (let i = 0; i < 5; i++) assert.ok(await e(i) > .9, 'globe ' + i);
+}));
