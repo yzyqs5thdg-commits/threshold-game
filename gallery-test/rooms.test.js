@@ -37,7 +37,7 @@ test('rooftop straight after the photo booth', T, async () => {
   const X = await open({ scene: 'booth' });
   try {
     assert.ok(await X.room('booth'), 'the booth room opens in 3D');
-    await X.page.click('#pleave'); assert.ok(await X.until(() => location.hash === '#map', null, 10000), 'back on the map');
+    await X.page.click('#pleave'); assert.ok(await X.until(() => location.hash === '#map', null, 45000), 'back on the map');
     assert.ok(await X.go('rooftop'), 'on to the rooftop'); assert.ok(await X.room('rooftop'), 'in 3D');
     assert.ok(await X.ticking(), 'frames keep coming on the rooftop');
     clean(X);

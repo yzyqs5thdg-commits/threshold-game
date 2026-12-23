@@ -36,7 +36,8 @@ exports.open = async ({ scene = 'map', size = [800, 450], touch = false, still =
   const ticking = async (ms = 6000) => { const t0 = await page.evaluate(() => G.time); return until(t => G.time > t + .1, t0, ms); };
   const room = (id, ms) => until(id => !!(G.scenes[id].debug && G.scenes[id].debug.R3), id, ms);
   const go = async id => { await page.evaluate(([id, still]) => { if (still) G.wipe = null; G.go(id); }, [id, still]);      /* with frames held, there is nobody to play the crossing */
-    return await until(id => location.hash === '#' + id, id, 12000) && until(() => !G.wipe || !G.wipe.busy, null, 45000); };
+    return await until(id => location.hash === '#' + id, id, 45000) &&          /* leaving the map takes 13 to 18 s when it is drawn in software: this asks whether we get there, not how fast */
+      until(() => !G.wipe || !G.wipe.busy, null, 45000); };
   /* where a tappable thing in a 3D room is on screen */
   const hot = (id, name, n = 0) => page.evaluate(([id, name, n]) => { const R = G.scenes[id].debug.R3, h = R && R.hots.filter(h => h.name === name)[n]; if (!h) return null;
     const v = new R.T3.Vector3(); h.proxy.getWorldPosition(v); v.project(R.camera); const r = G.k3.cv3.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, on: h.on }; }, [id, name, n]);
