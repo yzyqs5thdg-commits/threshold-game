@@ -119,3 +119,14 @@ test('the Mexico wing: break the paper star, walk to a picture and look closer, 
   for (const x of [2480, 3950, 5260, 6820, 7560]) { await d(x => { const q = G.scenes.mexico.debug; q.P.x = x; q.P.v = 0; q.camInit = false; }, x); await step(4); await p.click('#xlook'); assert.ok(await p.isVisible('#xview')); await p.keyboard.press('Escape'); }
   assert.match(await p.textContent('#xstamps'), /6 of 6/); await step(3); await p.click('#xsit'); await step(130); assert.ok(await p.isVisible('#xend')); await p.click('#xstay'); await p.click('#xsit'); await step(6); assert.equal(await D(() => G.scenes.mexico.debug.P.seated), false);
 }));
+
+test('Spicy Village: six things found, the usual ordered, ten dumplings halved with a line, sauced, eaten, and the noodles', T, () => play('dumplings', async ({ p, d, tap, step }) => {
+  const D = () => d(() => { const q = G.scenes.dumplings.debug.D; return { phase: q.phase, fi: q.fi, taps: q.taps, eaten: q.dump.filter(x => x.state === 'eaten').length, j: q.dump.filter(x => x.owner === 'j').length }; }), L = await d(() => G.scenes.dumplings.debug.L);
+  for (const id of ['cat', 'lantern', 'tree', 'sign', 'vinegar', 'chili']) { const [x, y] = await d(i => G.scenes.dumplings.debug.spot(i), id); await tap(x, y); await step(2); }
+  assert.equal((await D()).phase, 'order'); await step(80); assert.equal((await D()).phase, 'split');
+  await p.mouse.move(...await d(([x, y]) => G.scenes.dumplings.debug.V.px(x, y), [L.bowl.x - 150, L.bowl.y - 2])); await p.mouse.down(); await p.mouse.move(...await d(([x, y]) => G.scenes.dumplings.debug.V.px(x, y), [L.bowl.x + 150, L.bowl.y - 2])); await p.mouse.up(); await step(2); if ((await D()).phase === 'split') await d(() => G.scenes.dumplings.debug.autoSplit());
+  await step(40); assert.equal((await D()).phase, 'sauce'); assert.equal((await D()).j, 5, 'five each');
+  await tap(L.vinegar.x, L.vinegar.y - 50); await tap(L.chili.x, L.chili.y - 30); await step(20); assert.equal((await D()).taps, 2); await p.click('#dnext');
+  for (let i = 0; i < 5; i++) { await tap(L.pj.x, L.pj.y); await step(30); } await step(60); assert.equal((await D()).eaten, 10); assert.equal((await D()).phase, 'noodles');
+  await step(30); await p.mouse.move(...await d(([x, y]) => G.scenes.dumplings.debug.V.px(x, y), [L.pj.x, L.pj.y])); await p.mouse.down(); await step(80); await p.mouse.up(); await step(50); assert.ok(await p.isVisible('#ddone')); await p.click('#dagain'); assert.equal((await D()).phase, 'order');
+}));
