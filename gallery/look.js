@@ -135,12 +135,13 @@ function fit() {
 /* How sharp. The picture is made as fine as the screen, or half as fine again on an ordinary one, up to a number of points; and only if frame
    after frame is slow, for seconds together, with nothing being fetched or crossed over, does it make do with fewer. One long frame
    says nothing. Each new place starts by trying one step finer again. */
-const FINE = [6.6e6, 3.6e6, 2.2e6, 1.3e6], gaps = []; let level = 0, last = 0, rest = 0, tries = 0, where = '';
+const FINE = [6.6e6, 3.6e6, 2.2e6, 1.3e6, .4e6], gaps = [];        /* the last is for a machine that cannot manage sixteen pictures a second: soft, but it moves */
+let took = 0; let level = 0, last = 0, rest = 0, tries = 0, where = '';
 k3.px = () => { const d = window.devicePixelRatio || 1; return Math.max(Math.min(d, 1), Math.min(d < 1.5 ? 1.5 : d, Math.sqrt(FINE[level] / Math.max(1, G.W * G.H)))); };
 function pace() {
-  const now = performance.now(), gap = now - last; last = now; const at = G.scene || ''; if (at !== where) { where = at; gaps.length = 0; rest = now + 2500; if (level && tries < 2) { level--; tries++; if (k3.level) k3.level(level); return true; } }
-  if (gap > 500 || document.hidden || now < rest || (G.wipe && G.wipe.busy) || (hand.mode && hand.k < 1)) { gaps.length = 0; return false; }
-  gaps.push(gap); if (gaps.length < 90) return false; const mid = gaps.slice().sort((a, b) => a - b)[45]; gaps.length = 0; if (mid < 31 || level >= FINE.length - 1) return false; level++; rest = now + 1500; if (k3.level) k3.level(level); return true;
+  const now = performance.now(), gap = now - last; last = now; const at = G.scene || ''; if (at !== where) { where = at; gaps.length = 0; took = 0; rest = now + 2500; if (level && tries < 2) { level--; tries++; if (k3.level) k3.level(level); return true; } }
+  if (gap > 4000 || document.hidden || now < rest || (G.wipe && G.wipe.busy) || (hand.mode && hand.k < 1)) { gaps.length = 0; took = 0; return false; }
+  gaps.push(gap); took += gap; if (gaps.length < 90 && !(took > 3500 && gaps.length > 5)) return false; const long = gaps.filter(v => v > 200).length, mid = long > 2 ? took / gaps.length : gaps.slice().sort((a, b) => a - b)[gaps.length >> 1], end = FINE.length - (mid > 60 ? 1 : 2); gaps.length = 0; took = 0; if (mid < 31 || level >= end) return false; level = Math.min(end, level + (mid > 90 ? 2 : 1)); rest = now + 1500; if (k3.level) k3.level(level); return true;
 }
 function render(scene, camera, o) {
   if (pace()) { if (G.room3 && G.room3.cur) G.room3.cur.size(); else if (G.scenes.map.resize) G.scenes.map.resize(); }
