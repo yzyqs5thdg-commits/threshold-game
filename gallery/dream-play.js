@@ -191,5 +191,5 @@ room.hall = {
   }, down(x, y, S, m) { if (!m.night) { if (!S.cat) { S.cat = .01; FX.tone(700, .22, .06, { to: 1100, type: 'triangle' }); FX.tone(1100, .3, .05, { to: 640, type: 'triangle', when: .2 }); FX.tone(900, .9, .03, { to: 260, when: .2 }); S.met = 1; } return; } const i = Math.round((x + 300) / 150); if (S.line && !S.go && S.in > .8 && y > 60 && i >= 0 && i < 5) this.key(String(i + 1), S, m); },
   key(k, S, m) { if (!m.night) { if (k === ' ' || k === 'Enter') { this.down(0, 0, S, m); return true; } return; } const i = +k - 1; if (!(i >= 0 && i < 5) || !S.line || S.go) return; const [a, b] = S.line[i]; if (a === S.want[0] && b === S.want[1]) { S.go = { i, u: 0 }; chime(scale[S.r + 2], .07); chime(scale[S.r + 4], .06, .1); m.burst(-300 + i * 150, 150, 10, PARTY, 260); } else { S.shake = i; S.sad = .8; no(); } return true; }
 };
-Object.assign(X, { room, bez });
+Object.assign(X, { room, bez, idle, hooray, chime, scale, fanfare, no });
 })();

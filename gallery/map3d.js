@@ -378,7 +378,7 @@ function movePair(dt, t) {
     else { J.pos.copy(V(p.x, p.y, h)); const q = seg.mode === 'walk' && trip.s - seg.at > back ? along(seg, (trip.s - seg.at - back) / seg.cost) : { x: p.x - p.tx * back, y: p.y - p.ty * back }; F.pos.lerp(V(q.x, q.y, h), 1 - Math.exp(-dt * 14)); }
     goal.t.lerp(new T3.Vector3(J.pos.x, 1.2, J.pos.z), 1 - Math.exp(-dt * 1.1));
     if (trip.s >= trip.total) arrive(trip.id, trip.scene);
-  } else if (trip && trip.done) { trip.wait -= dt; if (trip.wait <= 0 && !trip.sent) { trip.sent = true; G.go(trip.scene || (trip.id === 'garden' && G.scenes.park && G.k3 && G.k3.ok ? 'park' : trip.id)); } }
+  } else if (trip && trip.done) { trip.wait -= dt; if (trip.wait <= 0 && !trip.sent) { trip.sent = true; G.go(trip.scene || (trip.id === 'garden' && G.scenes.park ? 'park' : trip.id)); } }
   const right = new T3.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
   for (const P of [J, F]) { const dx = P.pos.clone().sub(P.last), side = dx.dot(right); if (Math.abs(side) > .004) P.dir = side > 0 ? 1 : -1; P.last.copy(P.pos); P.walk = lerp(P.walk, moving, 1 - Math.exp(-dt * 10)); if (moving) P.phase += dt * 10.5;
     P.sp.position.copy(P.pos); if (onBoat) P.sp.position.y += Math.sin(t * 1.7) * .03;
@@ -563,7 +563,7 @@ function enter3(prev) {
 function leave3() { active = false; lastMap = performance.now(); cv3.hidden = true; labels.hidden = true; G.cv.style.visibility = ''; $('mapui').hidden = true; $('title').hidden = true; $('mapsky').hidden = true; trip = null; }
 /* the two sliders: the time of day, and the time of year */
 const SLIDE = { day: [$('mapday'), v => (v < .2 ? 'Sunrise' : v < .4 ? 'Morning' : v < .62 ? 'Midday' : v < .82 ? 'Afternoon' : 'Sunset')], year: [$('mapyear'), v => ['Summer', 'Fall', 'Winter', 'Spring'][Math.round(v)]] };
-function set(k, v) { if (k === 'day') dayGoal = v; else yearGoal = v; const [el, say] = SLIDE[k]; if (+el.value !== v) el.value = v; el.setAttribute('aria-valuetext', say(v)); el.style.setProperty('--at', v / +el.max); if (k === 'year') for (const b of $('mapsky').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.y === Math.round(v)); }
+function set(k, v) { if (k === 'day') dayGoal = v; else { if (v !== yearGoal) G.season = Math.round(v); yearGoal = v; } const [el, say] = SLIDE[k]; if (+el.value !== v) el.value = v; el.setAttribute('aria-valuetext', say(v)); el.style.setProperty('--at', v / +el.max); if (k === 'year') for (const b of $('mapsky').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.y === Math.round(v)); }
 for (const k in SLIDE) { let last = null; SLIDE[k][0].addEventListener('input', e => { if (!G.started) G.begin(); set(k, +e.target.value); const s = SLIDE[k][1](+e.target.value); if (s !== last) { last = s; tone({ Sunrise: 523, Morning: 587, Midday: 659, Afternoon: 784, Sunset: 440, Summer: 659, Fall: 494, Winter: 988, Spring: 784 }[s], .3, 'sine', .04); } }); set(k, k === 'day' ? day : year); }
 $('mapsky').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { set('year', +b.dataset.y); tone(700, .2, 'sine', .04); } });
 G.scenes.map = {
