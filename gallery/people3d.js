@@ -29,7 +29,7 @@ function tint(base, hex) {
 /* Hair. The model gives its shape; how it looks is worked out strand by strand: darker at the root and warmer towards the ends (never in a
    line: each lock turns at its own height), lighter streaks combed through, fine grooves that the light catches, and the soft ring of
    shine that lies round a healthy head of hair. It hangs from the head, so it swings (uSw, from the doll's own movement) and stirs. */
-const HAIR = { j: { c: ['#53301f', '#8a5632', '#c08650'], hi: '#dba56a', ring: '#ffd9a6', shine: .5 }, f: { c: ['#17141d', '#1b1722', '#2b2126'], hi: '#3d3648', ring: '#a7a2c8', shine: .34 } };
+const HAIR = { j: { c: ['#53301f', '#8a5632', '#c08650'], hi: '#dba56a', ring: '#ffd9a6', shine: .5 }, f: { c: ['#2c1810', '#42271a', '#64402a'], hi: '#b98658', ring: '#e8c39a', shine: .42 } };
 const lin = hex => new T3.Color(hex).convertSRGBToLinear();
 function hairMat(who, own, straight) {
   const H = HAIR[who], m = new T3.MeshStandardMaterial({ color: 0xffffff, roughness: .62 }); m.name = 'plain_ffffff'; m.userData = { kind: 'plain', det }; k3.dress(m); const inner = m.onBeforeCompile, U = { hA: { value: lin(H.c[0]) }, hB: { value: lin(H.c[1]) }, hC: { value: lin(H.c[2]) }, hS: { value: lin(H.hi) }, hR: { value: lin(H.ring) }, hK: { value: new T3.Vector4(H.shine, straight ? .12 : 1, who === 'j' ? 3 : 5, 1) }, uSw: own.sw, uHs: own.size };

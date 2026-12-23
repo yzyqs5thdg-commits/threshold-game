@@ -9,7 +9,7 @@ const WHO = {
      soft cheeks, a straight nose, strong dark arched brows; gold earrings, fine gold chains, a watch and beaded bracelets, dark red nails */
   j: { skin: '#f7d7bf', shade: '#e0aa8c', hair: '#5c3725', hairD: '#3a2116', ends: '#b47a44', hi: 'rgba(222,170,112,.9)', brow: '#2f1a12', browW: .09, arch: .19, eye: '#4a2a1c', eyeR: [1, .98], lip: '#c9566a', full: 1, blush: '242,128,128', wave: .95, face: [.9, .94], cheeks: 1, longNose: 1, hoop: .1, nail: '#8e1a2a' },
   /* her friend, from the photos: warm brown skin; thick black hair, long, full and wavy; a slimmer oval face; full dark brows, big dark eyes with long lashes; gold hoops and a gold chain with a pendant */
-  f: { skin: '#dcab82', shade: '#bf8760', hair: '#17141d', hairD: '#0b0a10', ends: '#33241f', hi: 'rgba(112,104,142,.75)', brow: '#17141d', browW: .092, arch: .1, eye: '#2a1814', eyeR: [1.1, 1.08], lip: '#a8485c', full: 1.2, blush: '214,96,92', wave: 1.15, face: [.88, .95], chin: 1, lash: 1, hoop: .14 }
+  f: { skin: '#dcab82', shade: '#bf8760', hair: '#40261a', hairD: '#27150e', ends: '#7d5033', hi: 'rgba(198,150,104,.85)', brow: '#2b1911', browW: .092, arch: .1, eye: '#2a1814', eyeR: [1.1, 1.08], lip: '#a8485c', full: 1.2, blush: '214,96,92', wave: 1.15, face: [.88, .95], chin: 1, lash: 1, hoop: .14 }
 };
 const OUT = {
   coat: { j: { top: '#27305a', dark: '#1a2144', leg: '#2b3350', shoe: '#f4f0e6', trim: '#f4ead6' }, f: { top: '#cdb48e', dark: '#a98f69', leg: '#26262e', shoe: '#3a2c20', trim: '#a98f69' } },

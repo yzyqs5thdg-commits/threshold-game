@@ -1,16 +1,23 @@
-/* The opening (gallery/film.js): it plays, gives way to the island in pencil with the title on it, and opening the map fills it with colour.
-   And with less movement asked for, none of it happens and the map still opens. */
+/* The opening (gallery/toon.js): a still with a button, then the cartoon, then the island; offered but not forced the next time; a way past it; and none of it when less movement is asked for. */
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), { open } = require('./harness.js');
 const SHOT = process.env.SHOT;
-test('the opening ends in a pencil island, and opening the map paints it', async () => {
+const tap = (p, id) => p.evaluate(id => document.getElementById(id).click(), id);              /* the button breathes, so it never holds still to be clicked */
+test('the cartoon plays from the button, all of it can be drawn, and it opens the map', async () => {
   const X = await open({ size: [800, 450], still: true, film: true }), p = X.page;
   try {
-    await X.step(2, .05); assert.ok(await p.evaluate(() => !!document.getElementById('film')), 'the film is on'); assert.ok(await p.evaluate(() => document.getElementById('title').classList.contains('wait')), 'the title waits for it');
-    await p.mouse.click(400, 200); assert.ok(await X.until(() => { window.__step(1, .05); return G.k3.mapReady() && G.arrive && G.k3.look.hand.mode === 1 && document.getElementById('film') && document.getElementById('film').style.opacity === '0'; }, null, 40000), 'a tap goes on to the pencil island');
-    assert.ok(await X.until(() => !document.getElementById('film'), null, 5000), 'the paper is gone'); await X.step(1); if (SHOT) await p.screenshot({ path: SHOT + '-1.png' });
-    await p.click('#begin'); assert.equal(await p.evaluate(() => G.started), true); await X.step(26, .05); if (SHOT) await p.screenshot({ path: SHOT + '-2.png' }); const k = await p.evaluate(() => G.k3.look.hand.k); assert.ok(k > .1 && k < 1, 'colour is coming in: ' + k); await X.step(30, .05); assert.equal(await p.evaluate(() => G.k3.look.hand.mode), 0, 'and is all there'); if (SHOT) await p.screenshot({ path: SHOT + '-3.png' });
-    assert.deepEqual(X.errors, []);
+    await X.step(2, .05); assert.ok(await p.evaluate(() => !!G.film.ui && !G.film.ui.on && document.getElementById('title').classList.contains('wait')), 'the first picture is up');
+    const ink = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'), out = []; for (let t = .3; t < G.film.LEN; t += .5) { G.film.at(g, 320, 200, t); const d = g.getImageData(0, 0, 320, 200).data, s = new Set(); for (let i = 0; i < d.length; i += 404) s.add((d[i] >> 4) * 256 + (d[i + 1] >> 4) * 16 + (d[i + 2] >> 4)); out.push(s.size); } return out; }); assert.ok(Math.min(...ink) > 3, 'something is drawn at every moment: ' + ink);
+    await tap(p, 'tplay'); await X.step(20, .05); assert.ok(await p.evaluate(() => G.film.ui.on && G.film.ui.t > .5), 'it moves');
+    assert.ok(await X.until(() => { window.__step(1, .05); return G.k3.mapReady(); }, null, 60000)); await p.evaluate(() => G.film.ui.seek(G.film.LEN)); await X.step(4); assert.ok(await X.until(() => { window.__step(1, .05); return !document.getElementById('film'); }, null, 9000), 'it goes'); assert.equal(await p.evaluate(() => G.started), true, 'and the map is open');
+    if (SHOT) await p.screenshot({ path: SHOT + '-2.png', timeout: 90000 }); await X.step(60, .05); assert.equal(await p.evaluate(() => G.k3.look.hand.mode), 0, 'in full colour'); assert.deepEqual(X.errors, []);
+  } finally { await X.close(); }
+});
+test('it can be skipped, and is only offered after that', async () => {
+  const X = await open({ size: [640, 360], still: true, film: true }), p = X.page;
+  try {
+    await X.step(2, .05); await tap(p, 'tskip'); await X.step(3); assert.ok(await X.until(() => { window.__step(1, .05); return !document.getElementById('film') && G.started; }, null, 9000));
+    await p.evaluate(() => { G.film.play(); }); assert.deepEqual(await p.evaluate(() => [!!G.film.ui, !!document.getElementById('tagain')]), [false, true]); await tap(p, 'tagain'); await X.step(3); assert.equal(await p.evaluate(() => G.film.ui.on), true, 'asked for, it plays'); assert.deepEqual(X.errors, []);
   } finally { await X.close(); }
 });
 test('a crossing is played through for real, and the place is there after it', async () => {

@@ -60,7 +60,7 @@ function set3() {
     for (const name in N) { const kind = kindOf(name); if (!kind) continue; for (const o of parts(N[name])) { const src = o.material, k = /^(metal|glow)_/.test(src.name) && kind === 'plain' ? 'body' : kind; if (/^glow_/.test(src.name) && name !== 'pearl') continue;
       if (name === 'seabed' || name === 'rocks') o.geometry = G.k3.creased(o.geometry, 78); let m = made.get(src.uuid + k); if (!m) { m = wet.mat(src, k, /^[fj]_/.test(name) ? BODYF : 1, /^[fj]_/.test(name) ? BODYL : 1); made.set(src.uuid + k, m); my.seaMats.push(m); } o.material = m; } } }
   for (const m of [...R.mats, ...(my.seaMats || [])]) { if (m.name === 'plain_dcab82' || m.name === 'plain_f7d7bf') { m.roughness = .8; m.emissive.copy(m.color).multiplyScalar(.1); }                 /* skin keeps its own colour in the shade */
-    else if (/^plain_(17141d|241c24)$/.test(m.name)) { m.color.copy(col('#2c2735')); m.roughness = .34; m.emissive.copy(col('#17141d')).multiplyScalar(.5); }
+    else if (/^plain_(17141d|241c24)$/.test(m.name)) { m.color.copy(col('#4a2b1c')); m.roughness = .34; m.emissive.copy(col('#2c1810')).multiplyScalar(.5); }
     else if (/^plain_(4e4a66|5c3725|8a5632|b47a44|deaa70)$/.test(m.name)) { m.roughness = .4; m.emissive.copy(m.color).multiplyScalar(.3); }
     else if (m.name === 'plain_7a2a5b' || m.name === 'plain_5a1e44') { const c = G.janaTop(); m.color.copy(col(c ? (m.name === 'plain_7a2a5b' ? c.top : c.leg || c.dark || c.top) : '#' + m.name.slice(6))); }      /* Jana swims in whatever she chose in the wardrobe */
     else if (m.name === 'glow_ff9fd8') { m.transparent = true; m.opacity = .86; } }

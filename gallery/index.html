@@ -67,8 +67,11 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 #title h1 { font-family: var(--display); font-style: italic; font-weight: 600; font-size: clamp(44px, 9vw, 92px); line-height: 1; margin: 0; color: var(--title); text-shadow: 0 2px 18px rgba(28, 39, 72, .45); text-wrap: balance; }
 #title h1 { clip-path: inset(-30% -10% -30% -10%); transition: clip-path 1.3s cubic-bezier(.5, .1, .4, 1) .15s; } #title button { transition: opacity .8s ease .9s; }
 #title.wait h1 { clip-path: inset(-30% 110% -30% -10%); } #title.wait button { opacity: 0; }
-body.drawn #title { background: none; } body.drawn #title h1 { color: var(--ink); text-shadow: 0 0 22px #f8f2e4, 0 0 8px #f8f2e4; }      /* the opening leaves the island in pencil: the title is ink on the same paper */
-body.drawn #mapui { opacity: 0; pointer-events: none; } #mapui { transition: opacity .8s ease; }
+#title #tagain { margin-top: 6px; }
+#film { position: fixed; inset: 0; z-index: 7; background: #140a18; transition: opacity 1s ease; } #film canvas { width: 100%; height: 100%; display: block; }
+#tplay { position: absolute; left: 50%; top: 50%; width: clamp(92px, 17vmin, 150px); aspect-ratio: 1; margin: 0; padding: 0; translate: -50% -50%; border-radius: 50%; background: #f0508c; border: 5px solid #fff3dc; box-shadow: 0 6px 0 #a3205a, 0 12px 34px rgba(20, 5, 30, .5); cursor: pointer; animation: tbeat 1.2s ease-in-out infinite; } #tplay svg { width: 74%; height: 74%; display: block; margin: 13%; } #tplay path { fill: #fff; stroke: #fff; stroke-width: 9; stroke-linejoin: round; } #tplay:hover { background: #ff6aa2; } @keyframes tbeat { 50% { scale: 1.07; } } #film.on #tplay { display: none; }
+#tskip { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: rgba(20, 10, 24, .55); color: #fff3dc; box-shadow: none; font-size: 15px; padding: 9px 18px; border-radius: 99px; }
+#mapui { transition: opacity .8s ease; }
 #title p { margin: 0; font-family: var(--display); font-size: clamp(17px, 2.6vw, 24px); color: var(--title); text-shadow: 0 1px 10px rgba(28, 39, 72, .6); }
 button {
   pointer-events: auto; font-family: var(--ui); font-weight: 700; font-size: 16px; letter-spacing: .02em;
@@ -1236,7 +1239,7 @@ function roadFrame(dt) {
 /* ------------------------------------------------------------------ input and UI */
 const titleEl = document.getElementById('title'), hint = document.getElementById('hint'), enter = document.getElementById('enter'), hudEl = document.getElementById('hud'), fade = document.getElementById('fade');
 const aim = e => { const r = cv.getBoundingClientRect(); target = camX + (e.clientX - r.left) / S; };
-function begin() { if (started) return; started = true; titleEl.classList.add('gone'); setTimeout(() => { titleEl.hidden = true; document.body.classList.remove('drawn'); }, 1300); hint.style.opacity = 1; if (G.arrive) G.arrive.go(); }
+function begin() { if (started) return; started = true; titleEl.classList.add('gone'); setTimeout(() => { titleEl.hidden = true; }, 1300); hint.style.opacity = 1; if (G.arrive) G.arrive.go(); }
 const onRoad = () => scene === scenes.road && !switching;
 document.getElementById('begin').addEventListener('click', begin);
 cv.addEventListener('pointerdown', e => { if (!onRoad()) return; if (!started) { begin(); return; } down = true; aim(e); });
@@ -1336,6 +1339,7 @@ const G = window.G = {
 <script src="people3d.js"></script>
 <script src="rooms3d.js"></script>
 <script src="arrive.js"></script>
-<script src="film.js"></script>
+<script src="toon-cast.js"></script>
+<script src="toon.js"></script>
 <script src="doodle.js"></script>
 <script>window.G.boot();</script>

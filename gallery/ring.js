@@ -74,7 +74,7 @@ function set3() {
   R.miss = () => bonk();
   for (const m of R.mats) { if (/^beam_/.test(m.name)) m.opacity = .045;                     /* the lamps' beams, kept faint so the fight can be seen */
     else if (m.name === 'plain_dcab82' || m.name === 'plain_f7d7bf') { m.roughness = .8; m.emissive.copy(m.color).multiplyScalar(.2); if (m.userData.det) m.userData.det.value = 0; }      /* skin stays smooth: no grain on it */
-    else if (/^plain_(17141d|241c24)$/.test(m.name)) { m.color.copy(col('#2c2735')); m.roughness = .34; m.emissive.copy(col('#17141d')).multiplyScalar(.5); }      /* black hair, with enough light in it to show its shape */
+    else if (/^plain_(17141d|241c24)$/.test(m.name)) { m.color.copy(col('#4a2b1c')); m.roughness = .34; m.emissive.copy(col('#2c1810')).multiplyScalar(.5); }      /* dark hair, with enough light in it to show its shape */
     else if (/^plain_(4e4a66|5c3725|8a5632|b47a44|deaa70)$/.test(m.name)) { m.roughness = .4; m.emissive.copy(m.color).multiplyScalar(.3); }      /* hair has a sheen */      /* skin keeps its own colour in the shade */
     else if (m.name === 'plain_7a2a5b' || m.name === 'plain_5a1e44') { const c = G.janaTop(); m.color.copy(col(c ? (m.name === 'plain_7a2a5b' ? c.top : c.leg || c.dark || c.top) : '#' + m.name.slice(6))); } }      /* Jana fights in whatever she chose in the wardrobe */
   if (my.made) return; my.made = true; my.v = new T3.Vector3(); my.up = new T3.Vector3(0, HEAD_C * SC * R.K, 0); my.f0 = R.at('pf'); my.j0 = R.at('pj'); my.rig = { f: rig('f'), j: rig('j') };
