@@ -148,3 +148,11 @@ test('the medal room: a photo opened, the race run and jumped, under the arch to
   const clean = await d(() => { const q = G.scenes.medal.debug; let hit = 0; for (let i = 0; i < 1600 && q.M.phase === 'run'; i++) { const o = q.M.obs.find(o => o.x - q.M.dist > -10 && o.x - q.M.dist < (o.kind === 'cone' ? 52 : 66)); if (o) q.jump(); window.__step(1, .033); } for (const o of q.M.obs) if (o.hit) hit++; return hit; });
   assert.ok(clean <= 1, 'the course can be run clean, hit ' + clean); await step(200); assert.equal((await M()).phase, 'medal'); assert.ok(await p.isVisible('#mcard')); await p.click('#mhang'); assert.deepEqual([(await M()).phase, (await M()).earned], ['room', true]); await step(4);
 }));
+
+test('the subway: every stop has its picture, the line over the window can be ridden by tapping it, the squirrel does its show, and the last picture ends it', T, () => play('city', async ({ p, d, tap, step }) => {
+  const at = () => d(() => G.scenes.city.debug.C.at), L = await d(() => { const q = G.scenes.city.debug; return { my: q.L.my, x5: q.stopX(5), sq: [q.L.sq.x + q.L.so, q.L.sq.y - 50] }; });
+  const pic = async () => { const b = await d(() => G.scenes.city.debug.poster); await tap(b.x + b.w / 2, b.y + b.h / 2); assert.ok(await p.isVisible('#sview')); await p.click('#sclose'); assert.ok(!await p.isVisible('#sview')); };
+  await pic(); await tap(L.x5, L.my); assert.equal(await d(() => G.scenes.city.debug.poster && 1), 1); await step(6); assert.equal(await d(() => G.scenes.city.debug.poster), null, 'nothing to tap between stops'); await step(200); assert.equal(await at(), 5);
+  await tap(...L.sq); assert.ok(await d(() => G.scenes.city.debug.SHOW.u > 0)); await step(12); await p.click('#snext'); await step(130); assert.equal(await at(), 6); await pic();
+  await d(() => { const q = G.scenes.city.debug; q.C.at = q.C.pos = 11; }); await p.evaluate(() => G.scenes.city.debug.ride(12)); await step(130); assert.equal(await at(), 12); assert.ok(await p.isDisabled('#snext')); await pic(); await p.waitForSelector('#send:not([hidden])', { timeout: 9000 }); await p.click('#sstay'); await step(3);
+}));
