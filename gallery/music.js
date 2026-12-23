@@ -43,6 +43,7 @@ const TUNES = {
   rec3: { style: 'desert', key: 4, minor: true, bpm: 74, lead: 'twang', comp: 'twelve', wet: .4, A: '0:m7 | 10:7 | 8:maj7 | 7:7 | 0:m7 | 3:maj7 | 5:m7 | 7:7b9', B: '8:maj7 | 10:7 | 0:m7 | 0:m7 | 8:maj7 | 5:m7 | 7:7 | 7:7b9' },
   winter: { style: 'swing', key: 8, bpm: 108, lead: 'celesta', comp: 'rhodes', wet: .34 },
   balloon: { style: 'dream', key: 9, bpm: 84, lead: 'celesta', comp: 'vibes', wet: .5 },
+  dream: { style: 'waltz', key: 1, bpm: 138, lead: 'celesta', comp: 'piano', wet: .4 },
   globes: { style: 'waltz', key: 0, bpm: 96, lead: 'celesta', comp: 'celesta', wet: .4 },
   reef: { style: 'dream', key: 4, bpm: 70, lead: 'vibes', comp: 'vibes', wet: .55 },
   puntacana: { style: 'calypso', key: 5, bpm: 126, lead: 'pan', comp: 'piano' },

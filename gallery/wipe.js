@@ -35,6 +35,13 @@ const WIPES = {
     return (g, p, t, out, k) => { if (p >= .999) { g.fillStyle = '#d99a2c'; g.fillRect(0, 0, W, H); } O.forEach((n, i) => { const c = C[n], q = part(k, i, O.length, .1); g.save(); if (!out) { if (q <= 0) { g.restore(); return; } const e = bounce(q); g.translate(c[0], lerp(-h, c[1], e)); g.rotate(c[3] + (1 - e) * 1.4); } else { const e = io(q); if (e >= 1) { g.restore(); return; } g.translate(c[0], c[1] - e * H * .1); g.rotate(c[3]); g.globalAlpha = 1 - e; } g.drawImage(art[c[4]], -w / 2, -h / 2); g.restore(); });
       if (out && k > 0) for (const b of puff) { g.fillStyle = `rgba(255,250,238,${.55 * sin(c01(k) * PI)})`; disc(g, b[0] * W, H * (b[1] * 1.2 - k * .5), min(W, H) * .16 * b[2] * (.4 + k)); } }; } },
 
+  /* ---- a wall goes up in pink brick, a course at a time; then a heart opens in the middle of it */
+  dream: { in: 1.05, out: .85, note: notes([523, 659, 784, 1047], .1, 'triangle', .03, .35), make(W, H, r) {
+    const bh = max(34, min(W, H) / 9), bw = bh * 2.1, rows = Math.ceil(H / bh) + 1, cols = Math.ceil(W / bw) + 2, C = ['#f7a8c0', '#f08cac', '#fbc4d4', '#ee9ab4'], B = []; for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) B.push([(i - (j % 2 ? .5 : 0)) * bw, H - (j + 1) * bh, C[Math.floor(r() * 4)], r(), j]);
+    const heart = (g, x, y, s) => { g.beginPath(); g.moveTo(x, y + s); g.bezierCurveTo(x - s * 1.6, y - s * .05, x - s, y - s * 1.2, x, y - s * .42); g.bezierCurveTo(x + s, y - s * 1.2, x + s * 1.6, y - s * .05, x, y + s); g.closePath(); };
+    return (g, p, t, out, k) => { if (p >= .999 || out) { g.fillStyle = '#d8648c'; g.fillRect(0, 0, W, H); } for (const [x, y, c, q, j] of B) { const u = out ? 1 : bounce(part(p, j + q * .7, rows + 1, .55)); if (u <= 0) continue; const Y = lerp(-bh * 1.5, y, u); g.fillStyle = '#7a2448'; g.fillRect(x, Y, bw + 1, bh + 1); g.fillStyle = c; g.fillRect(x + 2, Y + 2, bw - 3, bh - 3); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 6, Y + 5, bw - 14, 3); }
+      if (out && k > 0) { const s = Math.hypot(W, H) * 1.25 * in3(k * .97 + .03); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; heart(g, W / 2, H / 2, s); g.fill(); if (k >= 1) g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; if (k < 1) { heart(g, W / 2, H / 2, s); g.lineWidth = 16; g.strokeStyle = '#7a2448'; g.stroke(); g.lineWidth = 9; g.strokeStyle = '#ffd88a'; g.stroke(); } } }; } },
+
   /* ---- snow up to the top of the window, and a wiper across it */
   winter: { in: 1.05, out: .95, note: notes([784, 988, 1175, 1568], .1, 'sine', .028, .5), make(W, H, r) {
     const F = Array.from({ length: 120 }, () => [r(), r(), 1.5 + r() * 5, .4 + r()]), L = ['#cfc4ec', '#e6e0f7', '#fffafd'];

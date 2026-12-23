@@ -1,5 +1,5 @@
 <title>Jana's Gallery</title>
-<meta name="claude:search" content="An animated island map to click around, made as a gift for Jana. Each building opens a small place or mini-game: a snowy December in New York with cocoa and ice skating, a big dress-up closet, tarot, a noodle kitchen, a record player, a dumpling balloon, snow globes, a park, beaches and a photo booth. Cartoon and 3D art, with photos and music. Like a cosy point-and-click game or interactive scrapbook.">
+<meta name="claude:search" content="An animated island map to click around, made as a gift for Jana. Each building opens a small place or mini-game: a pink dream castle full of games that turns into a house party, a snowy December in New York with cocoa and ice skating, a big dress-up closet, tarot, a noodle kitchen, a record player, a dumpling balloon, snow globes, a park, beaches and a photo booth. Cartoon and 3D art, with photos and music. Like a cosy point-and-click game or interactive scrapbook.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400;1,9..144,600&family=Nunito:wght@500;700&display=swap">
 <style>
@@ -98,7 +98,7 @@ body { background: var(--night); color: var(--title); font-family: var(--ui); ov
 .trbar a.spot { pointer-events: auto; display: inline-grid; place-items: center; text-decoration: none; font-weight: 700; border-radius: 99px; padding: .62em 1.2em; background: #1f7a48; color: #fff; }
 .trbar a.spot:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .trbar { position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 3; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 14px; pointer-events: none; } .trbar button { pointer-events: auto; }
-@media (max-width: 460px) { .trui.winter .trbar { gap: 6px; flex-wrap: nowrap; padding: 0 8px; } .trui.winter .trbar button { padding: .7em .95em; font-size: 14.5px; white-space: nowrap; } }
+@media (max-width: 460px) { :is(.trui.winter, #dreamtui) .trbar { gap: 6px; flex-wrap: nowrap; padding: 0 8px; } :is(.trui.winter, #dreamtui) .trbar button { padding: .7em .95em; font-size: 14.5px; white-space: nowrap; } }
 #tskip { position: absolute; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: rgba(20, 10, 24, .55); color: #fff3dc; box-shadow: none; font-size: 15px; padding: 9px 18px; border-radius: 99px; }
 #mapui { transition: opacity .8s ease; }
 #mapsky { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); translate: -50% 0; display: flex; gap: 10px 26px; align-items: center; padding: 11px 20px 9px; border-radius: 26px; background: rgba(251, 246, 232, .94); color: #2c2a3d; box-shadow: 0 6px 24px rgba(28, 39, 72, .28); pointer-events: auto; }
@@ -1336,5 +1336,9 @@ const G = window.G = {
 <script src="vinyl.js"></script>
 <script src="balloon.js"></script>
 <script src="globes.js"></script>
+<script src="dream-paint.js"></script>
+<script src="dream-party.js"></script>
+<script src="dream-play.js"></script>
+<script src="dream.js"></script>
 <script src="doodle.js"></script>
 <script>window.G.boot();</script>
