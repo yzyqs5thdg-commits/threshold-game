@@ -32,7 +32,7 @@ export default async function ScopePage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <PageTitle title="Step 3: Find the AI and set scope" lead="Confirm which AI the client's customers meet, then confirm which checks and laws apply." tone="sky" object={
+      <PageTitle title="Step 3: Find the AI and set scope" lead="Fieldwork looked for a chatbot on the website. Confirm it is the right one, then confirm what to check it for." tone="sky" object={
         <div className="flex items-end justify-end gap-2" aria-hidden="true">
           <p className="mb-6 max-w-[15rem] rounded-[26px] rounded-br-md bg-ink px-6 py-4 text-lg leading-snug text-paper">{(target ?? systems[0])?.name ?? "No chatbot found yet"}</p>
           <Seal verdict="none" className="w-40" />

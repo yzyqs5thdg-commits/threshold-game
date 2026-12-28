@@ -134,15 +134,19 @@ export function Glass({ wait = 0 }: { wait?: number }) {
       };
 
       if (kind === "lens") {
-        tr = lensR();
         const hot = scene.querySelector("[data-hot]")?.getBoundingClientRect();
-        if (mouse && now - moved < 2400) {
+        // In the chat the glass stays on the answer, so it never covers the words that explain the page.
+        const page = scene.querySelector<HTMLElement>("[data-paper]"), at = page?.getBoundingClientRect();
+        tr = at && hot ? Math.min(lensR(), hot.height * 1.02) : lensR();
+        if (page) fill = rgb(page.dataset.paper!);
+        const over = mouse && (!at || (mouse.x > at.left && mouse.x < at.right && mouse.y > at.top && mouse.y < at.bottom));
+        if (mouse && over && now - moved < 2400) {
           tx = mouse.x;
           ty = mouse.y;
           stiff = 120;
           damp = 16;
         } else if (hot) {
-          tx = hot.left + hot.width * (still ? 0.3 : 0.5 + 0.46 * Math.sin(t * 0.7 - 1.2));
+          tx = hot.left + hot.width * (still ? 0.3 : 0.5 + (at ? 0.24 : 0.46) * Math.sin(t * 0.7 - 1.2));
           ty = hot.top + hot.height * (0.5 + (still ? 0 : 0.12 * Math.sin(t * 1.1)));
           stiff = 22;
           damp = 8;

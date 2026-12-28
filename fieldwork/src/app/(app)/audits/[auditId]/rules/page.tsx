@@ -94,7 +94,7 @@ export default async function RulesPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <PageTitle title="Step 2: Read the rules" lead="Fieldwork reads the client's public pages and lists the rules it finds there. You decide which ones count." tone="yellow" object={
+      <PageTitle title="Step 2: Read the rules" lead="These are the promises on the client's own website: prices, refunds, opening hours. The chatbot's answers will be checked against the ones you confirm." tone="yellow" object={
         active.length > 0 ? (
           <div className="pile" aria-hidden="true">
             {active.slice(0, 3).map((r) => (

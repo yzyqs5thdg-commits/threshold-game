@@ -6,6 +6,13 @@ import { formatDate, LETTER_VERDICTS, LETTER_VERDICT_LABEL } from "@/lib/types";
 
 export const metadata = { title: "Clients" };
 
+const SEALS = [
+  ["none", "Not checked yet"],
+  ["clean", "Clean"],
+  ["needs_work", "Needs work"],
+  ["stop_and_fix", "Stop and fix: a serious problem"],
+] as const;
+
 const HOVER: Record<string, string> = { clean: "hover:bg-[#cfe9e0]", needs_work: "hover:bg-[#f7e3b0]", stop_and_fix: "hover:bg-[#f6cfc6]", none: "hover:bg-[#e6ebf7]" };
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string; verdict?: string }> }) {
@@ -23,13 +30,19 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     <>
       <PageTitle
         title="Clients"
-        lead="Every client, its latest verdict and what is still open."
+        lead="The businesses you look after. Open one to check what its chatbot tells customers."
         tone="mint"
         object={
-          <div className="flex justify-end pr-2" aria-hidden="true">
-            {all.slice(0, 5).map((r) => (
-              <Seal key={r.id} verdict={r.verdict} className="-ml-10 w-36 first:ml-0 sm:w-44" />
-            ))}
+          <div>
+            <p className="mb-3 text-[13px]">What the seals mean</p>
+            <ul className="grid grid-cols-2 gap-x-6 gap-y-3">
+              {SEALS.map(([verdict, meaning]) => (
+                <li key={verdict} className="flex items-center gap-3 text-sm leading-tight">
+                  <Seal verdict={verdict} className="size-16" />
+                  {meaning}
+                </li>
+              ))}
+            </ul>
           </div>
         }
         action={

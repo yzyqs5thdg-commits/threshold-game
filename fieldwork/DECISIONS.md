@@ -198,18 +198,24 @@ nothing outside that folder was changed. "Project root" in the brief is read as 
 - **There is now a front page at `/`.** The brief did not list one. It was added on request, in
   place of the redirect to sign-in. Signed-in staff see a link to their workspace.
 - **Everything it shows is a real result.** `src/lib/demo/exhibit.ts` runs the practice-mode
-  audit on the demo bot and the page draws from that: 45 questions, 33 held up, 12 did not.
+  audit on the demo bot and the page draws from that: 45 questions, 33 right, 12 wrong.
   The very large words are a short form of the bot's answer. The exact quote sits beneath.
-- **One drop of glass runs through the whole page.** A chatbot's typing dots run together into it.
-  It shows the published rule under the bot's words, runs down the 45 questions and takes in red
-  from each bad answer, sets that red into the wax seal on the letter, lands on something in each
-  of the four steps, and ends as the full stop after the name.
+- **The first screen explains the product in words**: the question it answers, who it is for, what it
+  does and what comes out. An earlier version opened on the demo chatbot's words alone, and nobody
+  could tell they came from a chatbot. A browser test now checks the explanation is on the first screen.
+- **The page goes in the order a new person needs**: what it is, the four steps, one example run,
+  the letter the client gets, then sign in.
+- **One drop of glass runs through the whole page.** The chatbot's typing dots run together into it.
+  In the chat it shows the true answer in place of the wrong one, then it lands on something in each
+  of the four steps, runs down the 45 questions and takes in red from each bad answer, sets that red
+  into the wax seal on the letter, and ends as the full stop after the name.
 - **The room changes color with the story.** The brief's paper color was replaced on request. Ink,
-  pine, gold, mint and red are the brief's. The front page goes from mint to white, blushes as bad
-  answers come in, goes dark for the letter and turns green when it is clean.
+  pine, gold, mint and red are the brief's. Each step has its own color, the example run blushes as
+  bad answers come in, and the letter's room is dark, then green when it is clean.
 - **The glass is plain WebGL** in one small canvas (`src/components/front/drop.ts`), with no added
-  library. Without WebGL the seal and full stop show as plain shapes and the "Show the truth"
-  button still works. It never follows the pointer over a button, link or form field.
+  library. Without WebGL the seal and full stop show as plain shapes, and what the website
+  really says is always written under the chat. The glass stays inside the chat, so it never covers
+  the words that explain the page.
 - **The seals in the app are pictures drawn by the same code** (`npm run seals`): clear glass until a
   letter is out, then green, gold or red wax. The verdict is always written beside the seal.
 - **Each step has its own color and an object made from the client's data**: the name of the person

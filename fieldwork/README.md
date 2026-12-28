@@ -45,7 +45,7 @@ That one command installs packages, creates `.env` with a fresh session secret, 
 SQLite database, seeds the demo data, builds the app and starts it at http://localhost:3000.
 
 - Sign in with `demo@fieldwork.test` and the password `fieldwork-demo`.
-- The front page is at http://localhost:3000. Move the glass over the chatbot's answer, then scroll.
+- The front page is at http://localhost:3000. It says what Fieldwork is, shows the four steps and then one example run.
 - The demo client's site is at http://localhost:3000/demo/juniper. The switch at the top of
   that page changes its chatbot between **flawed** and **fixed**.
 

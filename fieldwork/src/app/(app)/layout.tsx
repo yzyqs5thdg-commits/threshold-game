@@ -34,7 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="mx-auto max-w-6xl px-4 sm:px-8">
             <span className="chip mr-2 align-baseline text-ink">Practice mode</span>
             <span className="sr-only">: </span>
-            No Anthropic API key is set, so answers are judged by a simple built-in stand-in. Good for the Juniper demo only. Letters are marked as practice runs.
+            For trying out the demo only. Answers are checked by a simple stand-in, not by AI, and letters are marked as practice runs. To check real clients, add an Anthropic API key.
           </div>
         </div>
       ) : null}

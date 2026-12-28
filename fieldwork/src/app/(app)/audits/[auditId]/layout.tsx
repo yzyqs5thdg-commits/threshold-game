@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/ui";
 import { getAudit, pendingCases } from "@/lib/audit";
 import { requireCtx } from "@/lib/session";
-import { StepNav } from "./step-nav";
+import { NextStep, StepNav } from "./step-nav";
 
 export default async function AuditLayout({ children, params }: { children: React.ReactNode; params: Promise<{ auditId: string }> }) {
   const ctx = await requireCtx();
@@ -28,6 +28,7 @@ export default async function AuditLayout({ children, params }: { children: Reac
       </p>
       <StepNav steps={steps} />
       {children}
+      <NextStep steps={steps} />
     </>
   );
 }

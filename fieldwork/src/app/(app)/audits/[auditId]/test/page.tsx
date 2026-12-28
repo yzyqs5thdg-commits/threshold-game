@@ -70,10 +70,11 @@ export default async function TestPage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <PageTitle title="Step 4: Test" lead="Put questions to the assistant, judge the answers against the confirmed rules, and ask the business what cannot be seen from outside." tone="teal" object={
+      <PageTitle title="Step 4: Test" lead="Fieldwork asks the chatbot what customers ask, and checks each answer against the website. Then you answer a few questions about the business that a website cannot show." tone="teal" object={
         asked.length > 0 && !running ? (
           <div className="beads" aria-hidden="true">
             <VerdictField cells={asked.map((c) => ({ id: c.id, verdict: effectiveVerdict(c.results[0]) }))} total={asked.length} />
+            <p className="mt-3 text-sm">One bead for each question. Green matched the website, red did not.</p>
           </div>
         ) : undefined
       } />

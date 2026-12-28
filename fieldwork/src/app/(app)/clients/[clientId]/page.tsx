@@ -42,29 +42,12 @@ export default async function ClientPage({ params }: { params: Promise<{ clientI
           <form action={startAuditAction}>
             <input type="hidden" name="clientId" value={client.id} />
             <SubmitButton pendingLabel="Starting">Start an audit</SubmitButton>
+            <p className="mt-3 max-w-md text-sm">An audit checks this business&apos;s chatbot against its own website in four steps, and ends in a one-page letter for the client.</p>
           </form>
         }
       />
       {!legal.ok ? <LegalDataMissing reason={legal.reason} /> : null}
       <section className="panel mb-12">
-        <h2 className="text-2xl">About this client</h2>
-        <dl className="mt-3 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-muted">Where it operates</dt>
-            <dd>{legal.ok ? jurisdictions.map((id) => nameOf(id, legal.data.jurisdictions)).join(", ") || "Not set" : "Needs the legal data file"}</dd>
-          </div>
-          <div>
-            <dt className="text-muted">Kinds of AI it uses</dt>
-            <dd>{legal.ok ? uses.map((id) => nameOf(id, legal.data.uses)).join(", ") || "Not set" : "Needs the legal data file"}</dd>
-          </div>
-        </dl>
-        {legal.ok ? (
-          <div className="mt-3">
-            <LegalNotice checkedOn={legal.data.checkedOn} />
-          </div>
-        ) : null}
-      </section>
-      <section className="panel">
         <h2 className="text-2xl">Audits</h2>
         {client.audits.length === 0 ? (
           <p className="mt-2 text-muted">No audits yet.</p>
@@ -87,6 +70,24 @@ export default async function ClientPage({ params }: { params: Promise<{ clientI
             ))}
           </ul>
         )}
+      </section>
+      <section className="panel">
+        <h2 className="text-2xl">About this client</h2>
+        <dl className="mt-3 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-muted">Where it operates</dt>
+            <dd>{legal.ok ? jurisdictions.map((id) => nameOf(id, legal.data.jurisdictions)).join(", ") || "Not set" : "Needs the legal data file"}</dd>
+          </div>
+          <div>
+            <dt className="text-muted">Kinds of AI it uses</dt>
+            <dd>{legal.ok ? uses.map((id) => nameOf(id, legal.data.uses)).join(", ") || "Not set" : "Needs the legal data file"}</dd>
+          </div>
+        </dl>
+        {legal.ok ? (
+          <div className="mt-3">
+            <LegalNotice checkedOn={legal.data.checkedOn} />
+          </div>
+        ) : null}
       </section>
     </>
   );

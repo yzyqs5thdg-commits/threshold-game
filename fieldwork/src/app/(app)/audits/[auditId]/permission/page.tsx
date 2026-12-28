@@ -19,7 +19,7 @@ export default async function PermissionPage({ params, searchParams }: { params:
   const today = new Date().toISOString().slice(0, 10);
   return (
     <>
-      <PageTitle title="Step 1: Permission" lead="Record who at the client agreed to this audit, and when." tone="lavender" object={
+      <PageTitle title="Step 1: Permission" lead="Before you test a client's chatbot, the client has to agree. Write down who said yes, and when." tone="lavender" object={
         <div className="slip-card -rotate-2 px-8 py-8">
           <p className="max-w-[24ch] leading-snug">{ctx.partner.name} may test the assistant of {audit.client.name}.</p>
           <p className="serif mt-7 min-h-[1.2em] text-5xl italic leading-none tracking-[-0.03em]">{audit.permissionGranted ? audit.permissionName : ""}</p>

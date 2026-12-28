@@ -151,10 +151,10 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 
 /* A chatbot's typing dots. They run together, and the drop comes out of the middle. */
 .typing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: clamp(10px, 1.6vw, 22px); pointer-events: none; }
-.typing i { width: clamp(20px, 3vw, 42px); aspect-ratio: 1; border-radius: 50%; background: var(--color-ink); animation: type 0.42s ease-in-out 2 alternate both, gather 0.42s cubic-bezier(0.6, 0, 0.9, 0.4) 0.95s forwards; }
-.typing i:nth-child(1) { --to: calc(clamp(20px, 3vw, 42px) + clamp(10px, 1.6vw, 22px)); }
+.typing i { width: clamp(16px, 2vw, 26px); aspect-ratio: 1; border-radius: 50%; background: var(--color-ink); animation: type 0.42s ease-in-out 2 alternate both, gather 0.42s cubic-bezier(0.6, 0, 0.9, 0.4) 0.95s forwards; }
+.typing i:nth-child(1) { --to: calc(clamp(16px, 2vw, 26px) + clamp(10px, 1.6vw, 22px)); }
 .typing i:nth-child(2) { animation-delay: 0.12s, 0.95s; --to: 0px; }
-.typing i:nth-child(3) { animation-delay: 0.24s, 0.95s; --to: calc(-1 * (clamp(20px, 3vw, 42px) + clamp(10px, 1.6vw, 22px))); }
+.typing i:nth-child(3) { animation-delay: 0.24s, 0.95s; --to: calc(-1 * (clamp(16px, 2vw, 26px) + clamp(10px, 1.6vw, 22px))); }
 
 .read-row { padding-block: 10px; }
 .read-row[data-bad="yes"] { padding-block: 34px; }
@@ -166,11 +166,16 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .read-row[data-done="yes"] .read-a { opacity: 1; translate: 0 0; }
 .read-row[data-done="yes"][data-bad="yes"] .read-q { color: var(--color-ink); }
 
-/* The room the letter is opened in. */
+/* The room the letter is opened in: words and button beside the sheet, or above and below it on a phone. */
+.letter-room { grid-template-columns: minmax(0, 500px); }
+@media (width >= 1024px) {
+  .letter-room { grid-template-columns: minmax(0, 25rem) minmax(0, 500px); grid-template-rows: auto auto; }
+  .letter-say { align-self: end; }
+  .letter-act { align-self: start; grid-column: 1; margin-top: 12px; }
+  .letter-sheet { grid-column: 2; grid-row: 1 / span 2; }
+}
 .spotlit { background: radial-gradient(60vmax 46vmax at 50% 44%, rgb(255 255 255 / 0.13), transparent 70%); }
 
-.step h3, .step p { transition: opacity 0.5s; }
-.step[data-here="no"] h3, .step[data-here="no"] h3 + p { opacity: 0.3; }
 .scene-card { background: #fff; border-radius: 6px; box-shadow: 0 30px 60px -34px rgb(21 32 28 / 0.45); }
 .signature { stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 1.5s cubic-bezier(0.5, 0, 0.3, 1); }
 .step[data-here="no"] .signature { stroke-dashoffset: 1; }

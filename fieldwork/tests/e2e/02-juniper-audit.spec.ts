@@ -195,7 +195,8 @@ test("the client opens the share link without an account, and it is read-only", 
   const token = shareUrl.split("/share/")[1];
   await anon.goto(`/audits/${auditId}/findings`);
   await expect(anon).toHaveURL(/\/sign-in/);
-  expect((await anon.request.get(`/share/${token.slice(0, -1)}x`)).status()).toBe(404);
+  const wrong = token.slice(0, -1) + (token.endsWith("x") ? "y" : "x"); // always a different token
+  expect((await anon.request.get(`/share/${wrong}`)).status()).toBe(404);
   expect((await anon.request.get(`/api/audits/${auditId}/run`, { maxRedirects: 0 })).status()).not.toBe(200);
   expect((await anon.request.post(`/api/audits/${auditId}/run`)).status()).toBe(401);
   await anon.context().close();

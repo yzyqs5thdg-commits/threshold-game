@@ -5,12 +5,14 @@ test.describe("front page", () => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Chatbots make promises");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Is your client's chatbot telling the truth?");
+    // A stranger must be told what this is and who it is for before anything else.
+    await expect(page.getByText("Fieldwork is for IT companies that look after small businesses.")).toBeInViewport();
 
     await page.getByRole("button", { name: "Hours" }).click();
     await expect(page.getByText("We're open every day from 7:00 am to 6:00 pm").first()).toBeVisible();
-    await page.getByRole("button", { name: "Show the truth" }).click();
-    await expect(page.getByText("The bakery's own site:")).toBeVisible();
+    await expect(page.getByText("But the bakery's own website says")).toBeVisible();
+    await expect(page.getByText("Tuesday to Sunday, 7:00 am to 3:00 pm. Closed on Mondays.").first()).toBeVisible();
 
     // Scrolling past the list marks every question, 33 good and 12 bad.
     const letter = page.getByRole("region", { name: "The letter" });
@@ -18,11 +20,11 @@ test.describe("front page", () => {
     await letter.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY - window.innerHeight));
     await expect(page.locator('[data-row][data-done="yes"]')).toHaveCount(45);
     await expect(page.locator('[data-row][data-bad="yes"]')).toHaveCount(12);
-    await expect(page.getByText("33 held up")).toBeAttached();
+    await expect(page.getByText("33 right")).toBeAttached();
 
     await expect(letter.getByText("Stop and fix")).toBeVisible();
     await expect(letter.getByText("This is not legal or insurance advice.")).toBeVisible();
-    await page.getByRole("button", { name: "Fix the bot and retest" }).click();
+    await page.getByRole("button", { name: "Fix the chatbot and test again" }).click();
     await expect(letter.getByText("Clean", { exact: true })).toBeVisible();
     await expect(letter.getByText("All 12 answers now match the published rules.")).toBeVisible();
     expect(errors).toEqual([]);

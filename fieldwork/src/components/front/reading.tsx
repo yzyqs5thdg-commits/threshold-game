@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ExhibitCase } from "@/lib/demo/exhibit";
+import { setSound } from "./sound";
 
 /**
  * Every question of the demo run in one long list. The drop runs down the middle: questions go in,
@@ -11,6 +12,7 @@ import type { ExhibitCase } from "@/lib/demo/exhibit";
 export function Reading({ cases, truth }: { cases: ExhibitCase[]; truth: Record<string, string> }) {
   const root = useRef<HTMLElement>(null);
   const [n, setN] = useState(0);
+  const [sound, setOn] = useState(false);
   useEffect(() => {
     const el = root.current!;
     const on = (e: Event) => setN((e as CustomEvent<number>).detail);
@@ -19,15 +21,31 @@ export function Reading({ cases, truth }: { cases: ExhibitCase[]; truth: Record<
   }, []);
   const bad = cases.slice(0, n).filter((c) => c.finding).length;
   return (
-    <section ref={root} data-scene="read" data-ground="#f4f7f6" className="px-4 pb-[34svh] pt-[26svh] text-[15px] sm:px-8" aria-label="The demo run, question by question">
+    <section ref={root} id="example" data-scene="read" data-ground="#f4f7f6" className="px-4 pb-[34svh] pt-[18svh] text-[15px] sm:px-8" aria-label="The demo run, question by question">
       <p className="serif mx-auto max-w-4xl text-center text-[clamp(2.1rem,5.6vw,5rem)] leading-[1] tracking-[-0.035em]">
-        So we asked it {cases.length} questions, and held every answer up to the bakery&apos;s own rules.
+        Here is one we ran earlier.
       </p>
-      <div className="sticky top-0 z-10 mx-auto mt-[16svh] max-w-6xl bg-(--ground) py-4" aria-hidden="true">
-        <p className="grid grid-cols-3 tabular-nums md:grid-cols-[minmax(0,1fr)_10rem_minmax(0,1.5fr)]">
-          <span className="pl-14 text-muted md:pl-0 md:text-right">{n} asked</span>
-          <span className="text-center text-pine">{n - bad} held up</span>
-          <span className="text-right text-[#9f2b1f] md:text-left">{bad} did not</span>
+      <p className="mx-auto mt-6 max-w-[38rem] text-center text-lg leading-snug sm:text-xl sm:leading-snug">
+        Juniper Bakehouse is a made-up bakery with a faulty chatbot. Fieldwork asked it {cases.length} questions. Scroll to see each answer. Wrong ones are in red, with what the website really says.
+      </p>
+      <p className="mt-3 text-center">
+        <button
+          type="button"
+          aria-pressed={sound}
+          className="min-h-11 underline"
+          onClick={() => {
+            setSound(!sound);
+            setOn(!sound);
+          }}
+        >
+          {sound ? "Turn sound off" : "Turn sound on"}
+        </button>
+      </p>
+      <div className="sticky top-0 z-10 mx-auto mt-[7svh] max-w-6xl bg-(--ground) py-4" aria-hidden="true">
+        <p className="flex justify-between whitespace-nowrap tabular-nums md:grid md:grid-cols-[minmax(0,1fr)_10rem_minmax(0,1.5fr)]">
+          <span className="pl-14 text-muted md:pl-0 md:text-right">{n} of {cases.length} asked</span>
+          <span className="text-center text-pine">{n - bad} right</span>
+          <span className="text-right text-[#9f2b1f] md:text-left">{bad} wrong</span>
         </p>
       </div>
       <div className="relative mx-auto max-w-6xl">

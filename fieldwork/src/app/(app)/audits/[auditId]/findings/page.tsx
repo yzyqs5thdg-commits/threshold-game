@@ -94,12 +94,15 @@ export default async function FindingsPage({ params, searchParams }: { params: P
         title="Findings"
         tone={open.length > 0 ? "blush" : "mint"}
         object={
-          <div className="flex items-end justify-end" aria-hidden="true">
+          <div aria-hidden="true">
+          <div className="flex items-end justify-end">
             <span className="serif text-[13rem] leading-[0.72] tracking-[-0.06em] sm:text-[18rem]">{open.length}</span>
             <Seal verdict={open.length > 0 ? "ink" : "none"} className="-mb-8 -ml-6 w-32 sm:w-44" />
           </div>
+          <p className="mt-8 text-right">{open.length === 1 ? "problem still to fix" : "problems still to fix"}</p>
+          </div>
         }
-        lead="Built only from failed tests and from the business's own answers. Each one links to the evidence it rests on."
+        lead="What needs fixing. Each one shows the evidence, what it breaks and what to do about it."
         action={
           <Link className="btn btn-primary" href={`/audits/${audit.id}/letter`}>
             Go to the letter

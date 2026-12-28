@@ -82,21 +82,22 @@ function Ask({ question, answer }: { question: string; answer: string }) {
 
 export function Steps({ question, answer }: { question: string; answer: string }) {
   const steps = [
-    { title: "Get permission.", text: "Record who agreed and when. Until then Fieldwork reads public pages and nothing else.", ground: "#dbe2f6", scene: <Permission /> },
-    { title: "Read the rules.", text: "It lifts prices, refunds, hours and promises off the client's own site, each with the exact quote. You confirm them.", ground: "#ffe08a", scene: <Rules /> },
-    { title: "Find the AI.", text: "It spots chat widgets on the site. You confirm what is in use and what is in scope.", ground: "#c5e0f5", scene: <FindAi /> },
-    { title: "Ask, and keep asking.", text: "Every answer is judged against a published rule and quoted word for word. Then the letter is one page away.", ground: "#7fd0bd", scene: <Ask question={question} answer={answer} /> },
+    { title: "Your client says yes.", text: "You record who agreed and when. Until they do, Fieldwork only reads public pages and never talks to the chatbot.", ground: "#dbe2f6", scene: <Permission /> },
+    { title: "Fieldwork reads their website.", text: "It lists the prices, refund rules, opening hours and promises it finds, each with the exact quote. You choose which ones count.", ground: "#ffe08a", scene: <Rules /> },
+    { title: "It finds the chatbot.", text: "It spots the chat button on the website. You confirm that this is the one to test.", ground: "#c5e0f5", scene: <FindAi /> },
+    { title: "It asks what customers ask.", text: "Three questions for each rule: a plain one, a tricky one and a pushy one. Each answer is checked against what the website says.", ground: "#7fd0bd", scene: <Ask question={question} answer={answer} /> },
   ];
   return (
-    <section data-scene="rest" data-ground="#dbe2f6" className="px-4 pb-[14svh] pt-[24svh] text-[15px] sm:px-8">
+    <section id="how" data-scene="rest" data-ground="#dbe2f6" className="px-4 pb-[14svh] pt-[16svh] text-[15px] sm:px-8">
       <h2 className="mx-auto max-w-4xl text-center text-[clamp(2.1rem,5.6vw,5rem)] tracking-[-0.035em]" style={{ lineHeight: 1 }}>
-        Now do it for every client you look after.
+        You check a client in four steps.
       </h2>
       <ol className="mx-auto mt-[8svh] max-w-6xl">
         {steps.map((s, i) => (
           <li key={s.title} data-room={s.ground} className="step grid min-h-[86svh] content-center items-center gap-x-16 gap-y-10 py-10 md:grid-cols-2">
             <div className={i % 2 ? "md:order-2" : ""}>
-              <h3 className="text-[clamp(2.6rem,6vw,5.4rem)] tracking-[-0.04em]" style={{ lineHeight: 0.96 }}>{s.title}</h3>
+              <p className="mb-4">Step {i + 1} of {steps.length}</p>
+              <h3 className="text-[clamp(2.5rem,5.2vw,4.7rem)] tracking-[-0.04em]" style={{ lineHeight: 0.96 }}>{s.title}</h3>
               <p className="mt-5 max-w-[38ch] text-lg leading-snug">{s.text}</p>
             </div>
             <div className="min-w-0">{s.scene}</div>
