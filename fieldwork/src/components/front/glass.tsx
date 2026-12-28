@@ -122,7 +122,7 @@ export function Glass({ wait = 0 }: { wait?: number }) {
       if (!scene) return;
       const kind = scene.dataset.scene;
       let tx = W / 2, ty = H / 2, tr = 40, wantMorph = 0, stiff = 70, damp = 13, wantInk = 0;
-      let room = rgb(scene.dataset.ground ?? "#f4f7f6"), fill: Rgb | null = null;
+      let room = rgb(scene.querySelector<HTMLElement>('[data-here="yes"]')?.dataset.room ?? scene.dataset.ground ?? "#f4f7f6"), fill: Rgb | null = null;
 
       const spot = (el: HTMLElement | null) => {
         if (!el) return;

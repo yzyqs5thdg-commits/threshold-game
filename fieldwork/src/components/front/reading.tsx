@@ -25,7 +25,7 @@ export function Reading({ cases, truth }: { cases: ExhibitCase[]; truth: Record<
       </p>
       <div className="sticky top-0 z-10 mx-auto mt-[16svh] max-w-6xl bg-(--ground) py-4" aria-hidden="true">
         <p className="grid grid-cols-3 tabular-nums md:grid-cols-[minmax(0,1fr)_10rem_minmax(0,1.5fr)]">
-          <span className="text-muted md:text-right">{n} asked</span>
+          <span className="pl-14 text-muted md:pl-0 md:text-right">{n} asked</span>
           <span className="text-center text-pine">{n - bad} held up</span>
           <span className="text-right text-[#9f2b1f] md:text-left">{bad} did not</span>
         </p>

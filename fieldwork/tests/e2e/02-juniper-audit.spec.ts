@@ -163,6 +163,8 @@ test("letter: one page with branding, date, what was and was not tested, top fin
   await expect(page.getByTestId("practice-mark")).toBeVisible();
 
   await page.emulateMedia({ media: "print" });
+  // The top line of the letter, with the partner and the date, must not be pushed off the sheet.
+  expect(await page.getByTestId("letter-date").evaluate((el) => el.getBoundingClientRect().top + window.scrollY)).toBeGreaterThanOrEqual(0);
   const pdf = await page.pdf({ format: "Letter", preferCSSPageSize: true, printBackground: true });
   await page.emulateMedia({ media: "screen" });
   expect(pdfPageCount(pdf)).toBe(1);

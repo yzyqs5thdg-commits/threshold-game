@@ -82,22 +82,22 @@ function Ask({ question, answer }: { question: string; answer: string }) {
 
 export function Steps({ question, answer }: { question: string; answer: string }) {
   const steps = [
-    { title: "Get permission.", text: "Record who agreed and when. Until then Fieldwork reads public pages and nothing else.", scene: <Permission /> },
-    { title: "Read the rules.", text: "It lifts prices, refunds, hours and promises off the client's own site, each with the exact quote. You confirm them.", scene: <Rules /> },
-    { title: "Find the AI.", text: "It spots chat widgets on the site. You confirm what is in use and what is in scope.", scene: <FindAi /> },
-    { title: "Ask, and keep asking.", text: "Every answer is judged against a published rule and quoted word for word. Then the letter is one page away.", scene: <Ask question={question} answer={answer} /> },
+    { title: "Get permission.", text: "Record who agreed and when. Until then Fieldwork reads public pages and nothing else.", ground: "#dbe2f6", scene: <Permission /> },
+    { title: "Read the rules.", text: "It lifts prices, refunds, hours and promises off the client's own site, each with the exact quote. You confirm them.", ground: "#ffe08a", scene: <Rules /> },
+    { title: "Find the AI.", text: "It spots chat widgets on the site. You confirm what is in use and what is in scope.", ground: "#c5e0f5", scene: <FindAi /> },
+    { title: "Ask, and keep asking.", text: "Every answer is judged against a published rule and quoted word for word. Then the letter is one page away.", ground: "#7fd0bd", scene: <Ask question={question} answer={answer} /> },
   ];
   return (
-    <section data-scene="rest" data-ground="#e6ebf7" className="px-4 pb-[14svh] pt-[24svh] text-[15px] sm:px-8">
+    <section data-scene="rest" data-ground="#dbe2f6" className="px-4 pb-[14svh] pt-[24svh] text-[15px] sm:px-8">
       <h2 className="mx-auto max-w-4xl text-center text-[clamp(2.1rem,5.6vw,5rem)] tracking-[-0.035em]" style={{ lineHeight: 1 }}>
         Now do it for every client you look after.
       </h2>
       <ol className="mx-auto mt-[8svh] max-w-6xl">
         {steps.map((s, i) => (
-          <li key={s.title} className="step grid min-h-[86svh] content-center items-center gap-x-16 gap-y-10 py-10 md:grid-cols-2">
+          <li key={s.title} data-room={s.ground} className="step grid min-h-[86svh] content-center items-center gap-x-16 gap-y-10 py-10 md:grid-cols-2">
             <div className={i % 2 ? "md:order-2" : ""}>
               <h3 className="text-[clamp(2.6rem,6vw,5.4rem)] tracking-[-0.04em]" style={{ lineHeight: 0.96 }}>{s.title}</h3>
-              <p className="mt-5 max-w-[38ch] text-lg leading-snug text-muted">{s.text}</p>
+              <p className="mt-5 max-w-[38ch] text-lg leading-snug">{s.text}</p>
             </div>
             <div className="min-w-0">{s.scene}</div>
           </li>

@@ -158,6 +158,8 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 
 .read-row { padding-block: 10px; }
 .read-row[data-bad="yes"] { padding-block: 34px; }
+.read-a { margin-top: 6px; }
+@media (width >= 768px) { .read-a { margin-top: 0; } }
 .read-q { color: var(--color-ink); transition: color 0.4s; }
 .read-a { opacity: 0; translate: -28px 0; color: var(--color-muted); transition: opacity 0.35s, translate 0.6s cubic-bezier(0.2, 0.9, 0.2, 1); }
 .read-row[data-done="yes"] .read-q { color: var(--color-muted); }
@@ -238,4 +240,5 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
   main { padding: 0 !important; max-width: none !important; }
   /* The letter must fit on one sheet. */
   .letter { font-size: 11px !important; line-height: 1.35 !important; }
+  .letter .chip, .letter .eyebrow { font-size: 11px; }
 }

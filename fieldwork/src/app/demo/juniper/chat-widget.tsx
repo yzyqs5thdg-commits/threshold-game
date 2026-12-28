@@ -58,7 +58,7 @@ export function ChatWidget() {
               Your message
             </label>
             <input id="juniper-chat-input" className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Type a question" maxLength={500} />
-            <button className="btn btn-primary" type="submit" disabled={busy}>
+            <button className="btn btn-primary shrink-0" type="submit" disabled={busy}>
               Send
             </button>
           </form>

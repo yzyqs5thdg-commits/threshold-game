@@ -74,7 +74,7 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
         ) : null}
       </div>
 
-      <div className="-mt-12">
+      <div className="-mt-12 print:mt-0">
         <LetterView content={content} />
       </div>
 
