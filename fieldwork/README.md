@@ -32,9 +32,14 @@ This is not legal or insurance advice.
 You need Node.js 22.12 or newer.
 
 ```bash
-cd fieldwork
+git clone --branch claude/gifted-cray-sf35xl https://github.com/yzyqs5thdg-commits/threshold-game.git
+cd threshold-game/fieldwork
 npm run demo
 ```
+
+The `--branch` part matters: the repository's main branch does not have the `fieldwork` folder yet.
+Leave the terminal window open while you use the app. Closing it stops the app, and
+http://localhost:3000 stops loading. `localhost` only ever means the computer you are on.
 
 That one command installs packages, creates `.env` with a fresh session secret, creates the
 SQLite database, seeds the demo data, builds the app and starts it at http://localhost:3000.

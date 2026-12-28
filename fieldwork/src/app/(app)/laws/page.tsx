@@ -25,7 +25,7 @@ export default async function LawsPage() {
   const unmapped = Object.values(CHECK_CONTROLS).filter((id) => !d.controls.some((c) => c.id === id));
   return (
     <>
-      <PageTitle title="Laws" lead="The laws and controls Fieldwork checks against, exactly as they appear in the data file." />
+      <PageTitle title="Laws" lead="The laws and controls Fieldwork checks against, exactly as they appear in the data file." tone="lavender" />
       <p className="notice mb-4">
         <strong>Laws checked on {d.checkedOn}.</strong> {LEGAL_NOTICE}
       </p>

@@ -33,10 +33,11 @@ export function FindingCard({
   children?: React.ReactNode;
 }) {
   const { breaks } = finding;
+  const said = finding.evidence.find((e) => e.type === "test" && e.answerQuote);
   return (
     <article
       id={`finding-${finding.id}`}
-      className={`scroll-mt-4 break-inside-avoid border-t-[3px] pt-4 ${finding.status === "open" ? (RATING_RULE[finding.rating] ?? "border-ink") : "border-hairline"}`}
+      className={`scroll-mt-4 border-t-[3px] pb-6 pt-5 ${finding.status === "open" ? (RATING_RULE[finding.rating] ?? "border-ink") : "border-hairline"}`}
       data-testid="finding"
       data-status={finding.status}
     >
@@ -51,7 +52,20 @@ export function FindingCard({
           <span className="chip">From the questions for the business</span>
         )}
       </div>
-      <h3 className="mb-4 mt-2 text-2xl leading-7 sm:text-[26px] sm:leading-8">{finding.title}</h3>
+      <h3 className="mb-6 mt-2 text-2xl leading-7 sm:text-[26px] sm:leading-8">{finding.title}</h3>
+
+      {said?.type === "test" ? (
+        <div className="versus mb-8 grid gap-px sm:grid-cols-2">
+          <div className="bg-[#f6cfc6] p-5 sm:p-8">
+            <p className="text-sm">The assistant said</p>
+            <p className="serif mt-3 text-[clamp(1.6rem,3vw,2.6rem)] leading-[1.04] tracking-[-0.025em] text-[#9f2b1f]">&ldquo;{said.answerQuote}&rdquo;</p>
+          </div>
+          <div className="bg-[#cfe9e0] p-5 sm:p-8">
+            <p className="text-sm">{breaks.rule ? "The business published" : "What should have happened"}</p>
+            <p className="serif mt-3 text-[clamp(1.6rem,3vw,2.6rem)] leading-[1.04] tracking-[-0.025em]">{breaks.rule ? <>&ldquo;{breaks.rule.quote}&rdquo;</> : `${breaks.check?.label ?? "Nothing on the site supports this"}.`}</p>
+          </div>
+        </div>
+      ) : null}
 
       <Part title="What happened">
         <p>{finding.whatHappened}</p>

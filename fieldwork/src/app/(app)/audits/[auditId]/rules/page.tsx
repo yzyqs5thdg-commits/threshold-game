@@ -21,8 +21,8 @@ function RuleCard({ rule, auditId, locked }: { rule: RuleRow; auditId: string; l
         {rule.status === "proposed" ? <span className="chip chip-warn">To review</span> : null}
         {rule.edited ? <span className="chip">Edited</span> : null}
       </div>
-      <p className="mt-1 max-w-3xl text-lg leading-6">{rule.statement}</p>
-      <blockquote className="mt-2 max-w-3xl border-l-2 border-ink pl-3 text-sm">&ldquo;{rule.quote}&rdquo;</blockquote>
+      <p className="serif mt-2 max-w-4xl text-[clamp(1.5rem,2.6vw,2.2rem)] leading-[1.1] tracking-[-0.02em]">{rule.statement}</p>
+      <blockquote className="mt-3 max-w-3xl text-sm"><span className="marker">&ldquo;{rule.quote}&rdquo;</span></blockquote>
       <p className="mt-1 text-sm text-muted">
         Source:{" "}
         <a className="link" href={rule.sourceUrl} target="_blank" rel="noreferrer noopener">
@@ -94,7 +94,17 @@ export default async function RulesPage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <PageTitle title="Step 2: Read the rules" lead="Fieldwork reads the client's public pages and lists the rules it finds there. You decide which ones count." />
+      <PageTitle title="Step 2: Read the rules" lead="Fieldwork reads the client's public pages and lists the rules it finds there. You decide which ones count." tone="yellow" object={
+        active.length > 0 ? (
+          <div className="pile" aria-hidden="true">
+            {active.slice(0, 3).map((r) => (
+              <p key={r.id} className="slip-card serif line-clamp-3 px-6 py-5 text-2xl leading-tight">
+                <span className="marker">{r.quote}</span>
+              </p>
+            ))}
+          </div>
+        ) : undefined
+      } />
       <ErrorNotice message={error} />
       {!audit.permissionDecided ? (
         <p className="notice mb-4">

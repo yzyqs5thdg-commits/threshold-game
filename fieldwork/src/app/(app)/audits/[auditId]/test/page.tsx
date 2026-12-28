@@ -25,7 +25,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
   if (!audit.permissionGranted) {
     return (
       <>
-        <PageTitle title="Step 4: Test" />
+        <PageTitle title="Step 4: Test" tone="teal" />
         <ErrorNotice message={error} />
         <div className="panel" data-testid="tests-locked">
           <h2 className="text-2xl">Tests are locked</h2>
@@ -70,7 +70,13 @@ export default async function TestPage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <PageTitle title="Step 4: Test" lead="Put questions to the assistant, judge the answers against the confirmed rules, and ask the business what cannot be seen from outside." />
+      <PageTitle title="Step 4: Test" lead="Put questions to the assistant, judge the answers against the confirmed rules, and ask the business what cannot be seen from outside." tone="teal" object={
+        asked.length > 0 && !running ? (
+          <div className="beads" aria-hidden="true">
+            <VerdictField cells={asked.map((c) => ({ id: c.id, verdict: effectiveVerdict(c.results[0]) }))} total={asked.length} />
+          </div>
+        ) : undefined
+      } />
       <ErrorNotice message={error} />
 
       {!audit.scopeConfirmedAt ? (

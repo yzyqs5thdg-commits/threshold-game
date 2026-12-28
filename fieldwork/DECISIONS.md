@@ -200,21 +200,32 @@ nothing outside that folder was changed. "Project root" in the brief is read as 
 - **Everything it shows is a real result.** `src/lib/demo/exhibit.ts` runs the practice-mode
   audit on the demo bot and the page draws from that: 45 questions, 33 held up, 12 did not.
   The very large words are a short form of the bot's answer. The exact quote sits beneath.
-- **One drop of glass runs through the whole page** and does a job in each part: it shows the
-  published rule under the bot's words, runs down the 45 questions marking each answer, sets into
-  the wax seal on the letter, and ends as the full stop after the name. Everything around it is
-  kept to two text sizes, paper and ink.
-- **The glass is plain WebGL** in one small canvas (`src/components/front/glass.tsx`), with no added
+- **One drop of glass runs through the whole page.** A chatbot's typing dots run together into it.
+  It shows the published rule under the bot's words, runs down the 45 questions and takes in red
+  from each bad answer, sets that red into the wax seal on the letter, lands on something in each
+  of the four steps, and ends as the full stop after the name.
+- **The room changes color with the story.** The brief's paper color was replaced on request. Ink,
+  pine, gold, mint and red are the brief's. The front page goes from mint to white, blushes as bad
+  answers come in, goes dark for the letter and turns green when it is clean.
+- **The glass is plain WebGL** in one small canvas (`src/components/front/drop.ts`), with no added
   library. Without WebGL the seal and full stop show as plain shapes and the "Show the truth"
   button still works. It never follows the pointer over a button, link or form field.
+- **The seals in the app are pictures drawn by the same code** (`npm run seals`): clear glass until a
+  letter is out, then green, gold or red wax. The verdict is always written beside the seal.
+- **Each step has its own color and an object made from the client's data**: the name of the person
+  who agreed, the first rules found, the AI's name, one bead for each answer, the number of
+  findings. Where there is no data yet, there is no object or an empty one.
+- **A finding sets the two sentences side by side**: what the assistant said and what the business
+  published. Both are the stored quotes.
+- **The demo bakery has its own look**, because it stands for somebody else's website.
 - **Sound is off until the visitor turns it on.** The sounds are made in the browser, with no files.
-- **Less motion.** When the visitor's device asks for it, the glass goes straight to its place and
-  the letter shows open.
+- **Less motion.** When the visitor's device asks for it, the typing dots are skipped, the glass goes
+  straight to its place and the letter shows open.
 - **The live run shows each question and verdict as it lands**, about a tenth of a second apart,
   so a practice run takes a few seconds longer than it needs to.
-- **References.** adamperlis.com was used for its approach: one object carried through a quiet page,
-  small text, plenty of space. No code, artwork or wording was taken from it. The two earlier
-  reference sites could not be opened from where this was built.
+- **References.** adamperlis.com was used for its approach: one object carried through the page and
+  plenty of space. No code, artwork or wording was taken from it. The two earlier reference sites
+  could not be opened from where this was built.
 
 ## Demo
 

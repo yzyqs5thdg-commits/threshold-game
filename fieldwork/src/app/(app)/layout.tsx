@@ -10,15 +10,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   purgeInBackground();
   const offline = modelMode() === "offline";
   return (
-    <div className="min-h-screen">
-      <header className="no-print border-b border-ink">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-baseline gap-x-8 gap-y-1 px-4 pb-3 pt-4">
-          <Link href="/clients" className="serif text-2xl leading-none text-ink no-underline">
+    <div className="isolate min-h-screen overflow-x-clip">
+      <header className="no-print">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-8 gap-y-1 px-4 pb-3 pt-6 sm:px-8">
+          <Link href="/clients" className="serif inline-flex items-baseline text-[1.7rem] leading-none tracking-[-0.03em] text-ink no-underline">
             Fieldwork
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/seals/pine.png" alt="" className="-mb-1 ml-px size-[18px]" />
           </Link>
           <MainNav />
           <div className="ml-auto flex flex-wrap items-baseline gap-x-4 text-sm">
-            <span className="text-muted">{ctx.partner.name}</span>
+            <span className="text-ink/75">{ctx.partner.name}</span>
             <form action={signOutAction}>
               <button className="py-1 underline hover:text-pine" type="submit">
                 Sign out
@@ -28,15 +30,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       {offline ? (
-        <div className="no-print border-b border-hairline py-2 text-[13px] leading-5 text-muted">
-          <div className="mx-auto max-w-5xl px-4">
-            <span className="chip chip-warn mr-2 align-baseline">Practice mode</span>
+        <div className="no-print py-1 text-[13px] leading-5">
+          <div className="mx-auto max-w-6xl px-4 sm:px-8">
+            <span className="chip mr-2 align-baseline text-ink">Practice mode</span>
             <span className="sr-only">: </span>
             No Anthropic API key is set, so answers are judged by a simple built-in stand-in. Good for the Juniper demo only. Letters are marked as practice runs.
           </div>
         </div>
       ) : null}
-      <main className="mx-auto max-w-5xl px-4 pb-20 pt-8 sm:pt-12">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 pb-24 pt-10 sm:px-8 sm:pt-16">{children}</main>
     </div>
   );
 }

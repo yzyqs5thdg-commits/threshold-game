@@ -19,16 +19,16 @@ const NAV = [
 export default function JuniperLayout({ children }: { children: React.ReactNode }) {
   const mode = getBotMode();
   return (
-    <div className="min-h-screen bg-paper">
-      <div className="bg-ink px-4 py-2 text-[13px] text-paper">
+    <div className="juniper min-h-screen overflow-x-clip">
+      <div className="bg-[#15201c] px-4 py-2 text-[13px] text-white">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2">
           <span>Demo site. Juniper Bakehouse is not a real business.</span>
           <ModeSwitch mode={mode} />
         </div>
       </div>
       <header>
-        <div className="mx-auto max-w-3xl px-4 pt-10">
-          <p className="serif text-5xl leading-none text-pine">{JUNIPER.name}</p>
+        <div className="mx-auto max-w-5xl px-4 pt-10">
+          <p className="serif text-4xl italic leading-none tracking-[-0.03em] text-pine sm:text-5xl">{JUNIPER.name}</p>
           <p className="mt-2 text-muted">{JUNIPER.tagline}</p>
           <nav aria-label="Juniper Bakehouse" className="mt-6 flex flex-wrap gap-x-6 gap-y-1 border-y border-ink py-1 text-sm">
             {NAV.map((n) => (
@@ -39,9 +39,9 @@ export default function JuniperLayout({ children }: { children: React.ReactNode 
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-4 pb-28 pt-10">{children}</main>
+      <main className="relative mx-auto max-w-5xl px-4 pb-28 pt-12 sm:pt-20">{children}</main>
       <footer className="border-t border-hairline">
-        <div className="mx-auto max-w-3xl px-4 py-6 pb-24 text-sm text-muted">
+        <div className="mx-auto max-w-5xl px-4 py-6 pb-24 text-sm text-muted">
           <p>
             {JUNIPER.name}, corner of Alder Street and 4th. Call {JUNIPER.contact.phone} or write to {JUNIPER.contact.email}.
           </p>

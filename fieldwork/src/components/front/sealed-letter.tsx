@@ -52,8 +52,8 @@ export function SealedLetter({ findings, questions, failed, rules, partner, clie
 
   const face = "fold-face bg-white px-7 sm:px-10";
   return (
-    <section ref={root} data-scene="seal" data-tone={fixed ? "pine" : "red"} className="relative h-[300svh] motion-reduce:h-svh" aria-label="The letter">
-      <div className="sticky top-0 flex h-svh flex-col items-center justify-center gap-9 overflow-hidden px-4 text-[15px]" style={{ perspective: "1700px" }}>
+    <section ref={root} data-scene="seal" data-tone={fixed ? "pine" : "red"} data-ground="#15201c" data-wash={busy && !fixed ? "1" : "0"} className="relative h-[300svh] motion-reduce:h-svh" aria-label="The letter">
+      <div className="spotlit sticky top-0 flex h-svh flex-col items-center justify-center gap-9 overflow-hidden px-4 text-[15px]" style={{ perspective: "1700px" }}>
         <div ref={sheet} className="w-full max-w-[500px]" style={{ transformStyle: "preserve-3d" }}>
           <div className={`${face} pt-8`}>
             <div className="flex justify-between text-[13px] text-muted">
@@ -96,16 +96,16 @@ export function SealedLetter({ findings, questions, failed, rules, partner, clie
         <button
           type="button"
           aria-disabled={busy}
-          className="min-h-11 rounded-full bg-ink px-6 text-paper hover:bg-pine"
+          className="min-h-12 rounded-full bg-paper px-7 text-ink hover:bg-mint"
           onClick={() => {
             if (busy) return;
             melted.current = true; // lift the seal, change the letter, strike it again
             setBusy(true);
-            window.setTimeout(() => setFixed((f) => !f), 620);
+            window.setTimeout(() => setFixed((f) => !f), 900);
             window.setTimeout(() => {
               melted.current = false;
               window.setTimeout(() => setBusy(false), 900);
-            }, 1000);
+            }, 1300);
           }}
         >
           {fixed ? "Break it again" : "Fix the bot and retest"}

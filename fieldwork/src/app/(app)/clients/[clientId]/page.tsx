@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { startAuditAction } from "../../../actions";
 import { SubmitButton } from "@/components/submit-button";
-import { BackLink, LegalDataMissing, LegalNotice, LetterVerdictBadge, PageTitle } from "@/components/ui";
+import { BackLink, LegalDataMissing, LegalNotice, LetterVerdictBadge, PageTitle, Seal, VERDICT_TONE } from "@/components/ui";
 import { StringListSchema } from "@/lib/audit";
 import { parseStored } from "@/lib/json";
 import { loadLegalData } from "@/lib/legal/data";
@@ -24,6 +24,7 @@ export default async function ClientPage({ params }: { params: Promise<{ clientI
     },
   });
   if (!client) notFound();
+  const latest = client.audits.find((a) => a.letters[0])?.letters[0].verdict ?? "none";
   const legal = loadLegalData();
   const jurisdictions = parseStored(client.jurisdictions, StringListSchema, []);
   const uses = parseStored(client.uses, StringListSchema, []);
@@ -35,6 +36,8 @@ export default async function ClientPage({ params }: { params: Promise<{ clientI
       <PageTitle
         title={client.name}
         lead={client.website}
+        tone={VERDICT_TONE[latest] ?? "lavender"}
+        object={<Seal verdict={latest} className="ml-auto w-56 sm:w-80" />}
         action={
           <form action={startAuditAction}>
             <input type="hidden" name="clientId" value={client.id} />
@@ -43,7 +46,7 @@ export default async function ClientPage({ params }: { params: Promise<{ clientI
         }
       />
       {!legal.ok ? <LegalDataMissing reason={legal.reason} /> : null}
-      <section className="panel mb-10">
+      <section className="panel mb-12">
         <h2 className="text-2xl">About this client</h2>
         <dl className="mt-3 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
           <div>
@@ -68,8 +71,9 @@ export default async function ClientPage({ params }: { params: Promise<{ clientI
         ) : (
           <ul className="mt-3 divide-y divide-hairline">
             {client.audits.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <div>
+              <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+                <Seal verdict={a.letters[0]?.verdict ?? "none"} className="size-14" />
+                <div className="mr-auto">
                   <Link className="link" href={`/audits/${a.id}`}>
                     Audit started {formatDate(a.createdAt)}
                   </Link>

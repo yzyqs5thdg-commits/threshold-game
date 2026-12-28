@@ -20,7 +20,7 @@ export function MainNav() {
             key={l.href}
             href={l.href}
             aria-current={active ? "page" : undefined}
-            className={`py-1 no-underline ${active ? "font-medium text-ink shadow-[0_2px_0_var(--color-ink)]" : "text-muted hover:text-ink"}`}
+            className={`py-1 no-underline ${active ? "font-medium text-ink shadow-[0_2px_0_var(--color-ink)]" : "text-ink/75 hover:text-ink"}`}
           >
             {l.label}
           </Link>

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { dismissFindingAction } from "../../../../actions";
 import { FindingCard } from "@/components/finding-card";
 import { SubmitButton } from "@/components/submit-button";
-import { ErrorNotice, PageTitle } from "@/components/ui";
+import { ErrorNotice, PageTitle, Seal } from "@/components/ui";
 import { getAudit, pendingCases, reviewList, type LetterFinding } from "@/lib/audit";
 import { BreaksSchema, byRating, EvidenceSchema } from "@/lib/findings";
 import { parseStored } from "@/lib/json";
@@ -92,6 +92,13 @@ export default async function FindingsPage({ params, searchParams }: { params: P
     <>
       <PageTitle
         title="Findings"
+        tone={open.length > 0 ? "blush" : "mint"}
+        object={
+          <div className="flex items-end justify-end" aria-hidden="true">
+            <span className="serif text-[13rem] leading-[0.72] tracking-[-0.06em] sm:text-[18rem]">{open.length}</span>
+            <Seal verdict={open.length > 0 ? "ink" : "none"} className="-mb-8 -ml-6 w-32 sm:w-44" />
+          </div>
+        }
         lead="Built only from failed tests and from the business's own answers. Each one links to the evidence it rests on."
         action={
           <Link className="btn btn-primary" href={`/audits/${audit.id}/letter`}>

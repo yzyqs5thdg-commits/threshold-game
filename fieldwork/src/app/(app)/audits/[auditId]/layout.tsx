@@ -23,7 +23,7 @@ export default async function AuditLayout({ children, params }: { children: Reac
   return (
     <>
       <BackLink href={`/clients/${audit.clientId}`}>Back to {audit.client.name}</BackLink>
-      <p className="no-print eyebrow mb-3">
+      <p className="no-print mb-3 text-[13px] text-ink/75">
         Audit of <span className="text-ink">{audit.client.name}</span>
       </p>
       <StepNav steps={steps} />

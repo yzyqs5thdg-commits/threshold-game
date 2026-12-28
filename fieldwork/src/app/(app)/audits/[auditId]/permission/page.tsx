@@ -19,7 +19,13 @@ export default async function PermissionPage({ params, searchParams }: { params:
   const today = new Date().toISOString().slice(0, 10);
   return (
     <>
-      <PageTitle title="Step 1: Permission" lead="Record who at the client agreed to this audit, and when." />
+      <PageTitle title="Step 1: Permission" lead="Record who at the client agreed to this audit, and when." tone="lavender" object={
+        <div className="slip-card -rotate-2 px-8 py-8">
+          <p className="max-w-[24ch] leading-snug">{ctx.partner.name} may test the assistant of {audit.client.name}.</p>
+          <p className="serif mt-7 min-h-[1.2em] text-5xl italic leading-none tracking-[-0.03em]">{audit.permissionGranted ? audit.permissionName : ""}</p>
+          <p className="mt-3 border-t border-ink pt-2 text-sm text-muted">{audit.permissionGranted ? `Agreed on ${formatDate(audit.permissionAt)}` : "Nobody has agreed yet"}</p>
+        </div>
+      } />
       <ErrorNotice message={error} />
       <p className="notice mb-4">
         Without permission, Fieldwork only reads the client&apos;s public pages. Every test of the assistant stays locked, including the pushy questions.

@@ -5,29 +5,36 @@ import { usePathname } from "next/navigation";
 
 type Step = { href: string; label: string; done: boolean };
 
-/** The audit as a row of segments: a bar above each step shows where you are and what is done. */
+/** The audit as a line with six stops. The drop sits on the one you are at, and rolls when you move on. */
 export function StepNav({ steps }: { steps: Step[] }) {
   const pathname = usePathname();
+  const at = steps.findIndex((s) => pathname === s.href || pathname.startsWith(`${s.href}/`));
   return (
-    <nav aria-label="Audit steps" className="no-print mb-10">
-      <ol className="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
-        {steps.map((s) => {
-          const active = pathname === s.href || pathname.startsWith(`${s.href}/`);
-          const bar = active ? "border-ink" : s.done ? "border-pine" : "border-hairline";
+    <nav aria-label="Audit steps" className="no-print mb-14">
+      <ol className="relative grid grid-cols-6">
+        <li aria-hidden="true" className="absolute inset-x-0 top-[21px] h-px bg-ink/25" />
+        {at >= 0 ? (
+          <li aria-hidden="true" className="absolute -top-px left-0 z-10 w-1/6 transition-transform duration-700 ease-[cubic-bezier(0.3,1.35,0.4,1)] motion-reduce:transition-none" style={{ transform: `translateX(${at * 100}%)` }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/seals/glass.png" alt="" className="-ml-3.5 size-[46px] max-w-none" />
+          </li>
+        ) : null}
+        {steps.map((s, i) => {
+          const active = i === at;
           return (
             <li key={s.href} className="min-w-0">
-              <Link
-                href={s.href}
-                aria-current={active ? "step" : undefined}
-                className={`group flex min-h-11 flex-col border-t-[3px] pt-2 text-sm leading-5 no-underline ${bar} ${active ? "font-medium text-ink" : "text-muted hover:text-ink"}`}
-              >
-                <span>{s.label}</span>
-                {s.done ? <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-pine">Done</span> : null}
+              <Link href={s.href} aria-current={active ? "step" : undefined} className={`flex min-h-11 flex-col pr-2 text-sm leading-5 no-underline ${active ? "font-medium text-ink" : "text-ink/75 hover:text-ink"}`}>
+                <span className="flex h-11 items-center">
+                  <span className={`size-[18px] rounded-full border ${s.done ? "border-pine bg-pine" : "border-ink/50 bg-white"}`} />
+                </span>
+                <span className="max-sm:sr-only">{s.label}</span>
+                {s.done ? <span className="text-[13px] font-normal text-ink/75 max-sm:sr-only">Done</span> : null}
               </Link>
             </li>
           );
         })}
       </ol>
+      {at >= 0 ? <p aria-hidden="true" className="mt-2 text-sm font-medium sm:hidden">{steps[at].label}</p> : null}
     </nav>
   );
 }

@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { LetterVerdictBadge, PageTitle } from "@/components/ui";
+import { LetterVerdictBadge, PageTitle, Seal } from "@/components/ui";
 import { filterClientRows, listClientRows } from "@/lib/clients";
 import { requireCtx } from "@/lib/session";
 import { formatDate, LETTER_VERDICTS, LETTER_VERDICT_LABEL } from "@/lib/types";
 
 export const metadata = { title: "Clients" };
 
-const COLS = "md:grid-cols-[minmax(0,2.4fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,1.2fr)] md:gap-x-6";
+const HOVER: Record<string, string> = { clean: "hover:bg-[#cfe9e0]", needs_work: "hover:bg-[#f7e3b0]", stop_and_fix: "hover:bg-[#f6cfc6]", none: "hover:bg-[#e6ebf7]" };
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ q?: string; verdict?: string }> }) {
   const ctx = await requireCtx();
@@ -24,6 +24,14 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       <PageTitle
         title="Clients"
         lead="Every client, its latest verdict and what is still open."
+        tone="mint"
+        object={
+          <div className="flex justify-end pr-2" aria-hidden="true">
+            {all.slice(0, 5).map((r) => (
+              <Seal key={r.id} verdict={r.verdict} className="-ml-10 w-36 first:ml-0 sm:w-44" />
+            ))}
+          </div>
+        }
         action={
           <Link href="/clients/new" className="btn btn-primary">
             Add client
@@ -63,46 +71,41 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         <p className="panel text-muted">{all.length === 0 ? "No clients yet. Add your first client to start an audit." : "No clients match this filter."}</p>
       ) : (
         <>
-          {/* Column heads for wide screens. On a phone each line carries its own labels. */}
-          <div aria-hidden="true" className={`eyebrow hidden border-t border-ink py-2 md:grid ${COLS}`}>
-            <span>Client</span>
-            <span>Verdict</span>
-            <span>Last audit</span>
-            <span>Open findings</span>
-            <span>Retest due</span>
-          </div>
-          <ul className="rows border-t border-ink md:border-t-0" data-testid="client-list">
+          <ul className="rows" data-testid="client-list">
             {rows.map((r) => {
               const overdue = r.retestDue !== null && r.retestDue.getTime() < now;
               return (
-                <li key={r.id} className={`row first:border-t-0 md:grid md:items-baseline md:first:border-t ${COLS}`}>
-                  <div className="min-w-0">
-                    <h2 className="text-[22px] leading-7">
-                      <Link href={`/clients/${r.id}`} className="no-underline hover:underline">
-                        {r.name}
-                      </Link>
-                    </h2>
-                    <p className="text-sm text-muted">{r.website.replace(/^https?:\/\//, "")}</p>
+                <li key={r.id} className={`client-row group relative -mx-4 grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-4 px-4 py-6 sm:-mx-8 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-x-8 sm:px-8 sm:py-5 ${HOVER[r.verdict] ?? HOVER.none}`}>
+                  <Seal verdict={r.verdict} className="w-full self-start transition-transform duration-500 group-hover:-rotate-12 group-hover:scale-110 sm:self-center" />
+                  <div className="min-w-0 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,23rem)] lg:items-center lg:gap-x-8">
+                    <div className="min-w-0">
+                      <h2 className="text-[clamp(1.9rem,3.7vw,3.1rem)] tracking-[-0.035em]" style={{ lineHeight: 1 }}>
+                        <Link href={`/clients/${r.id}`} className="no-underline after:absolute after:inset-0">
+                          {r.name}
+                        </Link>
+                      </h2>
+                      <p className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                        <LetterVerdictBadge verdict={r.verdict} />
+                        <span className="text-sm text-muted">{r.website.replace(/^https?:\/\//, "")}</span>
+                      </p>
+                    </div>
+                    <dl className="mt-4 grid grid-cols-3 gap-x-4 text-sm lg:mt-0">
+                      <div>
+                        <dt className="eyebrow">Last audit</dt>
+                        <dd className={r.lastAuditAt ? "" : "text-muted"}>{r.lastAuditAt ? formatDate(r.lastAuditAt) : "None yet"}</dd>
+                      </div>
+                      <div>
+                        <dt className="eyebrow">Open findings</dt>
+                        <dd className={r.openFindings > 0 ? "font-medium" : "text-muted"}>{r.openFindings}</dd>
+                      </div>
+                      <div>
+                        <dt className="eyebrow">Retest due</dt>
+                        <dd className={overdue ? "font-medium text-red" : r.retestDue ? "" : "text-muted"}>
+                          {r.retestDue ? `${formatDate(r.retestDue)}${overdue ? " (overdue)" : ""}` : "Not needed"}
+                        </dd>
+                      </div>
+                    </dl>
                   </div>
-                  <p className="mt-2 md:mt-0">
-                    <LetterVerdictBadge verdict={r.verdict} />
-                  </p>
-                  <dl className="mt-3 grid grid-cols-3 gap-x-4 text-sm md:contents">
-                    <div>
-                      <dt className="eyebrow md:sr-only">Last audit</dt>
-                      <dd className={r.lastAuditAt ? "" : "text-muted"}>{r.lastAuditAt ? formatDate(r.lastAuditAt) : "None yet"}</dd>
-                    </div>
-                    <div>
-                      <dt className="eyebrow md:sr-only">Open findings</dt>
-                      <dd className={r.openFindings > 0 ? "font-medium" : "text-muted"}>{r.openFindings}</dd>
-                    </div>
-                    <div>
-                      <dt className="eyebrow md:sr-only">Retest due</dt>
-                      <dd className={overdue ? "font-medium text-red" : r.retestDue ? "" : "text-muted"}>
-                        {r.retestDue ? `${formatDate(r.retestDue)}${overdue ? " (overdue)" : ""}` : "Not needed"}
-                      </dd>
-                    </div>
-                  </dl>
                 </li>
               );
             })}

@@ -1,5 +1,5 @@
 import { FindingCard } from "@/components/finding-card";
-import { RatingChip } from "@/components/ui";
+import { RatingChip, Seal, VERDICT_ROOM } from "@/components/ui";
 import type { LetterContent } from "@/lib/audit";
 import { LETTER_VERDICT_LABEL, formatDate, type LetterVerdict } from "@/lib/types";
 
@@ -28,7 +28,8 @@ export function LetterView({ content }: { content: LetterContent }) {
     : [];
   const accent = /^#[0-9a-f]{6}$/i.test(content.partner.accentColor) ? content.partner.accentColor : "#0f5d4d";
   return (
-    <article className="print-page letter sheet mx-auto max-w-[8.5in] p-5 text-[13px] leading-snug sm:p-12" data-testid="letter">
+    <div className={`room ${VERDICT_ROOM[content.verdict]}`}>
+    <article className="print-page letter sheet relative mx-auto max-w-[8.5in] p-5 text-[13px] leading-snug sm:p-12" data-testid="letter">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {content.partner.logoDataUrl ? (
@@ -46,11 +47,12 @@ export function LetterView({ content }: { content: LetterContent }) {
       </header>
       <div className="mt-3 h-[3px]" style={{ backgroundColor: accent }} />
 
-      <p className="eyebrow mt-5">
+      <Seal verdict={content.verdict} className="absolute right-4 top-[5.2rem] size-[92px] sm:right-10 sm:top-[5.1rem] sm:size-[100px] print:right-0 print:top-[3.6rem] print:size-[84px]" />
+      <p className="eyebrow mt-5 pr-24">
         {content.kind === "update" ? `Update to the AI audit letter (retest, round ${content.round})` : "AI audit letter"}
       </p>
-      <h1 className="mt-1 text-[30px] leading-tight">{content.client.name}</h1>
-      <p className="break-words text-muted">{content.client.website}</p>
+      <h1 className="mt-1 pr-24 text-[30px] leading-tight">{content.client.name}</h1>
+      <p className="break-words pr-24 text-muted">{content.client.website}</p>
 
       {content.practice ? (
         <p className="mt-3 border-l-[3px] border-gold bg-[#f8f0dc] px-3 py-1.5 text-xs print:bg-transparent" data-testid="practice-mark">
@@ -151,6 +153,7 @@ export function LetterView({ content }: { content: LetterContent }) {
         <p className="mt-1">Prepared by {content.partner.name} with Fieldwork.</p>
       </footer>
     </article>
+    </div>
   );
 }
 

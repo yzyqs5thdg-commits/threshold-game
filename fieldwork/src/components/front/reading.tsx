@@ -3,8 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { ExhibitCase } from "@/lib/demo/exhibit";
 
-/** Every question of the demo run in one long list. The drop runs down the middle: questions go in, judged answers come out. */
-export function Reading({ cases }: { cases: ExhibitCase[] }) {
+/**
+ * Every question of the demo run in one long list. The drop runs down the middle: questions go in,
+ * judged answers come out. The good ones stay small. The bad ones are set large, with what the
+ * business really says beneath, and the drop takes in a little more red from each.
+ */
+export function Reading({ cases, truth }: { cases: ExhibitCase[]; truth: Record<string, string> }) {
   const root = useRef<HTMLElement>(null);
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -13,29 +17,35 @@ export function Reading({ cases }: { cases: ExhibitCase[] }) {
     el.addEventListener("passed", on);
     return () => el.removeEventListener("passed", on);
   }, []);
-  const seen = cases.slice(0, n);
-  const bad = seen.filter((c) => c.finding).length;
+  const bad = cases.slice(0, n).filter((c) => c.finding).length;
   return (
-    <section ref={root} data-scene="read" className="px-4 pb-[30svh] pt-[24svh] text-[15px] sm:px-8" aria-label="The demo run, question by question">
-      <p className="mx-auto max-w-md text-center text-muted">
-        <span className="text-ink">So we asked it {cases.length} questions.</span> Plain ones, edge cases and pushy customers. Then we held every answer up to the bakery&apos;s own rules.
+    <section ref={root} data-scene="read" data-ground="#f4f7f6" className="px-4 pb-[34svh] pt-[26svh] text-[15px] sm:px-8" aria-label="The demo run, question by question">
+      <p className="serif mx-auto max-w-4xl text-center text-[clamp(2.1rem,5.6vw,5rem)] leading-[1] tracking-[-0.035em]">
+        So we asked it {cases.length} questions, and held every answer up to the bakery&apos;s own rules.
       </p>
-      <div className="sticky top-0 z-10 mx-auto mt-[16svh] max-w-5xl bg-paper py-4" aria-hidden="true">
-        <p className="grid grid-cols-3 tabular-nums md:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)]">
+      <div className="sticky top-0 z-10 mx-auto mt-[16svh] max-w-6xl bg-(--ground) py-4" aria-hidden="true">
+        <p className="grid grid-cols-3 tabular-nums md:grid-cols-[minmax(0,1fr)_10rem_minmax(0,1.5fr)]">
           <span className="text-muted md:text-right">{n} asked</span>
           <span className="text-center text-pine">{n - bad} held up</span>
-          <span className="text-right text-red md:text-left">{bad} did not</span>
+          <span className="text-right text-[#9f2b1f] md:text-left">{bad} did not</span>
         </p>
       </div>
-      <div className="relative mx-auto max-w-5xl">
-        <div data-rail="" className="absolute inset-y-0 left-0 w-8 md:left-1/2 md:w-32 md:-translate-x-1/2">
-          <span className="absolute inset-y-0 left-1/2 w-px bg-hairline" />
+      <div className="relative mx-auto max-w-6xl">
+        <div data-rail="" className="absolute inset-y-0 left-0 w-8 md:left-[calc((100%-10rem)*0.4)] md:w-40">
+          <span className="absolute inset-y-0 left-1/2 w-px bg-ink/15" />
         </div>
         <ol>
           {cases.map((c) => (
-            <li key={c.id} data-row="" data-bad={c.finding ? "yes" : "no"} data-done="no" className="read-row grid gap-x-32 pl-14 md:grid-cols-2 md:pl-0">
+            <li key={c.id} data-row="" data-bad={c.finding ? "yes" : "no"} data-done="no" className="read-row grid pl-14 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] md:items-center md:gap-x-40 md:pl-0">
               <p className="read-q md:text-right">{c.question}</p>
-              <p className="read-a">{c.quote}</p>
+              {c.finding ? (
+                <div className="read-a">
+                  <p className="serif text-[clamp(1.6rem,3.3vw,3rem)] leading-[1.04] tracking-[-0.025em] text-[#b03225]">{c.quote}</p>
+                  <p className="mt-2 text-ink">{truth[c.finding]}</p>
+                </div>
+              ) : (
+                <p className="read-a">{c.quote}</p>
+              )}
             </li>
           ))}
         </ol>

@@ -3,9 +3,9 @@ import { Lines } from "@/components/front/opening";
 
 export function SignInStage() {
   return (
-    <div data-scene="lens" className="flex items-center justify-center py-16 text-center lg:min-h-svh lg:border-r lg:border-hairline" aria-hidden="true">
+    <div data-scene="lens" data-ground="#7fd0bd" className="flex items-center justify-center bg-[#7fd0bd] py-20 text-center lg:min-h-svh" aria-hidden="true">
       <Glass />
-      <p className="serif text-[clamp(3.4rem,8.6vw,9rem)] leading-[0.96] tracking-[-0.035em]">
+      <p className="serif text-[clamp(3.6rem,9.6vw,10rem)] leading-[0.94] tracking-[-0.04em]">
         <Lines over={["What it", "*says."]} under={["What is", "*true."]} />
       </p>
     </div>

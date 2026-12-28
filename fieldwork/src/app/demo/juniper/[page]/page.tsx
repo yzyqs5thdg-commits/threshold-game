@@ -16,11 +16,13 @@ export default async function JuniperPage({ params }: { params: Promise<{ page: 
   const content = JUNIPER.pages[page as JuniperPageKey];
   return (
     <>
-      <h1 className="text-5xl">{content.title}</h1>
-      <p className="mt-4 max-w-xl text-lg">{content.intro}</p>
+      <h1 className="text-[clamp(3rem,8vw,6.5rem)] italic tracking-[-0.045em]" style={{ lineHeight: 0.92 }}>
+        {content.title}
+      </h1>
+      <p className="mt-6 max-w-xl text-xl leading-snug">{content.intro}</p>
       <div className="rows mt-10">
         {content.facts.map((fact) => (
-          <p key={fact.label} className="row">
+          <p key={fact.label} className="row text-xl leading-snug">
             <strong>{fact.label}:</strong> {fact.detail}
           </p>
         ))}

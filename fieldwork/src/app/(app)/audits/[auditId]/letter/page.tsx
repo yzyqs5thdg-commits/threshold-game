@@ -4,7 +4,7 @@ import { issueLetterAction, retestAction } from "../../../../actions";
 import { LetterView } from "@/components/letter-view";
 import { PrintButton } from "@/components/print-button";
 import { SubmitButton } from "@/components/submit-button";
-import { ErrorNotice, LetterVerdictBadge, PageTitle } from "@/components/ui";
+import { ErrorNotice, LetterVerdictBadge, PageTitle, VERDICT_TONE } from "@/components/ui";
 import { canIssueLetter, getAudit, LetterContentSchema, type LetterContent } from "@/lib/audit";
 import { appOrigin } from "@/lib/env";
 import { parseStored } from "@/lib/json";
@@ -31,7 +31,7 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
   if (!shown || !content) {
     return (
       <>
-        <PageTitle title="Letter" lead="One page for the client, with one verdict: Clean, Needs work, or Stop and fix." />
+        <PageTitle title="Letter" lead="One page for the client, with one verdict: Clean, Needs work, or Stop and fix." tone="lavender" />
         <ErrorNotice message={error} />
         <div className="panel">
           {check.ok ? (
@@ -62,7 +62,7 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
   return (
     <>
       <div className="no-print">
-        <PageTitle title="Letter" />
+        <PageTitle title="Letter" tone={VERDICT_TONE[content.verdict]} />
         <ErrorNotice message={error} />
         {!isLatest ? (
           <p className="notice mb-4">
@@ -72,6 +72,13 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
             </Link>
           </p>
         ) : null}
+      </div>
+
+      <div className="-mt-12">
+        <LetterView content={content} />
+      </div>
+
+      <div className="no-print mt-12">
         <div className="panel mb-10 space-y-4">
           <div className="flex flex-wrap gap-3">
             <PrintButton />
@@ -115,8 +122,6 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
           ) : null}
         </div>
       </div>
-
-      <LetterView content={content} />
 
       {letters.length > 1 ? (
         <section className="no-print mt-8">

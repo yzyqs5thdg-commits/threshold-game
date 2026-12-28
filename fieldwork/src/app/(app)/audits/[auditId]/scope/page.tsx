@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { saveScopeAction, systemAction } from "../../../../actions";
 import { SubmitButton } from "@/components/submit-button";
-import { ErrorNotice, LegalDataMissing, LegalNotice, PageTitle } from "@/components/ui";
+import { ErrorNotice, LegalDataMissing, LegalNotice, PageTitle, Seal } from "@/components/ui";
 import { CHECK_CONTROLS } from "@/config/checks";
 import { auditScope, getAudit, StringListSchema } from "@/lib/audit";
 import { parseStored } from "@/lib/json";
@@ -32,7 +32,12 @@ export default async function ScopePage({ params, searchParams }: { params: Prom
 
   return (
     <>
-      <PageTitle title="Step 3: Find the AI and set scope" lead="Confirm which AI the client's customers meet, then confirm which checks and laws apply." />
+      <PageTitle title="Step 3: Find the AI and set scope" lead="Confirm which AI the client's customers meet, then confirm which checks and laws apply." tone="sky" object={
+        <div className="flex items-end justify-end gap-2" aria-hidden="true">
+          <p className="mb-6 max-w-[15rem] rounded-[26px] rounded-br-md bg-ink px-6 py-4 text-lg leading-snug text-paper">{(target ?? systems[0])?.name ?? "No chatbot found yet"}</p>
+          <Seal verdict="none" className="w-40" />
+        </div>
+      } />
       <ErrorNotice message={error} />
 
       <section className="panel mb-10">

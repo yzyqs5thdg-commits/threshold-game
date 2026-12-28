@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
+    "seals": "node scripts/seals.mjs",
     "sample-letter": "node scripts/sample-letter.mjs"
   },
   "dependencies": {
