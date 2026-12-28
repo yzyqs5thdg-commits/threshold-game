@@ -27,6 +27,12 @@ This is not legal or insurance advice.
    live model path is covered by unit tests with a fake client, but it has not been run against
    the real API, because no key was available while building.
 
+## Where this is going
+
+`LAUNCH-PLAN.md` is the plan for turning this into a full product: an AI agent that attacks a
+business's AI agent, proves each break and re-tests every month. It is a plan only. Nothing in it
+is built until it is agreed.
+
 ## Run it
 
 You need Node.js 22.12 or newer.
