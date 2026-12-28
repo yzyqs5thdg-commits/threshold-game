@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #15201c;
+  --color-paper: #f7f4ee;
+  --color-paper2: #efe9df;
+  --color-pine: #0f5d4d;
+  --color-gold: #b08327;
+  --color-mint: #7fd0bd;
+  --color-muted: #5d655f;
+  --color-hairline: #d8d1c4;
+  --color-red: #c03b2d;
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", Newsreader, Georgia, "Times New Roman", serif;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+h1, h2, h3, .serif {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+a { text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--color-pine); outline-offset: 2px; }
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-hairline bg-white px-4 py-2 text-sm font-medium text-ink no-underline transition-colors hover:bg-paper2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-pine bg-pine text-white hover:bg-[#0c4a3d];
+  }
+  .btn-danger {
+    @apply border-red text-red hover:bg-[#fbeeec];
+  }
+  .btn-small {
+    @apply min-h-9 px-3 py-1 text-sm;
+  }
+  .input {
+    @apply block min-h-11 w-full rounded-md border border-hairline bg-white px-3 py-2 text-base text-ink placeholder:text-muted;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-ink;
+  }
+  .hint {
+    @apply mt-1 text-sm text-muted;
+  }
+  .card {
+    @apply rounded-lg border border-hairline bg-white p-4 sm:p-6;
+  }
+  .chip {
+    @apply inline-flex items-center rounded-full border border-hairline bg-paper2 px-2.5 py-0.5 text-xs font-medium text-ink whitespace-nowrap;
+  }
+  .notice {
+    @apply rounded-md border border-hairline bg-paper2 px-4 py-3 text-sm text-ink;
+  }
+  .notice-error {
+    @apply border-red bg-[#fbeeec] text-ink;
+  }
+  .notice-ok {
+    @apply border-pine bg-[#eaf5f1] text-ink;
+  }
+  .link {
+    @apply text-pine underline;
+  }
+  .table-wrap {
+    @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
+  }
+}
+
+@media print {
+  @page { size: letter; margin: 12mm; }
+  html, body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .print-page { border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  a { color: inherit; text-decoration: none; }
+}
