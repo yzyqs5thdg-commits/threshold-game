@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { usd } from "../../engine/words";
+import { readSummary } from "../../lib/doubles";
+import { unlock } from "../../lib/lock";
 import { requireCtx } from "../../lib/session";
 import { Bar } from "../../ui/bar";
 import { deleteAccount, setSharing, signOut } from "../actions";
@@ -9,7 +11,7 @@ export const metadata: Metadata = { title: "Your doubles" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ list?: string }> }) {
   const { db, org, user } = await requireCtx();
-  const doubles = await db.double.findMany({ orderBy: { createdAt: "asc" }, include: { nights: { orderBy: { createdAt: "desc" }, take: 5, select: { id: true, status: true, ways: true, worst: true } }, _count: { select: { alerts: { where: { seenAt: null } } } } } });
+  const doubles = await db.double.findMany({ orderBy: { createdAt: "asc" }, include: { nights: { orderBy: { createdAt: "desc" }, take: 5, select: { orgId: true, status: true, summary: true } }, _count: { select: { alerts: { where: { seenAt: null } } } } } });
   if (doubles.length === 1 && !(await searchParams).list) redirect(`/doubles/${doubles[0]!.id}`);
   return (
     <main className="page">
@@ -18,9 +20,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
         <h1>{doubles.length ? "Your doubles" : "You have no double yet"}</h1>
         {!doubles.length && <p>Answer a few questions and we will build a working copy of your business and try to rob it.</p>}
         <ul className="cards">{doubles.map((d) => {
-          const last = d.nights.find((n) => n.status === "done"), busy = d.nights.some((n) => n.status === "queued" || n.status === "running");
+          const done = d.nights.find((n) => n.status === "done"), last = done && readSummary(done), busy = d.nights.some((n) => n.status === "queued" || n.status === "running");
           return (
-            <li key={d.id}><h2><a href={`/doubles/${d.id}`}>{d.name}</a></h2>
+            <li key={d.id}><h2><a href={`/doubles/${d.id}`}>{unlock(d.orgId, "name", d.name)}</a></h2>
               {last ? <><p>{last.ways} {last.ways === 1 ? "way in last time" : "ways in last time"}{last.worst > 0 ? `. The worst took ${usd(last.worst)}.` : "."}</p></> : <p>{busy ? "Running now." : "Not run yet."}</p>}
               {d._count.alerts > 0 && <p className="hot">{d._count.alerts === 1 ? "A trick" : `${d._count.alerts} tricks`} from another business also {d._count.alerts === 1 ? "works" : "work"} here</p>}
             </li>

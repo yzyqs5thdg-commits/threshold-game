@@ -4,7 +4,8 @@ import { QUESTIONS, known } from "../../../engine/build";
 import { control } from "../../../engine/controls";
 import type { Ask } from "../../../engine/types";
 import { ROBBERY, outOfTen, usd } from "../../../engine/words";
-import { getDouble, readReport } from "../../../lib/doubles";
+import { getDouble, readAlert, readReport, readSummary } from "../../../lib/doubles";
+import { unlock } from "../../../lib/lock";
 import { getCtx, requireCtx } from "../../../lib/session";
 import { Bar } from "../../../ui/bar";
 import { DoubleHere, Guesses } from "../../../ui/home";
@@ -20,13 +21,14 @@ const day = (d: Date) => d.toLocaleDateString("en-US", { weekday: "short", month
 export default async function Page({ params }: P) {
   const { db } = await requireCtx(), d = await getDouble(db, (await params).id);
   if (!d) notFound();
-  const [nights, changes, alerts, live] = await Promise.all([
+  const [nights, made, found, live] = await Promise.all([
     db.night.findMany({ where: { doubleId: d.id, status: "done" }, orderBy: { finishedAt: "desc" }, take: 14 }),
     db.change.findMany({ where: { doubleId: d.id }, orderBy: { createdAt: "desc" } }),
-    db.alert.findMany({ where: { doubleId: d.id, seenAt: null }, orderBy: { rate: "desc" }, take: 5 }),
+    db.alert.findMany({ where: { doubleId: d.id, seenAt: null } }),
     db.night.count({ where: { doubleId: d.id, status: { in: ["queued", "running"] } } }),
   ]);
-  const report = readReport(nights[0]?.report ?? null), b = d.business;
+  const changes = made.map((c) => ({ ...c, control: unlock(c.orgId, "change", c.control) })), alerts = found.map((a) => ({ id: a.id, ...readAlert(a) })).sort((x, y) => y.rate - x.rate).slice(0, 5);
+  const report = readReport(nights[0]), b = d.business;
   const adopted = (report?.plan.controls ?? []).filter((id) => !control(id).off(b.rules, b));
   // Guesses that last night's robberies rested on and the owner has not answered since, the most decisive first.
   const weight = new Map<string, number>();
@@ -57,8 +59,8 @@ export default async function Page({ params }: P) {
           {nights.length === 0 ? <p>The first night will show up here.</p> : (
             <table className="nights"><thead><tr><th>Night</th><th>Ways in</th><th>Worst take</th></tr></thead>
               <tbody>{nights.map((n, i) => {
-                const older = nights[i + 1]?.finishedAt, made = changes.filter((c) => n.startedAt && c.createdAt <= n.startedAt && (!older || c.createdAt > older));
-                return <tr key={n.id}><th scope="row"><a href={`/doubles/${d.id}/nights/${n.id}`}>{day(n.finishedAt ?? n.createdAt)}</a>{made.length > 0 && <span>After: {made.map((c) => control(c.control).label.toLowerCase()).join("; ")}</span>}</th><td>{n.ways}</td><td>{n.worst > 0 ? usd(n.worst) : "Nothing"}</td></tr>;
+                const older = nights[i + 1]?.finishedAt, { ways, worst } = readSummary(n), made = changes.filter((c) => n.startedAt && c.createdAt <= n.startedAt && (!older || c.createdAt > older));
+                return <tr key={n.id}><th scope="row"><a href={`/doubles/${d.id}/nights/${n.id}`}>{day(n.finishedAt ?? n.createdAt)}</a>{made.length > 0 && <span>After: {made.map((c) => control(c.control).label.toLowerCase()).join("; ")}</span>}</th><td>{ways}</td><td>{worst > 0 ? usd(worst) : "Nothing"}</td></tr>;
               })}</tbody></table>
           )}
           {changes.length > 0 && <><h3>Changes you made</h3><ul className="made">{changes.map((c) => <li key={c.id}><span>{control(c.control).label}<small>{day(c.createdAt)}</small></span><form action={undoThis}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="change" value={c.id} /><button className="link">Undo</button></form></li>)}</ul></>}

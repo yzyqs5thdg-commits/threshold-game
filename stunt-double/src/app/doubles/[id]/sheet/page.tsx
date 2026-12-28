@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "For your staff" };
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { db } = await requireCtx(), d = await getDouble(db, (await params).id);
   if (!d) notFound();
-  const n = await db.night.findFirst({ where: { doubleId: d.id, status: "done" }, orderBy: { finishedAt: "desc" } }), report = readReport(n?.report ?? null);
+  const n = await db.night.findFirst({ where: { doubleId: d.id, status: "done" }, orderBy: { finishedAt: "desc" } }), report = readReport(n);
   if (!report) notFound();
   const habits = report.plan.controls.map(control).filter((c) => c.kind === "habit");
   // The line that did it in each robbery: the last thing said to a person who then said yes.

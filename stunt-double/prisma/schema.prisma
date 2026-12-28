@@ -38,8 +38,9 @@ model Double {
   id        String   @id @default(cuid())
   orgId     String
   org       Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  /// Locked, like every value marked so below. See src/lib/lock.ts.
   name      String
-  /// The whole business as JSON, checked by businessSchema.
+  /// Locked. The whole business as JSON, checked by businessSchema.
   business  String
   nightly   Boolean  @default(true)
   createdAt DateTime @default(now())
@@ -61,12 +62,15 @@ model Night {
   /// queued, running, done or failed
   status     String    @default("queued")
   seed       Int
-  /// Where the work has got to, as JSON, while it runs.
+  /// Locked. Where the work has got to, as JSON, while it runs.
   progress   String?
-  /// The full report as JSON once done.
+  /// Locked. The full report as JSON once done.
   report     String?
-  ways       Int       @default(0)
-  worst      Int       @default(0)
+  /// Locked. How many ways in and the worst take, so a list does not need the whole report.
+  summary    String?
+  /// Readable figures from before locking. Always 0 now, and out of the app's reach.
+  ways       Int       @default(0) @ignore
+  worst      Int       @default(0) @ignore
   attempts   Int       @default(0)
   tries      Int       @default(0)
   createdAt  DateTime  @default(now())
@@ -87,6 +91,7 @@ model Change {
   org       Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
   doubleId  String
   double    Double   @relation(fields: [doubleId], references: [id], onDelete: Cascade)
+  /// Both locked: which rule changed says what was weak.
   control   String
   before    String
   createdAt DateTime @default(now())
@@ -96,10 +101,11 @@ model Change {
 }
 
 /// The shared pool. On purpose there is no org, no double and no business here: a trick is words
-/// from a fixed list and nothing else, so nobody can tell where it came from.
+/// from a fixed list and nothing else, so nobody can tell where it came from. It is locked too, because the time
+/// it arrived could be matched to a night. The id is scrambled for the same reason.
 model Trick {
   id        String   @id
-  via       String
+  via       String   @default("") @ignore
   body      String
   worked    Int      @default(1)
   createdAt DateTime @default(now())
@@ -112,11 +118,14 @@ model Alert {
   org       Org       @relation(fields: [orgId], references: [id], onDelete: Cascade)
   doubleId  String
   double    Double    @relation(fields: [doubleId], references: [id], onDelete: Cascade)
+  /// Scrambled with the org's own key.
   trickId   String
-  via       String
-  rate      Float
-  taken     Int
-  records   Int
+  /// Locked. What kind of robbery, how often it worked and what it took.
+  detail    String    @default("")
+  via       String    @default("") @ignore
+  rate      Float     @default(0) @ignore
+  taken     Int       @default(0) @ignore
+  records   Int       @default(0) @ignore
   createdAt DateTime  @default(now())
   seenAt    DateTime?
 

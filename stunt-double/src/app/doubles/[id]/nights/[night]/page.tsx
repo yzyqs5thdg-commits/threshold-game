@@ -8,7 +8,7 @@ import { NightHere } from "../../../../../ui/home";
 export const metadata: Metadata = { title: "An earlier night" };
 export default async function Page({ params }: { params: Promise<{ id: string; night: string }> }) {
   const { id, night } = await params, { db } = await requireCtx();
-  const n = await db.night.findFirst({ where: { id: night, doubleId: id, status: "done" } }), report = readReport(n?.report ?? null);
+  const n = await db.night.findFirst({ where: { id: night, doubleId: id, status: "done" } }), report = readReport(n);
   if (!report) notFound();
   return <NightHere report={report} bar={<Bar home="/doubles?list=1"><a href={`/doubles/${id}#nights`}>Back to the double</a></Bar>} />;
 }

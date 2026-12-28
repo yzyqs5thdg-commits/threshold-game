@@ -18,6 +18,13 @@ if (!fs.existsSync(".env")) {
   fs.writeFileSync(".env", example.replace(/^SESSION_SECRET=.*$/m, `SESSION_SECRET=${randomBytes(32).toString("hex")}`), { mode: 0o600 });
   console.log("Created .env with a new session secret.");
 }
+// Installs from before saved data was locked have no key yet.
+const kept = fs.readFileSync(".env", "utf8");
+if (!process.env.DATA_KEY && !/^DATA_KEY=\S/m.test(kept)) {
+  const line = `DATA_KEY=${randomBytes(32).toString("hex")}`;
+  fs.writeFileSync(".env", /^DATA_KEY=.*$/m.test(kept) ? kept.replace(/^DATA_KEY=.*$/m, line) : `${kept.replace(/\n*$/, "\n")}# Locks everything saved about each business. Keep a copy somewhere safe, away from the database.\n${line}\n`);
+  console.log("Added a new DATA_KEY to .env. Keep a copy of it somewhere safe: saved doubles cannot be read without it.");
+}
 fs.mkdirSync("data", { recursive: true });
 run("npx prisma generate");
 run("npx prisma db push --skip-generate");

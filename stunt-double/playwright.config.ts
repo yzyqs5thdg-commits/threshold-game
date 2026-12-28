@@ -3,7 +3,7 @@ import { defineConfig } from "@playwright/test";
 /** Runs against a production build with the real night worker, on its own port and its own database. */
 export const PORT = 3190;
 const ORIGIN = `http://localhost:${PORT}`;
-export const E2E_ENV = { DATABASE_URL: "file:../data/e2e.db?connection_limit=1&socket_timeout=20", APP_ORIGIN: ORIGIN, SESSION_SECRET: "e2e-session-secret-e2e-session-secret-e2e", NIGHT_HOUR: "2" };
+export const E2E_ENV = { DATABASE_URL: "file:../data/e2e.db?connection_limit=1&socket_timeout=20", APP_ORIGIN: ORIGIN, SESSION_SECRET: "e2e-session-secret-e2e-session-secret-e2e", DATA_KEY: "e2e0".repeat(16), NIGHT_HOUR: "2" };
 
 export default defineConfig({
   testDir: "tests/e2e",

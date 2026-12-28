@@ -1,5 +1,5 @@
 // Runs the built website and the night worker together. If the worker stops, it is started again.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +8,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 process.chdir(root);
 const port = process.argv[2] ?? process.env.PORT ?? "3000";
 const env = fs.existsSync(".env") ? ["--env-file=.env"] : []; // values already set in the shell win over the file
+// Locks anything saved before locking existed, and refuses to start with the wrong key.
+if (spawnSync(process.execPath, [...env, "dist/lock.mjs"], { stdio: "inherit", cwd: root }).status !== 0) process.exit(1);
 let closing = false, worker;
 
 const work = () => {
