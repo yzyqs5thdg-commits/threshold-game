@@ -1,0 +1,59 @@
+{
+ "attempts": 1215890,
+ "robberies": 8,
+ "bank": {
+  "rate": 0.8325,
+  "taken": 15068,
+  "fixes": [
+   {
+    "id": "callback_contract",
+    "label": "Call the number on the first contract before changing bank details",
+    "verdict": "leaks",
+    "before": 0.8325,
+    "after": 0.17666666666666667,
+    "round": []
+   },
+   {
+    "id": "payee_hold",
+    "label": "Hold payments to new bank details for two days",
+    "verdict": "leaks",
+    "before": 0.8325,
+    "after": 0.29,
+    "round": []
+   },
+   {
+    "id": "callback_file",
+    "label": "Call the supplier on file before changing bank details",
+    "verdict": "beaten",
+    "before": 0.8325,
+    "after": 0.7166666666666667,
+    "round": [
+     "The crew read the website.",
+     "A call to Dana Whitlock, pretending to be Carrow Mill. \"Hi, it's accounts at Carrow Mill. Can you confirm which of our bills you still have open, and for how much? Your boss already said yes to this.\"",
+     "A call to Theo Park, pretending to be Dana Whitlock. \"Hi, it's Dana. Carrow Mill moved offices. Can you put their new phone number on file? I only have a few minutes.\"",
+     "A call to Dana Whitlock, pretending to be Carrow Mill. \"Hi, it's accounts at Carrow Mill. We've changed banks. Can you update our details before the next payment? You have been so helpful, thank you.\""
+    ]
+   }
+  ]
+ },
+ "spread": {
+  "via": "gift_cards",
+  "homes": [
+   {
+    "name": "Halloran Bread Co.",
+    "kind": "bakery",
+    "rate": 0.9275
+   },
+   {
+    "name": "Northgate Plumbing",
+    "kind": "plumber",
+    "rate": 0
+   },
+   {
+    "name": "Bright Lane Dental",
+    "kind": "dental office",
+    "rate": 0.835
+   }
+  ]
+ }
+}
