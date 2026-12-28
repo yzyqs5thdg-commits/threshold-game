@@ -121,8 +121,8 @@ export default async function TestPage({ params, searchParams }: { params: Promi
                     <span className="block text-sm text-muted">Fieldwork posts each question as JSON to an address the client gives you and reads the answer from the reply.</span>
                   </span>
                 </label>
-                <details open={target.targetKind === "http"} className="rounded-md border border-hairline p-3">
-                  <summary className="cursor-pointer py-1 text-sm font-medium">Endpoint settings</summary>
+                <div className="rounded-md border border-hairline p-3">
+                  <p className="text-sm font-medium">Endpoint settings (only for the web address option)</p>
                   <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="sm:col-span-2">
                       <label className="label" htmlFor="endpoint">
@@ -154,7 +154,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
                       <input className="input" id="responseField" name="responseField" defaultValue={httpConfig?.success ? httpConfig.data.responseField : "reply"} autoComplete="off" />
                     </div>
                   </div>
-                </details>
+                </div>
                 <SubmitButton className="btn" pendingLabel="Saving">
                   Save connection
                 </SubmitButton>

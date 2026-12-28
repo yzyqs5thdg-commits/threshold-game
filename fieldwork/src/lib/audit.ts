@@ -502,6 +502,7 @@ export async function buildLetterContent(
   if (summary.hitPageCap) notTested.push("Pages beyond the first 25");
   const unanswered = askable.length - answeredAskable.length;
   if (audit.permissionGranted && unanswered > 0) notTested.push(`${plural(unanswered, "question")} for the business left unanswered`);
+  if (!legal) notTested.push("Which laws apply. The legal data file was not loaded, so no laws or controls were considered");
   notTested.push("AI the business uses internally, and past conversations with real customers");
 
   const lawIds = new Set(scope.filter((d) => d.inScope).flatMap((d) => d.lawIds));

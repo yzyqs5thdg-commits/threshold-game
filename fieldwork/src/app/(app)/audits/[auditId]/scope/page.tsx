@@ -113,6 +113,18 @@ export default async function ScopePage({ params, searchParams }: { params: Prom
         {!legal.ok ? (
           <div className="mt-3">
             <LegalDataMissing reason={legal.reason} />
+            <p className="text-sm">
+              You can carry on without it. The assistant is still tested against the business&apos;s own published rules, and the letter will say that laws were not checked.
+            </p>
+            <form action={saveScopeAction} className="mt-3 flex flex-wrap items-center gap-3">
+              <input type="hidden" name="auditId" value={audit.id} />
+              <SubmitButton pendingLabel="Saving">Continue without laws</SubmitButton>
+              {audit.scopeConfirmedAt ? (
+                <Link className="link" href={`/audits/${audit.id}/test`}>
+                  Go to step 4
+                </Link>
+              ) : null}
+            </form>
           </div>
         ) : (
           <>

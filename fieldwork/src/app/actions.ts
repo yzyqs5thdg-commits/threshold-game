@@ -117,6 +117,11 @@ export async function createClientAction(_prev: FormState, form: FormData): Prom
   } catch {
     return { error: "Enter the client's website, for example https://example.com" };
   }
+  try {
+    assertSafeUrl(website);
+  } catch (e) {
+    return { error: messageOf(e) };
+  }
   const knownJ = new Set(legal.data.jurisdictions.map((j) => j.id));
   const knownU = new Set(legal.data.uses.map((u) => u.id));
   if (jurisdictions.length === 0 || jurisdictions.some((j) => !knownJ.has(j))) return { error: "Choose at least one place where the client operates." };
@@ -286,7 +291,13 @@ export async function saveScopeAction(form: FormData) {
   const audit = await auditFor(ctx, auditId);
   const here = `/audits/${auditId}/scope`;
   const legal = loadLegalData();
-  if (!legal.ok) go(withMessage(here, "error", legal.reason));
+  if (!legal.ok) {
+    // Without the data file there is nothing to decide. The audit can still test the
+    // assistant against the business's own rules, and the letter says laws were not checked.
+    await ctx.db.audit.update({ where: { id: auditId }, data: { scope: "[]", scopeConfirmedAt: new Date() } });
+    await logAction(ctx.db, { ...who(ctx), auditId, action: "scope_saved", detail: { decisions: [], reason: "The legal data file was not loaded, so no laws or controls were considered." } });
+    go(`/audits/${auditId}/test`);
+  }
   const client = {
     jurisdictions: z.array(z.string()).catch([]).parse(JSON.parse(audit.client.jurisdictions)),
     uses: z.array(z.string()).catch([]).parse(JSON.parse(audit.client.uses)),
