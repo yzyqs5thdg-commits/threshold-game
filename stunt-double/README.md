@@ -16,7 +16,7 @@ The first run installs packages, creates `.env` and the database, builds, and st
 
 You can build a double and rob it without an account. Making an account saves it and runs a night at about 2 am, by the server's clock.
 
-`npm run hosted` makes `dist/hosted/index.html`: the website and the tool as one file that opens with a double click.
+`npm run hosted` makes `dist/hosted`: the website and the tool as one page with its films next to it. Opened with a double click it shows still pictures; from any web host the films play.
 
 ## What is real and what is simulated
 
@@ -71,4 +71,4 @@ npm run e2e     # full flows in a browser, on a production build (run "npx playw
 
 ## A copy that needs no server
 
-`npm run hosted` writes `dist/hosted/index.html`: the tool as one file you can double-click or host anywhere. Nights run in the visitor's browser and nothing is sent anywhere. It has no accounts, nightly runs, shared tricks or website reader.
+`npm run hosted` writes `dist/hosted/index.html`: the website and the tool as one page to host anywhere, with its films in `dist/hosted/films`. Nights run in the visitor's browser and nothing is sent anywhere. It has no accounts, nightly runs, shared tricks or website reader.

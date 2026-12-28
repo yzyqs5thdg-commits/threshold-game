@@ -22,8 +22,8 @@ void main(){
   float m=smoothstep(0.,1.,clamp(mixing*2.1-w*1.1,0.,1.));
   vec3 A=film(a,q+flow*mixing*.55+vec2(0.,mixing*.08),split),B=film(b,q-flow*(1.-mixing)*.55-vec2(0.,(1.-mixing)*.08),split);
   vec3 c=mix(A,B,m);float rim=smoothstep(.0,.5,m)*smoothstep(1.,.5,m);c+=rim*hump*mix(vec3(.16,.2,.32),vec3(.36,.12,.07),w)*.55*(.3+length(A+B)*.5);
-  /* Dark where the words and the timeline sit. */
-  float wide=step(1.,asp);c*=mix(mix(.0,1.,smoothstep(.36,.62,u.y)),mix(.16,1.,smoothstep(.14,.52,u.x+max(0.,u.y-.62)*.8)),wide);c*=mix(.12,1.,smoothstep(.03,.27,u.y));
+  /* Dark where the menu, the words and the timeline sit. */
+  float wide=step(1.,asp);c*=mix(mix(.0,1.,smoothstep(.36,.62,u.y)),mix(.16,1.,smoothstep(.14,.52,u.x+max(0.,u.y-.62)*.8)),wide);c*=mix(.1,1.,smoothstep(.08,.33,u.y))*mix(.16,1.,smoothstep(.02,.15,1.-u.y));
   gl_FragColor=vec4(c,1.);}`;
 
 export function screen(canvas: HTMLCanvasElement): Screen | null {
@@ -35,12 +35,17 @@ export function screen(canvas: HTMLCanvasElement): Screen | null {
   gl.useProgram(prog); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, "p"); gl.vertexAttribPointer(gl.getAttribLocation(prog, "p"), 2, gl.FLOAT, false, 0, 0);
   const at = (n: string) => gl.getUniformLocation(prog, n), U = { a: at("a"), b: at("b"), res: at("res"), mouse: at("mouse"), mixing: at("mixing"), speed: at("speed"), time: at("time"), press: at("press") };
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.uniform1i(U.a, 0); gl.uniform1i(U.b, 1);
-  // One texture for each film, so a film that is still loading shows its last good picture and not a flash.
-  const kept = new Map<HTMLVideoElement, WebGLTexture>();
+  // One texture for each film. Until a film has loaded it shows the film's still picture, so there is never a black screen.
+  const kept = new Map<HTMLVideoElement, WebGLTexture>(), stills = new Map<HTMLVideoElement, HTMLImageElement>(), shown = new Map<HTMLVideoElement, number | string>();
   const bind = (unit: number, v: HTMLVideoElement) => {
     gl.activeTexture(gl.TEXTURE0 + unit); let t = kept.get(v);
     if (!t) { t = gl.createTexture()!; kept.set(v, t); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(3)); for (const [k, x] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]] as const) gl.texParameteri(gl.TEXTURE_2D, k, x); }
-    gl.bindTexture(gl.TEXTURE_2D, t); if (v.readyState >= 2) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    const put = (what: HTMLVideoElement | HTMLImageElement, as: number | string) => { if (shown.get(v) !== as) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, what); shown.set(v, as); } };
+    if (v.readyState >= 2) return put(v, v.currentTime);
+    if (typeof shown.get(v) === "number" || !v.poster) return;
+    let still = stills.get(v); if (!still) { still = new Image(); still.src = v.poster; stills.set(v, still); }
+    if (still.complete && still.naturalWidth) put(still, "still");
   };
   return {
     draw(o) {

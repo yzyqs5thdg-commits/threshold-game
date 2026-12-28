@@ -6,7 +6,8 @@ import { screen } from "./films";
 /** Which film stands for which way in. */
 export const FILMS = { change_bank: "phone", send_money: "coins", change_payroll: "gold", gift_cards: "card", customer_list: "lock", pay_bill: "paper", refund: "coin" } as const;
 export type Film = "safe" | (typeof FILMS)[keyof typeof FILMS];
-type Source = (f: Film) => { film: string; still: string };
+/** Where a film and its still picture are. The film can be missing while it loads. */
+type Source = (f: Film) => { film?: string; still: string };
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const soft = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -86,7 +87,7 @@ function Reel({ source, go }: { source: Source; go: ReactNode }) {
   return (
     <section className="reel" id="top" ref={box} style={{ ["--n" as string]: REEL.length }}>
       <div className="stage" data-drawn={drawn}>
-        <div className="films" aria-hidden="true">{REEL.map((f, i) => <video key={f} ref={(v) => { films.current[i] = v; }} data-on={i === at} src={near.includes(i) ? source(f).film : undefined} poster={near.includes(i) ? source(f).still : undefined} muted loop playsInline preload="auto" tabIndex={-1} />)}</div>
+        <div className="films" aria-hidden="true">{REEL.map((f, i) => <video key={f} ref={(v) => { films.current[i] = v; }} data-on={i === at} src={near.includes(i) ? source(f).film : undefined} poster={near.includes(i) ? source(f).still : undefined} onCanPlay={(e) => { if (!still && i === at) void e.currentTarget.play().catch(() => undefined); }} muted loop playsInline preload="auto" tabIndex={-1} />)}</div>
         <canvas ref={canvas} aria-hidden="true" />
         <div className="words">
           <div className="opening" data-on={at === 0}><h1>We rob a copy of your business, so nobody robs the real one.</h1><p>Stunt Double makes a working copy of your business and tries about a million ways to con money out of it. You see what worked, word for word, and what stops it.</p><div onFocus={() => { if (at) show(0); }}>{go}</div></div>
