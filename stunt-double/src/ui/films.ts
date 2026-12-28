@@ -18,7 +18,7 @@ void main(){
   float asp=res.x/res.y;vec2 q=u;float w=cloud(vec2(q.x*asp,q.y)*2.2+vec2(time*.04,-time*.06));
   vec2 dm=(q-mouse)*vec2(asp,1.);float r=length(dm);float lens=exp(-r*r*22.)*press;q+=normalize(dm+1e-4)/vec2(asp,1.)*sin(r*34.-time*5.)*lens*.012;
   float hump=sin(mixing*3.14159);vec2 flow=vec2(w-.5,cloud(vec2(q.x*asp,q.y)*2.2+11.)-.5);
-  float split=hump*.0055+speed*.003+lens*.0035;
+  float split=hump*.0016+speed*.0;
   float m=smoothstep(0.,1.,clamp(mixing*2.1-w*1.1,0.,1.));
   vec3 A=film(a,q+flow*mixing*.55+vec2(0.,mixing*.08),split),B=film(b,q-flow*(1.-mixing)*.55-vec2(0.,(1.-mixing)*.08),split);
   vec3 c=mix(A,B,m);float rim=smoothstep(.0,.5,m)*smoothstep(1.,.5,m);c+=rim*hump*mix(vec3(.16,.2,.32),vec3(.36,.12,.07),w)*.55*(.3+length(A+B)*.5);
@@ -44,7 +44,7 @@ export function screen(canvas: HTMLCanvasElement): Screen | null {
   };
   return {
     draw(o) {
-      const k = Math.min(devicePixelRatio, 1.5), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k);
+      const k = Math.min(devicePixelRatio, 2), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
       bind(0, o.from); bind(1, o.to);
       gl.uniform2f(U.res, w, h); gl.uniform2f(U.mouse, ...o.mouse); gl.uniform1f(U.mixing, o.mix); gl.uniform1f(U.speed, o.speed); gl.uniform1f(U.time, o.time); gl.uniform1f(U.press, o.press); gl.drawArrays(gl.TRIANGLES, 0, 3);

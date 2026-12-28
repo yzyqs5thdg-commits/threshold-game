@@ -18,7 +18,7 @@ def setup(s):
         o = bpy.data.objects.new("d", me); bpy.context.collection.objects.link(o); top = k % 3; x = rnd.uniform(-1.05, 1.05)
         D.append((o, Vector((x, rnd.uniform(-.42, .42), .34 if top else 1.4 - .5 * abs(x))), Vector((x * rnd.uniform(.4, 2.2) + rnd.gauss(0, .5), rnd.uniform(-2.2, .8), rnd.uniform(1.2, 4.2))), rnd.uniform(.01, .045) * (2.1 if k % 17 == 0 else 1), rnd.uniform(0, .05)))
     strip((-4, -4, 4), (0, 0, 0), 1.6, 7, 480); strip((4.5, -1, 2), (0, 0, 0), .7, 6, 380, (.85, .92, 1)); strip((0, 4, 3), (0, 0, 0), 6, .8, 520); strip((0, -3, -4), (0, 0, 0), 5, .5, 130, (1, .35, .2))
-    cam = camera((0, -12.6, .7), (0, 0, .2), 60, 2.8)
+    cam = camera((0, -12.6, .7), (0, 0, .2), 60, 11)
     HIT = .30
     def at(s, t):
         k = max(0, t - HIT); lift = 0 if t < HIT else .62 * (1 - math.exp(-k * 34) * math.cos(k * 95)) if t < .84 else .62 * (1 - (lambda u: u * u * (3 - 2 * u))((t - .84) / .16)); jolt = math.exp(-k * 22) * math.sin(k * 120) * .05 if t >= HIT else -.012 * math.sin(min(1, t / HIT) * math.pi)

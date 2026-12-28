@@ -44,7 +44,7 @@ def setup(s):
     root = bpy.data.objects.new("root", None); bpy.context.collection.objects.link(root); root.rotation_euler = (math.radians(68), math.radians(9), math.radians(20))
     for x in S: x[0].parent = root
     strip((-4, -4, 5), (0, 0, 0), 1.2, 7, 260); strip((5, -1, 2), (0, 0, 0), .6, 6, 260, (.85, .92, 1)); strip((0, 4, -1), (0, 0, 0), 7, .8, 300, (1, .8, .7))
-    camera((0, -9.6, .3), (0, 0, 0), 62, 2.8)
+    camera((0, -9.6, .3), (0, 0, 0), 62, 11)
     def at(s, t):
         # whole, burst, hang, then pulled back together
         b = 0 if t < .14 else 1 - (1 - min(1, (t - .14) / .5)) ** 3.2 if t < .66 else (1 - (t - .66) / .3) if t < .96 else 0

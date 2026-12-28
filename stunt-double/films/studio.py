@@ -35,7 +35,7 @@ FR = 80
 def bake(objs, at, s, spin=()):
     """Write the motion down as keyframes so the camera can blur it like a real one."""
     for f in range(0, FR + 2):
-        at(s, ((f - 1) % FR) / FR)
+        at(s, (f - 1) / FR)
         for o in objs:
             for p in ("location", "rotation_euler", "scale"): o.keyframe_insert(p, frame=f)
     for a in bpy.data.actions:
@@ -47,7 +47,7 @@ def bake(objs, at, s, spin=()):
 def run(setup, name):
     import os, time
     w, h, spp = map(int, sys.argv[1:4]); fr = sys.argv[4]; out = sys.argv[5]; s = clean(w, h, spp); got = setup(s); at, objs = got if isinstance(got, tuple) else (got, None)
-    if objs: bake(objs, at, s); s.render.use_motion_blur = True; s.render.motion_blur_shutter = .3
+    if objs: bake(objs, at, s); s.render.use_motion_blur = True; s.render.motion_blur_shutter = .18
     fs = [int(x) for x in fr.split(",")] if "-" not in fr else list(range(int(fr.split("-")[0]), int(fr.split("-")[1]) + 1))
     s.render.image_settings.file_format = "JPEG"; s.render.image_settings.quality = 96
     for f in fs:

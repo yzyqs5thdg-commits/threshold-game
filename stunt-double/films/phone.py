@@ -1,6 +1,6 @@
 from studio import *
 def setup(s):
-    mb = bpy.data.metaballs.new("m"); o = bpy.data.objects.new("m", mb); bpy.context.collection.objects.link(o); mb.resolution = 0.05; mb.render_resolution = 0.018; mb.threshold = 0.6
+    mb = bpy.data.metaballs.new("m"); o = bpy.data.objects.new("m", mb); bpy.context.collection.objects.link(o); mb.resolution = 0.05; mb.render_resolution = 0.013; mb.threshold = 0.6
     mb.materials.append(mat("chrome", (0.93, 0.94, 0.96), 1, 0.025)); o.rotation_euler = (math.radians(-16), math.radians(-24), math.radians(-20))
     grip = []; ends = []; top = lambda u: .34 * (1 - abs(u) ** 3.2)
     for k in range(29):
@@ -13,7 +13,7 @@ def setup(s):
         e = mb.elements.new(type="BALL"); u = rnd.uniform(-1.9, 1.9) if k % 3 else rnd.uniform(1.0, 1.9); drops.append((e, u, rnd.random(), rnd.uniform(-.3, .3), rnd.uniform(.14, .34), rnd.uniform(1.3, 2.5), rnd.uniform(-.35, .5)))
     mp = env(s, 1.1, bands=0.85)
     strip((-3.5, -2.5, 4.5), (0, 0, 0), 1.6, 7, 160); strip((0, 4, 2.6), (0, 0, 0), 7, 0.8, 200)
-    cam = camera((0, -12.2, 0.6), (0, 0, 0.45), 62, 4)
+    cam = camera((0, -12.2, 0.6), (0, 0, 0.45), 62, 14)
     def at(s, t):
         tau = 2 * math.pi
         for e, u in grip: e.radius = 0.44 + 0.035 * math.sin(tau * (2 * t) - u * 9)

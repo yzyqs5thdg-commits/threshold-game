@@ -16,14 +16,16 @@ def coin(m):
     me.set_sharp_from_angle(angle=math.radians(25)); return me
 def setup(s):
     mp = env(s, 1.0, bands=1.1, tint=(1, .5, .2)); me = coin(mat("gold", (1.0, 0.62, 0.2), 1, 0.13)); rnd = random.Random(8); C = []
-    for k in range(210):
-        o = bpy.data.objects.new("c", me); bpy.context.collection.objects.link(o); lane = rnd.gauss(0, 1), rnd.gauss(0, 1); C.append((o, rnd.random(), lane, [rnd.uniform(-3, 3) for _ in range(3)], [rnd.choice((-2, -1, 1, 2)) for _ in range(2)], rnd.choice((1, 1, 2))))
-        o.scale = [rnd.uniform(.62, .8)] * 3
+    # Coins come in fours on the same path, a quarter of the way apart. Moving each one to the next one's place makes a slow loop with no seam.
+    for g in range(52):
+        ph, lane, r0, sp, size = rnd.random(), (rnd.gauss(0, 1), rnd.gauss(0, 1)), [rnd.uniform(-3, 3) for _ in range(3)], [rnd.choice((-1, 0, 1)), rnd.choice((-1, 1))], rnd.uniform(.62, .8)
+        for q in range(4):
+            o = bpy.data.objects.new("c", me); bpy.context.collection.objects.link(o); o.scale = [size] * 3; C.append((o, ph + q / 4, lane, r0, sp, 1))
     strip((-4, -3, 6), (0, 0, 0), 2, 8, 500, (1, .95, .88)); strip((5, 2, 2), (0, 0, 0), 1, 7, 600); strip((0, -2, -5), (0, 0, 0), 9, .8, 250, (1, .3, .15))
-    camera((0, -10.5, .4), (0, 0, 0), 50, 1.4, 10.2)
+    camera((0, -10.5, .4), (0, 0, 0), 50, 7, 10.2)
     def at(s, t):
         for o, ph, (a, b), r0, sp, n in C:
-            p = (ph + t * n / 1.0 / 1) % 1 if n == 1 else (ph + t) % 1; x = -9.5 + 19 * p; wide = .35 + 1.0 * (1 - p) ** 1.5
+            p = (ph + t / 4) % 1; x = -9.5 + 19 * p; wide = .35 + 1.0 * (1 - p) ** 1.5
             y = .9 * math.sin(p * 5.2 + .6) + b * wide * .8; z = 1.25 * math.sin(p * 6.3 + .5) * (1 - p * .3) + a * wide * .75
             o.location = (x, y, z); o.rotation_euler = (r0[0] + math.tau * sp[0] * t, r0[1] + math.tau * sp[1] * t, r0[2])
         mp.inputs["Rotation"].default_value[2] = .3 * math.sin(math.tau * t)

@@ -18,7 +18,7 @@ def setup(s):
     """One coin, turning, as if it could still land either way."""
     mp = env(s, 1.0, bands=.75, tint=(1, .45, .15)); me = coin(mat("gold", (1.0, 0.62, 0.2), 1, 0.09)); o = bpy.data.objects.new("c", me); bpy.context.collection.objects.link(o); o.scale = (3.3, 3.3, 3.3)
     root = bpy.data.objects.new("r", None); bpy.context.collection.objects.link(root); o.parent = root; root.rotation_euler = (0, math.radians(16), 0)
-    strip((-4, -4, 5), (0, 0, 0), 1.4, 7, 420, (1, .95, .88)); strip((5, -1, 1), (0, 0, 0), .5, 6, 360); strip((0, 4, 3), (0, 0, 0), 6, .8, 420); camera((0, -12.4, .4), (0, 0, 0), 62, 2.4)
+    strip((-4, -4, 5), (0, 0, 0), 1.4, 7, 420, (1, .95, .88)); strip((5, -1, 1), (0, 0, 0), .5, 6, 360); strip((0, 4, 3), (0, 0, 0), 6, .8, 420); camera((0, -12.4, .4), (0, 0, 0), 62, 11)
     def at(s, t):
         o.rotation_euler = (math.pi / 2, 0, math.tau * t + .35 * math.sin(math.tau * t)); o.location.z = .12 * math.sin(math.tau * t)
     at.world = lambda s, t: setattr(mp.inputs['Rotation'], 'default_value', (.5, .35, .25 * math.sin(math.tau * t)))

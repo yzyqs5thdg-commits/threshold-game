@@ -51,7 +51,7 @@ When something works on one double, every other nightly double is tested against
 | `src/worker` | The process that runs nights |
 | `src/data/front.json` | Every quote and number on the website, from one real run. Remake it with `npx tsx scripts/bake.ts` |
 | `public/films` | The films on the website |
-| `films` | The Blender scenes behind all of them but the glass safe |
+| `films` | The Blender scenes behind them |
 
 Each person's request goes through `scopedDb` in `src/lib/db.ts`, which adds the owner's filter to every read and write.
 

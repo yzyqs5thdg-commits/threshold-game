@@ -14,7 +14,7 @@ def setup(s):
         px[26:26 + r.randint(24, 46), x:x + 9, :3] = .16; x += 21 if r.random() > .12 else 52
     img.pixels.foreach_set(px.reshape(-1)); t = m.node_tree; tx = t.nodes.new("ShaderNodeTexImage"); tx.image = img; um = t.nodes.new("ShaderNodeUVMap"); um.uv_map = "o"; t.links.new(um.outputs[0], tx.inputs[0]); mu = t.nodes.new("ShaderNodeMix"); mu.data_type = "RGBA"; mu.blend_type = "MULTIPLY"; mu.inputs[0].default_value = 1; mu.inputs[7].default_value = (.86, .85, .83, 1); t.links.new(tx.outputs[0], mu.inputs[6]); t.links.new(mu.outputs[2], t.nodes["Principled BSDF"].inputs["Base Color"])
     o = bpy.data.objects.new("p", me); bpy.context.collection.objects.link(o); so = o.modifiers.new("s", "SOLIDIFY"); so.thickness = .008
-    strip((-3, -2, 5), (0, 0, 0), 1.2, 4, 330); strip((5, 1, 0), (0, 0, 0), .6, 6, 300, (1, .3, .2)); strip((-4, 4, -1), (0, 0, 0), 1, 6, 480, (.7, .82, 1)); camera((0, -10.5, .5), (0, 0, 0), 55, 2.2)
+    strip((-3, -2, 5), (0, 0, 0), 1.2, 4, 330); strip((5, 1, 0), (0, 0, 0), .6, 6, 300, (1, .3, .2)); strip((-4, 4, -1), (0, 0, 0), 1, 6, 480, (.7, .82, 1)); camera((0, -10.5, .5), (0, 0, 0), 55, 9)
     u = np.linspace(-1, 1, NU)
     def at(s, t):
         w = math.tau * t; a = u * 7.2

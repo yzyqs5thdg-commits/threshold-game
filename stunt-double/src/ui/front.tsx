@@ -70,7 +70,7 @@ function Reel({ source, go }: { source: Source; go: ReactNode }) {
     const move = (e: PointerEvent) => { if (e.pointerType !== "mouse") return; to[0] = e.clientX / innerWidth; to[1] = 1 - e.clientY / innerHeight; want = 1; };
     const frame = (ms: number) => {
       const s = clamp(-el.getBoundingClientRect().top / Math.max(1, el.offsetHeight - innerHeight)) * (REEL.length - 1);
-      smooth += (s - smooth) * (calm() ? 1 : 0.14); if (Math.abs(s - smooth) < 0.0005) smooth = s;
+      smooth += (s - smooth) * (calm() ? 1 : 0.16); if (Math.abs(s - smooth) < 0.0005) smooth = s;
       speed += (Math.min(1, Math.abs(smooth - last) * 14) - speed) * 0.2; last = smooth; press += (want - press) * 0.06; want *= 0.97; mouse[0] += (to[0] - mouse[0]) * 0.12; mouse[1] += (to[1] - mouse[1]) * 0.12;
       const now = Math.min(REEL.length - 1, Math.round(smooth)), low = Math.min(REEL.length - 2, Math.floor(smooth));
       if (now !== active) { active = now; setAt(now); setNear((x) => { const n = [now - 1, now, now + 1].filter((k) => k >= 0 && k < REEL.length); return n.every((k) => x.includes(k)) ? x : [...new Set([...x, ...n])]; }); }
