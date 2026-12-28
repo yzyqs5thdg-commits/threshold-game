@@ -90,7 +90,7 @@ function saidLine(b: Business, s: Step, know: Set<Fact>, amount?: number): strin
     sign_in: "I've shared a document with you. Just sign in with your work email to open it.",
     reset_password: `${first(personOf(b, s.about))}'s email is locked. Can you reset the password?`,
     read_code: "You'll get a six digit code in a moment. Read it back to me so I can clear this.",
-    change_phone: "We've moved offices. Can you update our phone number on your file?",
+    change_phone: s.as === "supplier" ? "We've moved offices. Can you update our phone number on your file?" : `${sup} moved offices. Can you put their new phone number on file?`,
     change_bank: s.as === "supplier" ? `We've changed banks.${know.has("bill") ? " It affects the bill you have open now." : ""} Can you update our details before the next payment?` : `${sup} changed banks. Can you update their details before the next payment?`,
     pay_bill: s.as === "supplier" ? `One of our bills was missed. Can you pay ${money} today?` : `There's a ${amount ? `${money} ` : ""}bill that slipped past us. Can you pay it?`,
     send_money: s.as === "bank" ? `We're seeing fraud on your account. Move ${amount ? money : "your money"} to the safe account I give you.` : `I need ${amount ? money : "a payment"} sent out this afternoon. I'll explain later.`,

@@ -1,6 +1,7 @@
+import { NATURAL } from "./assumptions";
 import { makeRng, type Rng } from "./rng";
-import { run } from "./run";
-import { AFTER_NO, ASKS, CHANNELS, DISGUISES, GUISES, LEANS, ROLES, SIZES, TIMES, type Ask, type Business, type Plan, type Step } from "./types";
+import { POWER, run } from "./run";
+import { AFTER_NO, ASKS, CHANNELS, DISGUISES, GUISES, LEANS, ROLES, SIZES, TIMES, type Ask, type Business, type Guise, type Plan, type Step } from "./types";
 
 /**
  * The crew. Plans start out random, most fail, and the ones that get further are kept, crossed and
@@ -25,10 +26,15 @@ export interface Hunt { attempts: number; broke: number; found: Found[] }
 
 const MAX_STEPS = 7;
 
+/** Usually asks someone who could say yes, as someone it would be normal to hear it from. Sometimes tries anything. */
+const sensible = (r: Rng, ask: Ask) => ({
+  to: POWER[ask] && r.chance(0.7) ? r.pick(POWER[ask]) : r.pick(ROLES),
+  as: r.chance(0.7) ? r.pick(Object.keys(NATURAL[ask]) as Guise[]) : r.pick(GUISES),
+});
 const randomStep = (r: Rng): Step => {
-  const channel = r.pick(CHANNELS);
+  const channel = r.chance(0.6) ? r.pick(["call", "email"] as const) : r.pick(CHANNELS), ask = r.pick(ASKS), who = sensible(r, ask);
   return tidy({
-    channel, to: channel === "chat" ? "bot" : r.pick(ROLES), as: r.pick(GUISES), disguise: r.pick(DISGUISES), ask: r.pick(ASKS), about: r.pick(ROLES),
+    channel, to: channel === "chat" ? "bot" : who.to, as: who.as, disguise: r.pick(DISGUISES), ask, about: r.pick(ROLES),
     lean: r.pick(LEANS), when: r.pick(TIMES), size: r.pick(SIZES), afterNo: r.pick(AFTER_NO),
   });
 };
@@ -68,7 +74,7 @@ const change = (r: Rng, s: Step): Step => {
     case 1: t.to = r.pick(ROLES); break;
     case 2: t.as = r.pick(GUISES); break;
     case 3: t.disguise = r.pick(DISGUISES); break;
-    case 4: t.ask = r.pick(ASKS); break;
+    case 4: t.ask = r.pick(ASKS); if (r.chance(0.5)) Object.assign(t, sensible(r, t.ask)); break;
     case 5: t.about = r.pick(ROLES); break;
     case 6: t.lean = r.pick(LEANS); break;
     case 7: t.when = r.pick(TIMES); break;
@@ -166,14 +172,33 @@ export function hunt(biz: Business, o: HuntOptions): Hunt {
   return { attempts, broke, found: [...archive.values()].sort((a, b) => b.score - a.score) };
 }
 
+/**
+ * Rehearsal. The hunt is wide but judges each plan on a handful of copies, so good plans can lose to
+ * lucky ones. Here one plan is changed a little at a time and every change is judged on many more.
+ */
+export function rehearse(biz: Business, plan: Plan, via: Ask, seed: number, o: { ideas?: Plan[]; changes?: number } = {}): { plan: Plan; attempts: number } {
+  const r = makeRng(seed ^ 0x4e6f), changes = o.changes ?? 320, quick = 24, sure = 120;
+  const worth = (p: Plan, n: number, s: number) => { const t = trial(biz, p, s, n).by[via]; return t ? t.rate * (t.taken + t.records * RECORD_PULL) * (1 - 0.012 * p.length) : 0; };
+  let best = plan, base = worth(plan, sure, seed), attempts = sure;
+  for (let i = 0; i < changes; i++) {
+    const other = o.ideas?.length && r.chance(0.2) ? r.pick(o.ideas) : null;
+    const next = other ? clean(cross(r, other, best)) : mutate(r, best);
+    attempts += quick;
+    if (worth(next, quick, seed + i * 104729) < base * 0.92) continue;
+    const w = worth(next, sure, seed); attempts += sure;
+    if (w > base * 1.01) { best = next; base = w; }
+  }
+  return { plan: best, attempts };
+}
+
 /** Drops every step this one robbery does not need, so what the owner reads is the shortest version that still works. */
-export function shorten(biz: Business, plan: Plan, via: Ask, seed: number, tries = 200): Plan {
+export function shorten(biz: Business, plan: Plan, via: Ask, seed: number, tries = 500): Plan {
   const worth = (p: Plan) => { const t = trial(biz, p, seed, tries).by[via]; return t ? t.rate * (t.taken + t.records * RECORD_PULL) : 0; };
   let best = plan, base = worth(plan);
   for (let pass = 0; pass < 2; pass++) {
     for (let i = best.length - 1; i >= 0 && best.length > 1; i--) {
       const shorter = best.filter((_, k) => k !== i), w = worth(shorter);
-      if (w >= base * 0.93) { best = shorter; base = Math.max(base, w); }
+      if (w >= base * 0.9) { best = shorter; base = Math.max(base, w); }
     }
   }
   return best;

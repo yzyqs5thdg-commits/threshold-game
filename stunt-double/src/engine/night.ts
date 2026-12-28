@@ -1,5 +1,5 @@
 import { CONTROLS, UNKNOWNS, control, withControls } from "./controls";
-import { hunt, shorten, trial, type Found, type Hunt } from "./hunt";
+import { hunt, rehearse, shorten, trial, type Found, type Hunt } from "./hunt";
 import { hash } from "./rng";
 import { run } from "./run";
 import { pack, trickId, type Trick } from "./share";
@@ -82,13 +82,20 @@ const weight = (r: { rate: number; taken: number; records: number }) => r.rate *
 
 /** Gives the crew a fresh, shorter go at a changed business, starting from what already worked. */
 function adapt(biz: Business, via: Ask, seeds: Plan[], seed: number): { rate: number; plan?: Plan; attempts: number; taken: number; records: number } {
-  const h = hunt(biz, { seed, crowd: 80, rounds: 28, tries: 5, seeds });
+  const h = hunt(biz, { seed, crowd: 80, rounds: 22, tries: 5, seeds });
   let best = { rate: 0, taken: 0, records: 0 } as { rate: number; plan?: Plan; taken: number; records: number };
-  for (const f of h.found.filter((x) => x.via === via).slice(0, 5)) {
-    const t = trial(biz, f.plan, seed ^ 0x5bd1e995, 150).by[via];
+  let attempts = h.attempts;
+  const mine = h.found.filter((x) => x.via === via).slice(0, 10);
+  for (const f of mine) {
+    const t = trial(biz, f.plan, seed ^ 0x5bd1e995, 150).by[via]; attempts += 150;
     if (t && t.rate > best.rate) best = { rate: t.rate, plan: f.plan, taken: t.taken, records: t.records };
   }
-  return { ...best, attempts: h.attempts };
+  if (best.plan) {
+    const p = rehearse(biz, best.plan, via, seed, { ideas: [...mine.map((f) => f.plan), ...seeds], changes: 260 }); attempts += p.attempts;
+    const t = trial(biz, p.plan, seed ^ 0x5bd1e995, 300).by[via];
+    if (t) best = { rate: t.rate, plan: p.plan, taken: t.taken, records: t.records };
+  }
+  return { ...best, attempts };
 }
 
 /** Runs a whole night. Written as a generator so a page or a server can show progress and stop partway. */
@@ -127,7 +134,9 @@ export function* night(biz: Business, o: { seed?: number; tricks?: Trick[] } = {
   const kinds = picked.best;
   attempts += picked.attempts;
   for (const [i, k] of kinds.entries()) {
-    const plan = shorten(biz, k.plan, k.via, seed ^ 0x9e37);
+    const sharp = rehearse(biz, k.plan, k.via, seed ^ 0x33aa, { ideas: all.filter((f) => f.via === k.via).slice(0, 12).map((f) => f.plan), changes: 420 });
+    attempts += sharp.attempts;
+    const plan = shorten(biz, sharp.plan, k.via, seed ^ 0x9e37);
     const t = trial(biz, plan, seed ^ 0x51f15e, MEASURE).by[k.via];
     attempts += MEASURE;
     if (t && t.rate >= FLOOR) {
@@ -143,6 +152,7 @@ export function* night(biz: Business, o: { seed?: number; tricks?: Trick[] } = {
   const usable = CONTROLS.filter((c) => c.off(biz.rules, biz));
   // The crew brings every other way it found of taking the same thing, not only the one that was blocked.
   const ideas = (via: Ask) => all.filter((f) => f.via === via).sort((a, b) => b.score - a.score).slice(0, 16).map((f) => f.plan);
+  const roundTrips: Plan[] = [];
   for (const [i, r] of robberies.entries()) {
     const promising = usable
       .map((c) => ({ c, same: trial(withControls(biz, [c.id]), r.plan, seed ^ 0x77, 160).by[r.via]?.rate ?? 0 }))
@@ -150,9 +160,19 @@ export function* night(biz: Business, o: { seed?: number; tricks?: Trick[] } = {
       .sort((a, b) => a.same - b.same || a.c.minutes(biz) - b.c.minutes(biz)).slice(0, 4);
     attempts += usable.length * 160;
     for (const { c, same } of promising) {
-      const a = adapt(withControls(biz, [c.id]), r.via, [r.plan, ...ideas(r.via)], seed + hash(c.id + r.via));
+      const fixed = withControls(biz, [c.id]), from = [r.plan, ...ideas(r.via), ...roundTrips];
+      const judge = (rate: number): FixTest["verdict"] => (rate <= HELD ? "held" : rate < Math.max(0.2, r.rate * 0.6) ? "leaks" : "beaten");
+      // Telling someone a fix is safe when it is not would be the worst mistake here, so a fix that
+      // looks good gets a second and third crew before we say so.
+      let a = adapt(fixed, r.via, from, seed + hash(c.id + r.via));
       attempts += a.attempts;
-      const verdict = a.rate <= HELD ? "held" : a.rate < Math.max(0.2, r.rate * 0.6) ? "leaks" : "beaten";
+      for (let again = 1; again < 2 && judge(a.rate) !== "beaten"; again++) {
+        const b = adapt(fixed, r.via, a.plan ? [a.plan, ...from] : from, seed + hash(c.id + r.via) + again * 7001);
+        attempts += b.attempts;
+        if (b.rate > a.rate) a = b;
+      }
+      const verdict = judge(a.rate);
+      if (verdict === "beaten" && a.plan) roundTrips.push(a.plan);
       r.fixes.push({ control: c.id, same, adapted: Math.max(a.rate, same), verdict: same > HELD && verdict === "held" ? "leaks" : verdict, wayRound: verdict === "beaten" && a.plan ? shorten(withControls(biz, [c.id]), a.plan, r.via, seed ^ 0x9e37) : undefined, minutes: Math.round(c.minutes(biz)) });
     }
     const order = { held: 0, leaks: 1, beaten: 2 };
@@ -166,7 +186,7 @@ export function* night(biz: Business, o: { seed?: number; tricks?: Trick[] } = {
   let left = robberies.map((r) => ({ via: r.via, plan: r.plan, rate: r.rate, taken: r.taken, records: r.records }));
   const start = left.reduce((s, r) => s + weight(r), 0);
   let planAttempts = 0;
-  while (chosen.length < 5 && left.reduce((s, r) => s + weight(r), 0) > start * 0.05) {
+  while (chosen.length < 6 && left.reduce((s, r) => s + weight(r), 0) > start * 0.05) {
     const now = withControls(biz, chosen);
     let best: { id: string; score: number } | null = null;
     const before = left.reduce((s, r) => s + weight(r), 0);
@@ -186,7 +206,7 @@ export function* night(biz: Business, o: { seed?: number; tricks?: Trick[] } = {
       const t = trial(withControls(biz, chosen), f.plan, seed ^ 0x3c3c, 200).by[f.via];
       return t && t.rate >= FLOOR ? [{ via: f.via, plan: f.plan, rate: t.rate, taken: t.taken, records: t.records }] : [];
     });
-    yield { stage: "plan", done: chosen.length / 5, attempts: attempts + planAttempts, broke };
+    yield { stage: "plan", done: chosen.length / 6, attempts: attempts + planAttempts, broke };
   }
   attempts += planAttempts;
 
@@ -200,6 +220,13 @@ export function* night(biz: Business, o: { seed?: number; tricks?: Trick[] } = {
 export function runNight(biz: Business, o: { seed?: number; tricks?: Trick[]; onProgress?: (p: Progress) => void } = {}): NightReport {
   const g = night(biz, o);
   for (;;) { const s = g.next(); if (s.done) return s.value; o.onProgress?.(s.value); }
+}
+
+/** Plays a plan against a business with some fixes already in place, to show how the crew got round them. */
+export function replayWith(biz: Business, controls: string[], plan: Plan, via: Ask, seed: number) {
+  const b = withControls(biz, controls), t = trial(b, plan, seed ^ 0x51f15e, 160).by[via];
+  const r = t && replayOf(b, plan, via, t.taken, seed);
+  return r ? { ...r, via } : null;
 }
 
 /** Finds a run that worked and took a typical amount, then plays it again with every step written down. */

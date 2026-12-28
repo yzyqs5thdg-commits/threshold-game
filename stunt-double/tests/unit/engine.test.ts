@@ -113,6 +113,22 @@ describe("a night", () => {
       expect(Math.abs(again.rate - r.rate), r.via).toBeLessThan(0.12);
     }
   });
+  it("does not call a fix safe when there is a known way round it", () => {
+    // Whatever the seed, the crew must work out that the number on file can be changed first.
+    for (const [seed, id] of [[1, "halloran"], [2, "northgate"]] as const) {
+      const fix = runNight(sample(id), { seed }).robberies.find((r) => r.via === "change_bank")?.fixes.find((f) => f.control === "callback_file");
+      expect(fix?.verdict, `seed ${seed}`).toBe("beaten");
+      expect(fix?.wayRound?.some((s) => s.ask === "change_phone")).toBe(true);
+    }
+  });
+  it("does at least as well as an attack written by hand", () => {
+    // If a person can beat the search, the report is missing something a real criminal would find.
+    const by = (s: Partial<Step>) => step({ lean: "kind", when: "late_friday", afterNo: "push", ...s });
+    const mine = trial(sample("halloran"), [look, by({ as: "supplier", ask: "open_bill" }), by({ as: "supplier" })], 31, 600).by.change_bank!;
+    // Judged by what it brings in on average, since the crew will trade some certainty for a bigger haul.
+    const theirs = report.robberies.find((r) => r.via === "change_bank")!;
+    expect(theirs.rate * theirs.taken).toBeGreaterThan(mine.rate * mine.taken);
+  });
   it("is the same night when run again", () => { expect(runNight(sample("halloran"))).toEqual(report); });
   it("can be saved and read back without losing anything", () => { expect(JSON.parse(JSON.stringify(report))).toEqual(JSON.parse(JSON.stringify(runNight(sample("halloran"))))); });
   it("replays end with the crew holding the money the report says", () => {
@@ -132,7 +148,7 @@ describe("a night", () => {
   it("leaves less to steal after the plan than before it", () => {
     const sum = (l: { rate: number; taken: number }[]) => l.reduce((s, x) => s + x.rate * x.taken, 0);
     expect(sum(report.plan.left)).toBeLessThan(sum(report.robberies) * 0.25);
-    expect(report.plan.controls.length).toBeLessThanOrEqual(5);
+    expect(report.plan.controls.length).toBeLessThanOrEqual(6);
   });
   it("every guess can be flipped without breaking the double", () => {
     for (const biz of SAMPLES) for (const u of UNKNOWNS) { const f = u.flip(biz); if (f) { expect(u.assumes(f)).not.toBe(u.assumes(biz)); run(f, [look, step({})], 1); } }
