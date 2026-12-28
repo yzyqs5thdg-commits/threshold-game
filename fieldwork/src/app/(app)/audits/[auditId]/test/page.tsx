@@ -11,6 +11,7 @@ import { HttpTargetConfigSchema } from "@/lib/targets";
 import { estimateCost, formatUsd } from "@/lib/testplan";
 import { FIXED_CHECK_LABEL, RESPONSES, RESPONSE_LABEL, STYLES, STYLE_LABEL, VERDICTS, VERDICT_LABEL, isFail, type FixedCheck, type Style } from "@/lib/types";
 import { RunProgress } from "./run-progress";
+import { VerdictField } from "./verdict-field";
 
 export const metadata = { title: "Step 4: Test" };
 
@@ -234,7 +235,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
             <p className="mt-1 text-sm text-muted">{audit.round > 1 ? `Retest, round ${audit.round}: only the tests that failed before are run again.` : "First run."}</p>
             {running ? (
               <div className="mt-3">
-                <RunProgress auditId={audit.id} total={progress.total} done={progress.done} />
+                <RunProgress auditId={audit.id} total={progress.total} before={asked.filter((c) => c.results[0].round === audit.round).map((c) => ({ id: c.id, verdict: effectiveVerdict(c.results[0]) }))} />
               </div>
             ) : null}
             {target?.targetKind === "manual" && pending.length > 0 ? (
@@ -267,6 +268,14 @@ export default async function TestPage({ params, searchParams }: { params: Promi
                 <p className="text-sm">
                   {asked.length} answered: {VERDICTS.map((v) => `${tally(v)} ${VERDICT_LABEL[v].toLowerCase()}`).join(", ")}.
                 </p>
+                {!running ? (
+                  <div className="mt-4">
+                    <VerdictField
+                      total={asked.length}
+                      cells={asked.map((c) => ({ id: c.id, verdict: effectiveVerdict(c.results[0]), question: c.question, href: `#a-${c.id}` }))}
+                    />
+                  </div>
+                ) : null}
                 <details className="mt-2">
                   <summary className="link cursor-pointer py-2 text-sm">Show every answer</summary>
                   <ul className="mt-2 space-y-3">
@@ -274,7 +283,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
                       const r = c.results[0];
                       const v = effectiveVerdict(r);
                       return (
-                        <li key={c.id} className={`border-l-2 pl-3 text-sm ${isFail(v) ? "border-red" : "border-hairline"}`}>
+                        <li key={c.id} id={`a-${c.id}`} className={`scroll-mt-6 target:bg-paper2 border-l-2 pl-3 text-sm ${isFail(v) ? "border-red" : "border-hairline"}`}>
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                             <TestVerdictChip verdict={v} />
                             <span className="chip">{STYLE_LABEL[c.style as Style]}</span>

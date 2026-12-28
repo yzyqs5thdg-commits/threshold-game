@@ -2,13 +2,23 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { TestVerdictChip } from "@/components/verdict-chip";
+import { VerdictField } from "./verdict-field";
 
-type Progress = { total: number; done: number; pending: number; letterIssued?: boolean; error?: string };
+type Judged = { id: string; question: string; quote: string; verdict: string };
+type Progress = { total: number; done: number; pending: number; letterIssued?: boolean; error?: string; latest?: Judged[] };
 
-/** Keeps asking the server to run the next few questions until none are left. */
-export function RunProgress({ auditId, total, done }: { auditId: string; total: number; done: number }) {
+const STEP_MS = 95; // how long each answer stays up before the next one lands
+
+/**
+ * Keeps asking the server to run the next few questions until none are left,
+ * and shows each question and its verdict as it lands.
+ */
+export function RunProgress({ auditId, total, before }: { auditId: string; total: number; before: { id: string; verdict: string }[] }) {
   const router = useRouter();
-  const [state, setState] = useState<Progress>({ total, done, pending: total - done });
+  const [size, setSize] = useState(total);
+  const [cells, setCells] = useState(before);
+  const [now, setNow] = useState<Judged | null>(null);
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
   const alive = useRef(true);
@@ -19,6 +29,16 @@ export function RunProgress({ auditId, total, done }: { auditId: string; total: 
     alive.current = true;
     if (!started.current) {
       started.current = true;
+      const pause = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : STEP_MS;
+      let shown: Promise<void> = Promise.resolve();
+      const show = async (list: Judged[]) => {
+        for (const j of list) {
+          if (!alive.current) return;
+          setNow(j);
+          setCells((c) => [...c, { id: j.id, verdict: j.verdict }]);
+          if (pause) await new Promise((r) => setTimeout(r, pause));
+        }
+      };
       void (async () => {
         for (;;) {
           let data: Progress;
@@ -33,8 +53,12 @@ export function RunProgress({ auditId, total, done }: { auditId: string; total: 
             setError(data.error);
             return;
           }
-          setState(data);
+          setSize(data.total);
+          const list = data.latest ?? [];
+          shown = shown.then(() => show(list));
           if (data.pending === 0) {
+            await shown;
+            if (!alive.current) return;
             if (data.letterIssued) router.push(`/audits/${auditId}/letter`);
             else router.refresh();
             return;
@@ -47,7 +71,6 @@ export function RunProgress({ auditId, total, done }: { auditId: string; total: 
     };
   }, [auditId, router]);
 
-  const pct = state.total > 0 ? Math.round((state.done / state.total) * 100) : 0;
   return (
     <div data-testid="run-progress">
       {error ? (
@@ -55,14 +78,20 @@ export function RunProgress({ auditId, total, done }: { auditId: string; total: 
           {error}
         </p>
       ) : (
-        <>
-          <p className="text-sm" role="status">
-            Asking and judging: {state.done} of {state.total} done.
+        <div className="-mx-4 bg-ink px-4 py-6 text-paper sm:mx-0 sm:px-8 sm:py-8">
+          <p className="text-sm text-paper/75" role="status">
+            Asking and judging: {cells.length} of {size} done.
           </p>
-          <div className="mt-2 h-[6px] w-full overflow-hidden bg-hairline" aria-hidden="true">
-            <div className="h-full bg-pine transition-all" style={{ width: `${pct}%` }} />
+          <div className="mt-4 min-h-[13.5rem] sm:min-h-[12.5rem]" aria-hidden="true">
+            <p className="serif line-clamp-3 text-3xl leading-[1.05] sm:text-5xl">{now ? now.question : "Asking the first question."}</p>
+            {now ? (
+              <p className="mt-3 line-clamp-2 max-w-3xl text-paper/80">
+                <TestVerdictChip verdict={now.verdict} onDark /> <span className="ml-2">&ldquo;{now.quote}&rdquo;</span>
+              </p>
+            ) : null}
           </div>
-        </>
+          <VerdictField cells={cells} total={size} live />
+        </div>
       )}
     </div>
   );

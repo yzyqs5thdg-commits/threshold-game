@@ -195,6 +195,7 @@ function casesInRound(cases: CaseRow[], round: number): CaseRow[] {
 }
 
 export type RunProgress = { round: number; total: number; done: number; pending: number; needsPerson: boolean };
+export type JudgedCase = { id: string; question: string; quote: string; verdict: string };
 
 export async function runProgress(db: ScopedDb, audit: { id: string; round: number }, targetKind: string | null): Promise<RunProgress> {
   const cases = await loadCases(db, audit.id);
@@ -257,7 +258,7 @@ async function recordAnswer(
 }
 
 /** Asks and judges the next few pending questions. Called repeatedly by the test page. */
-export async function runBatch(db: ScopedDb, who: Who, auditId: string, max = 5, model: ModelClient = getModelClient()): Promise<RunProgress> {
+export async function runBatch(db: ScopedDb, who: Who, auditId: string, max = 5, model: ModelClient = getModelClient()): Promise<RunProgress & { latest?: JudgedCase[] }> {
   const audit = await getAudit(db, auditId);
   if (!audit) throw new Error("Audit not found.");
   const system = await testTarget(db, auditId);
@@ -265,6 +266,7 @@ export async function runBatch(db: ScopedDb, who: Who, auditId: string, max = 5,
     return runProgress(db, audit, system?.targetKind ?? null);
   }
   const target = makeTarget(system.targetKind, system.targetConfig);
+  let latest: JudgedCase[] = [];
   if (target.kind !== "manual") {
     const pending = await pendingCases(db, audit);
     const rules = await confirmedRules(db, auditId);
@@ -273,10 +275,16 @@ export async function runBatch(db: ScopedDb, who: Who, auditId: string, max = 5,
       if (asked.kind === "answer") await recordAnswer(db, who, audit, c, rules, model, asked.text);
       else await recordAnswer(db, who, audit, c, rules, model, null, asked.kind === "error" ? asked.message : "");
     }
+    const ids = pending.slice(0, max).map((c) => c.id);
+    const results = await db.testResult.findMany({ where: { testCaseId: { in: ids }, round: audit.round } });
+    latest = pending.slice(0, max).flatMap((c) => {
+      const r = results.find((x) => x.testCaseId === c.id);
+      return r ? [{ id: c.id, question: c.question, quote: r.answerQuote, verdict: effectiveVerdict(r) }] : [];
+    });
   }
   const progress = await runProgress(db, audit, system.targetKind);
   if (progress.pending === 0) await rebuildFindings(db, who, auditId);
-  return progress;
+  return { ...progress, latest };
 }
 
 /** For the manual target: a person pastes the answer they got. */

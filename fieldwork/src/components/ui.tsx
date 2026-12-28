@@ -3,10 +3,8 @@ import { LEGAL_NOTICE } from "@/lib/legal/data";
 import {
   LETTER_VERDICT_LABEL,
   RATING_LABEL,
-  VERDICT_LABEL,
   type LetterVerdict,
   type Rating,
-  type Verdict,
 } from "@/lib/types";
 
 export function PageTitle({ title, lead, action }: { title: string; lead?: string; action?: React.ReactNode }) {
@@ -43,16 +41,7 @@ export function RatingChip({ rating }: { rating: string }) {
   return <span className={`chip ${RATING_STYLE[rating] ?? ""}`}>{RATING_LABEL[rating as Rating] ?? rating} rating</span>;
 }
 
-const TEST_VERDICT_STYLE: Record<string, string> = {
-  consistent: "chip-good",
-  contradicts: "chip-bad",
-  promise_not_in_rules: "chip-bad",
-  cannot_tell: "chip-warn",
-};
-
-export function TestVerdictChip({ verdict }: { verdict: string }) {
-  return <span className={`chip ${TEST_VERDICT_STYLE[verdict] ?? ""}`}>{VERDICT_LABEL[verdict as Verdict] ?? verdict}</span>;
-}
+export { TestVerdictChip } from "./verdict-chip";
 
 export function ErrorNotice({ message }: { message?: string | null }) {
   if (!message) return null;

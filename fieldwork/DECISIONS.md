@@ -193,6 +193,23 @@ nothing outside that folder was changed. "Project root" in the brief is read as 
 - **"Issue a dated update"** is a second button, for after a finding is dismissed or a
   questionnaire answer changes. It reruns nothing.
 
+## Front page and look
+
+- **There is now a front page at `/`.** The brief did not list one. It was added on request, in
+  place of the redirect to sign-in. Signed-in staff see a link to their workspace.
+- **Everything it shows is a real result.** `src/lib/demo/exhibit.ts` runs the practice-mode
+  audit on the demo bot and the page draws from that: 45 questions, 33 held up, 12 did not.
+  The very large words are a short form of the bot's answer. The exact quote sits beneath.
+- **The glass lens is plain WebGL**, with no added library. It draws less sharply when the
+  graphics chip falls behind, stops when off screen, and falls back to a CSS cut-out when
+  WebGL is missing.
+- **Less motion.** When the visitor's device asks for it, the lens does not drift and the scroll
+  scenes show their finished picture.
+- **The live run shows each question and verdict as it lands**, about a tenth of a second apart,
+  so a practice run takes a few seconds longer than it needs to.
+- **The two reference sites given for the look could not be opened** from where this was built,
+  so the design does not follow either of them.
+
 ## Demo
 
 - **Juniper Bakehouse** content and its chatbot are in `src/lib/demo/juniper.ts`. The chatbot
