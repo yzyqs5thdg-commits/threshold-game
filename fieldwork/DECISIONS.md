@@ -200,15 +200,21 @@ nothing outside that folder was changed. "Project root" in the brief is read as 
 - **Everything it shows is a real result.** `src/lib/demo/exhibit.ts` runs the practice-mode
   audit on the demo bot and the page draws from that: 45 questions, 33 held up, 12 did not.
   The very large words are a short form of the bot's answer. The exact quote sits beneath.
-- **The glass lens is plain WebGL**, with no added library. It draws less sharply when the
-  graphics chip falls behind, stops when off screen, and falls back to a CSS cut-out when
-  WebGL is missing.
-- **Less motion.** When the visitor's device asks for it, the lens does not drift and the scroll
-  scenes show their finished picture.
+- **One drop of glass runs through the whole page** and does a job in each part: it shows the
+  published rule under the bot's words, runs down the 45 questions marking each answer, sets into
+  the wax seal on the letter, and ends as the full stop after the name. Everything around it is
+  kept to two text sizes, paper and ink.
+- **The glass is plain WebGL** in one small canvas (`src/components/front/glass.tsx`), with no added
+  library. Without WebGL the seal and full stop show as plain shapes and the "Show the truth"
+  button still works. It never follows the pointer over a button, link or form field.
+- **Sound is off until the visitor turns it on.** The sounds are made in the browser, with no files.
+- **Less motion.** When the visitor's device asks for it, the glass goes straight to its place and
+  the letter shows open.
 - **The live run shows each question and verdict as it lands**, about a tenth of a second apart,
   so a practice run takes a few seconds longer than it needs to.
-- **The two reference sites given for the look could not be opened** from where this was built,
-  so the design does not follow either of them.
+- **References.** adamperlis.com was used for its approach: one object carried through a quiet page,
+  small text, plenty of space. No code, artwork or wording was taken from it. The two earlier
+  reference sites could not be opened from where this was built.
 
 ## Demo
 

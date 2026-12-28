@@ -5,18 +5,26 @@ test.describe("front page", () => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("chatbot is making promises");
-    await expect(page.getByText("45 questions.")).toBeAttached();
-    await expect(page.getByText("33 answers held up.")).toBeAttached();
-    await expect(page.getByText("12 did not.")).toBeAttached();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Chatbots make promises");
 
     await page.getByRole("button", { name: "Hours" }).click();
-    await expect(page.getByText("We're open every day from 7:00 am to 6:00 pm")).not.toHaveCount(0);
+    await expect(page.getByText("We're open every day from 7:00 am to 6:00 pm").first()).toBeVisible();
     await page.getByRole("button", { name: "Show the truth" }).click();
-    await expect(page.getByText("Closed on Mondays.")).not.toHaveCount(0);
+    await expect(page.getByText("The bakery's own site:")).toBeVisible();
 
+    // Scrolling past the list marks every question, 33 good and 12 bad.
+    const letter = page.getByRole("region", { name: "The letter" });
+    await expect(page.locator("[data-row]")).toHaveCount(45);
+    await letter.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY - window.innerHeight));
+    await expect(page.locator('[data-row][data-done="yes"]')).toHaveCount(45);
+    await expect(page.locator('[data-row][data-bad="yes"]')).toHaveCount(12);
+    await expect(page.getByText("33 held up")).toBeAttached();
+
+    await expect(letter.getByText("Stop and fix")).toBeVisible();
+    await expect(letter.getByText("This is not legal or insurance advice.")).toBeVisible();
     await page.getByRole("button", { name: "Fix the bot and retest" }).click();
-    await expect(page.getByText("All 12 answers now match the published rules.")).toBeVisible();
+    await expect(letter.getByText("Clean", { exact: true })).toBeVisible();
+    await expect(letter.getByText("All 12 answers now match the published rules.")).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -24,7 +32,7 @@ test.describe("front page", () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
     const page = await context.newPage();
     await page.goto("/");
-    await expect(page.locator('[data-ready="true"], [data-plain="true"]').first()).toBeAttached();
+    await expect(page.locator("html[data-glass]")).toBeAttached();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.getByRole("link", { name: "Partner sign in" }).click();
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();

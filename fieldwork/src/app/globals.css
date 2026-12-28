@@ -111,41 +111,32 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 @layer components {
 /* ---------- Front page ---------- */
 
-.mega {
-  font-family: var(--font-serif);
-  font-size: clamp(3.6rem, 17vw, 19rem);
-  line-height: 0.95;
-  letter-spacing: -0.04em;
-}
-.lens-host { position: relative; overflow: hidden; touch-action: pan-y; background: var(--color-ink); }
-.lens-plain { display: none; }
-.lens-host[data-plain] canvas { display: none; }
-.lens-host[data-plain] .lens-plain {
-  display: flex; flex-direction: column; justify-content: center; position: absolute; inset: 0; padding: 0 2.8vw;
-  font-family: var(--font-serif); font-size: min(15vw, 24vh); line-height: 0.88; letter-spacing: -0.035em;
-}
-.lens-host[data-plain] .lens-plain-top { clip-path: circle(22vmin at var(--lx, 40%) var(--ly, 55%)); }
-.lens-host[data-plain] .lens-plain-top.is-open { clip-path: none; }
+.rise { animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 
-.slip {
-  position: absolute; left: 0; top: 0; padding: 18px 20px; background: #fff; color: var(--color-ink);
-  box-shadow: 0 1px 0 var(--color-hairline), 0 22px 40px -26px rgba(21, 32, 28, 0.5);
-  font-family: var(--font-serif); font-size: 23px; line-height: 1.14; letter-spacing: -0.01em;
-  backface-visibility: visible; will-change: transform; overflow: hidden;
-  transition: background-color 0.25s, color 0.25s;
-}
-.slip-a { position: absolute; inset: 18px 20px; opacity: 0; transition: opacity 0.35s; }
-.slip-q { transition: opacity 0.35s; }
-.slip[data-judged="yes"] { background: #cfe3db; }
-.slip[data-judged="yes"][data-bad="yes"] { background: var(--color-red); color: #fff; }
-.slip[data-open="yes"] .slip-a { opacity: 1; }
-.slip[data-open="yes"][data-bad="yes"] .slip-q { opacity: 0; }
+.read-row { padding-block: 11px; }
+.read-q { color: var(--color-ink); transition: color 0.4s; }
+.read-a { opacity: 0; translate: -14px 0; color: var(--color-muted); transition: opacity 0.35s, translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.read-row[data-done="yes"] .read-q { color: var(--color-muted); }
+.read-row[data-done="yes"] .read-a { opacity: 1; translate: 0 0; }
+.read-row[data-done="yes"][data-bad="yes"] .read-q { color: var(--color-ink); }
+.read-row[data-bad="yes"] .read-a { color: var(--color-red); }
+
+.step { transition: opacity 0.4s; }
+.step[data-here="no"] { opacity: 0.35; }
+
+/* The glass draws the seal and the full stop. Without WebGL these plain shapes show instead. */
+[data-glass="on"] .seal-plain { background: transparent !important; }
 
 .fold { transform-origin: top; transform-style: preserve-3d; margin-top: -1px; }
 .fold-a { transform: rotateX(var(--fold-a, 0deg)); }
 .fold-b { transform: rotateX(var(--fold-b, 0deg)); }
-.fold-face { position: relative; height: 172px; backface-visibility: visible; }
+.fold-face { position: relative; height: 190px; backface-visibility: visible; }
 .fold-shade { position: absolute; inset: 0; background: var(--color-ink); pointer-events: none; }
+
+.verdict-field { overflow: clip; overflow-clip-margin: 4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; }
+.verdict-cell { position: relative; aspect-ratio: 1; transition: transform 0.2s; }
+.verdict-cell.is-in { animation: land 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+.verdict-cell:has(a):hover { transform: scale(1.25); z-index: 1; }
 
 .verdict-field { overflow: clip; overflow-clip-margin: 4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; }
 .verdict-cell { position: relative; aspect-ratio: 1; transition: transform 0.2s; }
@@ -163,10 +154,14 @@ a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scene { height: 100svh; }
+  .rise { animation: none; }
+  .read-a, .step { transition: none; }
   .verdict-cell, .verdict-cell.is-in { animation: none; transition: none; }
-  .sweep::before, .slip, .slip-a, .slip-q { transition: none; }
 }
+}
+
+@keyframes rise {
+  from { translate: 0 0.35em; opacity: 0; }
 }
 
 @keyframes land {

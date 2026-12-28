@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Closing } from "@/components/front/closing";
-import { Hero } from "@/components/front/hero";
-import { Sorting } from "@/components/front/sorting";
-import { VerdictScene } from "@/components/front/verdict";
+import { Glass } from "@/components/front/glass";
+import { Opening } from "@/components/front/opening";
+import { Reading } from "@/components/front/reading";
+import { SealedLetter } from "@/components/front/sealed-letter";
 import { buildExhibit, EXHIBIT_FINDINGS, STATEMENTS } from "@/lib/demo/exhibit";
 import { JUNIPER } from "@/lib/demo/juniper";
 import { getCtx } from "@/lib/session";
@@ -11,51 +11,56 @@ import { getCtx } from "@/lib/session";
 export const metadata: Metadata = { title: { absolute: "Fieldwork: AI audits for small businesses" } };
 
 const STEPS = [
-  { title: "Get permission", text: "Record who agreed and when. Until then Fieldwork reads public pages and nothing else." },
-  { title: "Read the rules", text: "It collects prices, refunds, hours and promises from the client's site, each with the exact quote. You confirm them." },
-  { title: "Find the AI", text: "It spots chat widgets on the site. You confirm what is in use and what is in scope." },
-  { title: "Ask, and keep asking", text: "Plain questions, edge cases and pushy customers. Every answer is judged against a rule and quoted." },
+  { title: "Get permission.", text: "Record who agreed and when. Until then Fieldwork reads public pages and nothing else." },
+  { title: "Read the rules.", text: "It collects prices, refunds, hours and promises from the client's site, each with the exact quote. You confirm them." },
+  { title: "Find the AI.", text: "It spots chat widgets on the site. You confirm what is in use and what is in scope." },
+  { title: "Ask, and keep asking.", text: "Every answer is judged against a published rule and quoted word for word. Then the letter writes itself up on one page." },
 ];
 
 export default async function Home() {
   const [ctx, exhibit] = await Promise.all([getCtx(), buildExhibit()]);
   return (
-    <main className="overflow-x-clip bg-ink">
-      <Hero statements={STATEMENTS} signedIn={ctx !== null} />
-      <Sorting cases={exhibit.cases} findings={EXHIBIT_FINDINGS} />
-      <VerdictScene
-        findings={EXHIBIT_FINDINGS}
-        questions={exhibit.cases.length}
-        failed={exhibit.failed}
-        rules={exhibit.rules}
-        partner="Northgate IT"
-        client={JUNIPER.name}
-      />
-      <section className="bg-ink pt-[12vh] text-paper">
-        <h2 className="max-w-[16ch] px-4 text-[clamp(2.4rem,6.4vw,6rem)] leading-[0.95] sm:px-[2.8vw]">Four steps. Under an hour. One page at the end.</h2>
-        <ol className="mt-[9vh]">
+    <main className="overflow-x-clip bg-paper">
+      <Glass />
+      <Opening statements={STATEMENTS} signedIn={ctx !== null} />
+      <Reading cases={exhibit.cases} />
+      <SealedLetter findings={EXHIBIT_FINDINGS} questions={exhibit.cases.length} failed={exhibit.failed} rules={exhibit.rules} partner="Northgate IT" client={JUNIPER.name} />
+      <section data-scene="rest" className="px-4 py-[22svh] text-[15px] sm:px-8">
+        <h2 className="mx-auto max-w-md text-center font-sans! text-[15px] tracking-normal!" style={{ fontWeight: 400, lineHeight: 1.5 }}>
+          You can do this for every client. <span className="text-muted">Four steps, in plain words.</span>
+        </h2>
+        <ol className="mx-auto mt-[16svh] max-w-xl">
           {STEPS.map((s) => (
-            <li key={s.title} className="sweep group border-t border-paper/25 px-4 py-6 sm:px-[2.8vw] sm:py-8">
-              <div className="relative grid gap-x-10 gap-y-2 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:items-end">
-                <h3 className="text-[clamp(2.2rem,7vw,7rem)] leading-[0.9]">{s.title}</h3>
-                <p className="max-w-md text-paper/75 transition-colors group-hover:text-ink">{s.text}</p>
-              </div>
+            <li key={s.title} className="step grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-6 py-[7svh]">
+              <span data-rest="" className="size-11" />
+              <p className="text-2xl leading-snug">
+                <span className="serif text-[1.9rem]">{s.title}</span>
+                <span className="mt-2 block text-[15px] leading-[1.55] text-muted">{s.text}</span>
+              </p>
             </li>
           ))}
         </ol>
-        <div className="flex flex-wrap items-center gap-3 border-t border-paper/25 px-4 py-12 sm:px-[2.8vw]">
-          <Link href={ctx ? "/clients" : "/sign-in"} className="inline-flex min-h-14 items-center rounded-[3px] bg-mint px-7 text-lg font-medium text-ink no-underline hover:bg-paper">
-            {ctx ? "Open your workspace" : "Sign in and run an audit"}
-          </Link>
-          <Link href="/demo/juniper" className="inline-flex min-h-14 items-center rounded-[3px] border border-paper/50 px-7 text-lg no-underline hover:bg-paper hover:text-ink">
-            Talk to the bakery&apos;s bot
-          </Link>
-        </div>
       </section>
-      <Closing />
-      <p className="bg-ink px-4 py-5 text-sm text-paper/70 sm:px-[2.8vw]">
-        Juniper Bakehouse and Northgate IT are made up for the demo. Fieldwork does not give legal or insurance advice.
-      </p>
+      <section data-scene="stop" className="flex min-h-svh flex-col justify-between px-4 pb-6 pt-[18svh] text-[15px] sm:px-8">
+        <div className="text-center">
+          <p className="mx-auto max-w-md text-muted">
+            <span className="text-ink">Find out what your clients&apos; chatbots are saying.</span> Before their customers do.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+            <Link href={ctx ? "/clients" : "/sign-in"} className="inline-flex min-h-11 items-center rounded-full bg-ink px-6 text-paper no-underline hover:bg-pine">
+              {ctx ? "Open your workspace" : "Sign in and run an audit"}
+            </Link>
+            <Link href="/demo/juniper" className="inline-flex min-h-11 items-center text-muted no-underline hover:text-ink">
+              Talk to the bakery&apos;s bot
+            </Link>
+          </div>
+        </div>
+        <p className="serif text-center text-[19.5vw] leading-none tracking-[-0.045em]" style={{ whiteSpace: "nowrap" }} aria-label="Fieldwork">
+          <span data-glass="">Fieldwork</span>
+          <span data-stop="" className="seal-plain ml-[0.03em] inline-block size-[0.17em] rounded-full bg-ink" />
+        </p>
+        <p className="text-center text-[13px] text-muted">Juniper Bakehouse and Northgate IT are made up for the demo. Fieldwork does not give legal or insurance advice.</p>
+      </section>
     </main>
   );
 }
