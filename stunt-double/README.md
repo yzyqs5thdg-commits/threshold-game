@@ -67,4 +67,4 @@ npm run e2e     # full flows in a browser, on a production build (run "npx playw
 
 ## A copy that needs no server
 
-`npm run hosted` writes `dist/hosted`: the front page and the builder as static files. Nights run in the visitor's browser and nothing is sent anywhere. It has no accounts, nightly runs, shared tricks or website reader.
+`npm run hosted` writes `dist/hosted/index.html`: the front page and the builder as one file you can double-click or host anywhere. Nights run in the visitor's browser and nothing is sent anywhere. It has no accounts, nightly runs, shared tricks or website reader.
