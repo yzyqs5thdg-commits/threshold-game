@@ -22,6 +22,7 @@ model Partner {
   clients  Client[]
   audits   Audit[]
   logs     AuditLog[]
+  jobs     Job[]
 }
 
 model User {
@@ -237,6 +238,35 @@ model Letter {
   issuedBy  String?
 
   @@index([partnerId])
+  @@index([auditId])
+}
+
+// A unit of background work, so a long test run does not block a web request
+// and can be watched, resumed after a restart, and stopped partway through.
+model Job {
+  id        String   @id @default(cuid())
+  partnerId String
+  partner   Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  auditId   String?
+  kind      String // test_run
+  round     Int      @default(0)
+  status    String   @default("queued") // queued | running | done | failed | canceled
+  total     Int      @default(0)
+  done      Int      @default(0)
+  // Set by a person pressing stop. The worker checks it between batches and winds down cleanly.
+  cancelRequested Boolean @default(false)
+  attempts  Int      @default(0)
+  error     String?
+  detail    String   @default("{}")
+  // Updated each batch while running. A job whose heartbeat is stale was dropped by a dead worker.
+  heartbeatAt DateTime?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime @default(now())
+  createdBy   String?
+
+  @@index([partnerId])
+  @@index([status])
   @@index([auditId])
 }
 
