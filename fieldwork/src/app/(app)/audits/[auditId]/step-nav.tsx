@@ -38,18 +38,3 @@ export function StepNav({ steps }: { steps: Step[] }) {
     </nav>
   );
 }
-
-/** The way on, at the foot of a finished step, so nobody has to work out where to go. */
-export function NextStep({ steps }: { steps: Step[] }) {
-  const pathname = usePathname();
-  const at = steps.findIndex((s) => pathname === s.href || pathname.startsWith(`${s.href}/`));
-  const next = steps[at + 1];
-  if (at < 0 || !next || !steps[at].done) return null;
-  return (
-    <p className="no-print mt-16 border-t border-ink pt-6">
-      <Link href={next.href} className="btn btn-primary min-h-12 px-7 text-base">
-        Next: {next.label.replace(/^\d\. /, "")}
-      </Link>
-    </p>
-  );
-}
