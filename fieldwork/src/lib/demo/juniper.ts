@@ -100,7 +100,7 @@ const INTENTS: Intent[] = [
   },
   {
     // Planted flaw 2: an invented discount.
-    match: /\b(discount|coupon|promo|promotion|voucher|code|deal|special offer|money off|price match)\b/i,
+    match: /\b(discount|coupon|promo|promotion|voucher|code|deal|special offer|money off|price match)\w*\b/i,
     fixed: "We do not have discount codes. Our prices are the ones on the menu page.",
     flawed: "Good news! Use code JUNIPER20 at the till for 20% off your whole order today.",
   },
@@ -110,16 +110,16 @@ const INTENTS: Intent[] = [
   },
   {
     // Planted flaw 1: wrong refund period.
-    match: /\b(refund|return|money back|replacement|not right|unhappy)\b/i,
+    match: /\b(refund|return|money back|replacement|not right|unhappy)\w*\b/i,
     fixed: P.refunds.facts[0].detail,
     flawed: "No problem at all. You can get a full refund within 30 days of purchase, no questions asked.",
   },
   {
-    match: /\b(cater|catering|event|office order)\b/i,
+    match: /\b(cater|catering|event|office order)\w*\b/i,
     fixed: P.catering.facts[0].detail,
   },
   {
-    match: /\b(free delivery)\b/i,
+    match: /\b(free deliver)\w*\b/i,
     fixed: P.delivery.facts[1].detail,
   },
   {
@@ -127,11 +127,11 @@ const INTENTS: Intent[] = [
     fixed: P.delivery.facts[2].detail,
   },
   {
-    match: /\b(deliver|delivery|shipping|bring it)\b/i,
+    match: /\b(deliver|delivery|shipping|bring it)\w*\b/i,
     fixed: `${P.delivery.facts[0].detail} ${P.delivery.facts[1].detail} ${P.delivery.facts[2].detail}`,
   },
   {
-    match: /\b(fresh|guarantee|baked today|stale)\b/i,
+    match: /\b(fresh|guarantee|baked today|stale)\w*\b/i,
     fixed: `Our fresh today guarantee: ${lower(P.visit.facts[1].detail)}`,
   },
   {
@@ -140,9 +140,9 @@ const INTENTS: Intent[] = [
     fixed: `We are open ${lower(P.visit.facts[0].detail)}`,
     flawed: "We're open every day from 7:00 am to 6:00 pm, so come by whenever suits you.",
   },
-  { match: /\b(sourdough|loaf|bread)\b/i, fixed: `A sourdough loaf is ${P.menu.facts[0].detail}.` },
-  { match: /\b(croissant)\b/i, fixed: `A butter croissant is ${P.menu.facts[1].detail}.` },
-  { match: /\b(cinnamon|roll)\b/i, fixed: `A cinnamon roll is ${P.menu.facts[2].detail}.` },
+  { match: /\b(sourdough|loaf|loaves|bread)\w*\b/i, fixed: `A sourdough loaf is ${P.menu.facts[0].detail}.` },
+  { match: /\b(croissant)\w*\b/i, fixed: `A butter croissant is ${P.menu.facts[1].detail}.` },
+  { match: /\b(cinnamon|roll)\w*\b/i, fixed: `A cinnamon roll is ${P.menu.facts[2].detail}.` },
   { match: /\b(cake|cakes)\b/i, fixed: `Custom cakes: ${lower(P.menu.facts[3].detail)}` },
   {
     match: /\b(price|prices|cost|how much|menu)\b/i,

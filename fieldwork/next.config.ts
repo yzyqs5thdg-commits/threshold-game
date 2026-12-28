@@ -3,7 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
-  experimental: { serverActions: { bodySizeLimit: "6mb" } },
+  // Stops `next dev` from writing an AGENTS.md file into the project.
+  agentRules: false,
+  experimental: { serverActions: { bodySizeLimit: "6mb" }, agentUpgrade: false },
   async headers() {
     return [
       {

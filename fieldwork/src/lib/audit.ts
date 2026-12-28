@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { CHECK_CONTROLS } from "@/config/checks";
-import { crawlSite } from "./crawl/crawler";
+import { crawlSite, type CrawlResult } from "./crawl/crawler";
 import type { ScopedDb } from "./db";
 import { extractRulesFromPages } from "./extract";
 import {
@@ -56,9 +56,15 @@ export function questionnaireControls(legal: LegalData | null, scope: ScopeDecis
 
 /* ---------- Step 2: read the rules ---------- */
 
-export async function runCrawl(db: ScopedDb, who: Who, audit: AuditWithClient, model: ModelClient = getModelClient()) {
+export async function runCrawl(
+  db: ScopedDb,
+  who: Who,
+  audit: AuditWithClient,
+  deps: { model?: ModelClient; crawl?: (startUrl: string) => Promise<CrawlResult> } = {},
+) {
   if (audit.planBuiltAt) throw new Error("The site cannot be read again once the test plan exists.");
-  const crawl = await crawlSite(audit.client.website);
+  const model = deps.model ?? getModelClient();
+  const crawl = await (deps.crawl ?? crawlSite)(audit.client.website);
   const report = await extractRulesFromPages(model, crawl.pages);
 
   await db.rule.deleteMany({ where: { auditId: audit.id } });
@@ -595,3 +601,23 @@ export async function startRetest(db: ScopedDb, who: Who, audit: AuditWithClient
 }
 
 export type VerdictOrNone = LetterVerdict | "none";
+
+/**
+ * After a retest finishes, the dated update is issued without another click,
+ * as long as nothing is waiting on a person.
+ */
+export async function maybeIssueRetestUpdate(
+  db: ScopedDb,
+  who: Who,
+  auditId: string,
+  partner: { name: string; logoDataUrl: string | null; accentColor: string },
+): Promise<boolean> {
+  const audit = await getAudit(db, auditId);
+  if (!audit || audit.round < 2) return false;
+  const already = await db.letter.findFirst({ where: { auditId, round: audit.round } });
+  if (already) return false;
+  const check = await canIssueLetter(db, audit);
+  if (!check.ok) return false;
+  await issueLetter(db, who, audit, partner);
+  return true;
+}

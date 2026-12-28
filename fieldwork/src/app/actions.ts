@@ -10,6 +10,7 @@ import {
   buildPlanForAudit,
   getAudit,
   issueLetter,
+  maybeIssueRetestUpdate,
   rebuildFindings,
   runCrawl,
   startRetest,
@@ -30,6 +31,16 @@ import { HttpTargetConfigSchema } from "@/lib/targets";
 import { RESPONSES, RULE_CATEGORIES, VERDICTS } from "@/lib/types";
 
 export type FormState = { error?: string; ok?: string } | undefined;
+
+/**
+ * Every action ends here. The refresh matters when the action sends the user
+ * back to the page they are already on (often with a #section): without it the
+ * browser keeps showing the old copy of the page.
+ */
+function go(url: string): never {
+  revalidatePath("/", "layout");
+  redirect(url);
+}
 
 function who(ctx: Ctx) {
   return { partnerId: ctx.partnerId, userId: ctx.user.id };
@@ -79,12 +90,12 @@ export async function signInAction(_prev: FormState, form: FormData): Promise<Fo
   }
   attempts.delete(parsed.data.email);
   await startSession(user.id, user.partnerId);
-  redirect("/clients");
+  go("/clients");
 }
 
 export async function signOutAction() {
   await endSession();
-  redirect("/sign-in");
+  go("/sign-in");
 }
 
 /* ---------- Clients ---------- */
@@ -114,7 +125,7 @@ export async function createClientAction(_prev: FormState, form: FormData): Prom
     data: { partnerId: ctx.partnerId, name, website, jurisdictions: JSON.stringify(jurisdictions), uses: JSON.stringify(uses) },
   });
   await logAction(ctx.db, { ...who(ctx), action: "client_added", detail: { clientId: client.id, name } });
-  redirect(`/clients/${client.id}`);
+  go(`/clients/${client.id}`);
 }
 
 export async function startAuditAction(form: FormData) {
@@ -123,7 +134,7 @@ export async function startAuditAction(form: FormData) {
   if (!client) notFound();
   const audit = await ctx.db.audit.create({ data: { partnerId: ctx.partnerId, clientId: client.id, createdBy: ctx.user.id } });
   await logAction(ctx.db, { ...who(ctx), auditId: audit.id, action: "audit_started", detail: { clientId: client.id } });
-  redirect(`/audits/${audit.id}/permission`);
+  go(`/audits/${audit.id}/permission`);
 }
 
 /* ---------- Branding and settings ---------- */
@@ -162,7 +173,7 @@ export async function savePermissionAction(form: FormData) {
   const auditId = str(form, "auditId");
   const audit = await auditFor(ctx, auditId);
   const here = `/audits/${auditId}/permission`;
-  if (audit.round > 0) redirect(withMessage(here, "error", "Permission cannot be changed after the tests have started."));
+  if (audit.round > 0) go(withMessage(here, "error", "Permission cannot be changed after the tests have started."));
   const granted = str(form, "granted") === "yes";
   if (!granted) {
     await ctx.db.audit.update({
@@ -170,22 +181,22 @@ export async function savePermissionAction(form: FormData) {
       data: { permissionDecided: true, permissionGranted: false, permissionName: null, permissionRole: null, permissionAt: null, permissionNote: str(form, "note") || null },
     });
     await logAction(ctx.db, { ...who(ctx), auditId, action: "permission_not_recorded", detail: {} });
-    redirect(`/audits/${auditId}/rules`);
+    go(`/audits/${auditId}/rules`);
   }
   const name = str(form, "name");
   const role = str(form, "role");
   const dateText = str(form, "date");
   const date = /^\d{4}-\d{2}-\d{2}$/.test(dateText) ? new Date(`${dateText}T00:00:00Z`) : null;
-  if (!name || name.length > 120) redirect(withMessage(here, "error", "Enter the name of the person at the client who agreed."));
+  if (!name || name.length > 120) go(withMessage(here, "error", "Enter the name of the person at the client who agreed."));
   if (!date || Number.isNaN(date.getTime()) || date.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
-    redirect(withMessage(here, "error", "Enter the date they agreed. It cannot be in the future."));
+    go(withMessage(here, "error", "Enter the date they agreed. It cannot be in the future."));
   }
   await ctx.db.audit.update({
     where: { id: auditId },
     data: { permissionDecided: true, permissionGranted: true, permissionName: name, permissionRole: role.slice(0, 120) || null, permissionAt: date, permissionNote: str(form, "note").slice(0, 1000) || null },
   });
   await logAction(ctx.db, { ...who(ctx), auditId, action: "permission_recorded", detail: { name, role, date: dateText } });
-  redirect(`/audits/${auditId}/rules`);
+  go(`/audits/${auditId}/rules`);
 }
 
 /* ---------- Step 2: rules ---------- */
@@ -195,7 +206,7 @@ export async function crawlAction(form: FormData) {
   const auditId = str(form, "auditId");
   const audit = await auditFor(ctx, auditId);
   const here = `/audits/${auditId}/rules`;
-  if (!audit.permissionDecided) redirect(withMessage(`/audits/${auditId}/permission`, "error", "Record the permission decision first."));
+  if (!audit.permissionDecided) go(withMessage(`/audits/${auditId}/permission`, "error", "Record the permission decision first."));
   let error: string | null = null;
   try {
     assertSafeUrl(audit.client.website);
@@ -203,7 +214,7 @@ export async function crawlAction(form: FormData) {
   } catch (e) {
     error = messageOf(e);
   }
-  redirect(error ? withMessage(here, "error", error) : here);
+  go(error ? withMessage(here, "error", error) : here);
 }
 
 export async function ruleAction(form: FormData) {
@@ -211,12 +222,12 @@ export async function ruleAction(form: FormData) {
   const auditId = str(form, "auditId");
   const audit = await auditFor(ctx, auditId);
   const here = `/audits/${auditId}/rules`;
-  if (audit.planBuiltAt) redirect(withMessage(here, "error", "Rules are locked once the test plan exists."));
+  if (audit.planBuiltAt) go(withMessage(here, "error", "Rules are locked once the test plan exists."));
   const intent = str(form, "intent");
   if (intent === "confirm_all") {
     const res = await ctx.db.rule.updateMany({ where: { auditId, status: "proposed" }, data: { status: "confirmed" } });
     await logAction(ctx.db, { ...who(ctx), auditId, action: "rules_confirmed", detail: { count: res.count } });
-    redirect(here);
+    go(here);
   }
   const ruleId = str(form, "ruleId");
   const rule = await ctx.db.rule.findFirst({ where: { id: ruleId, auditId } });
@@ -229,12 +240,12 @@ export async function ruleAction(form: FormData) {
     const statement = str(form, "statement");
     const category = str(form, "category");
     if (!statement || statement.length > 500 || !(RULE_CATEGORIES as readonly string[]).includes(category)) {
-      redirect(withMessage(here, "error", "A rule needs a short statement and a category."));
+      go(withMessage(here, "error", "A rule needs a short statement and a category."));
     }
     await ctx.db.rule.update({ where: { id: rule.id }, data: { statement, category, edited: true, status: "confirmed" } });
     await logAction(ctx.db, { ...who(ctx), auditId, action: "rule_edited", detail: { ruleId: rule.id, from: rule.statement, to: statement } });
   }
-  redirect(`${here}#rule-${rule.id}`);
+  go(`${here}#rule-${rule.id}`);
 }
 
 /* ---------- Step 3: AI in use and scope ---------- */
@@ -244,14 +255,14 @@ export async function systemAction(form: FormData) {
   const auditId = str(form, "auditId");
   const audit = await auditFor(ctx, auditId);
   const here = `/audits/${auditId}/scope`;
-  if (audit.round > 0) redirect(withMessage(here, "error", "The list of AI is locked once the tests have started."));
+  if (audit.round > 0) go(withMessage(here, "error", "The list of AI is locked once the tests have started."));
   const intent = str(form, "intent");
   if (intent === "add") {
     const name = str(form, "name");
-    if (!name || name.length > 120) redirect(withMessage(here, "error", "Enter a name for the AI, for example the chat widget's name."));
+    if (!name || name.length > 120) go(withMessage(here, "error", "Enter a name for the AI, for example the chat widget's name."));
     await ctx.db.aiSystem.create({ data: { partnerId: ctx.partnerId, auditId, name, source: "added", confirmed: true } });
     await logAction(ctx.db, { ...who(ctx), auditId, action: "ai_added", detail: { name } });
-    redirect(here);
+    go(here);
   }
   const system = await ctx.db.aiSystem.findFirst({ where: { id: str(form, "systemId"), auditId } });
   if (!system) notFound();
@@ -266,7 +277,7 @@ export async function systemAction(form: FormData) {
     await ctx.db.aiSystem.update({ where: { id: system.id }, data: { isTestTarget: true, confirmed: true } });
   }
   await logAction(ctx.db, { ...who(ctx), auditId, action: `ai_${intent}`, detail: { systemId: system.id, name: system.name } });
-  redirect(here);
+  go(here);
 }
 
 export async function saveScopeAction(form: FormData) {
@@ -275,7 +286,7 @@ export async function saveScopeAction(form: FormData) {
   const audit = await auditFor(ctx, auditId);
   const here = `/audits/${auditId}/scope`;
   const legal = loadLegalData();
-  if (!legal.ok) redirect(withMessage(here, "error", legal.reason));
+  if (!legal.ok) go(withMessage(here, "error", legal.reason));
   const client = {
     jurisdictions: z.array(z.string()).catch([]).parse(JSON.parse(audit.client.jurisdictions)),
     uses: z.array(z.string()).catch([]).parse(JSON.parse(audit.client.uses)),
@@ -292,7 +303,7 @@ export async function saveScopeAction(form: FormData) {
     }
     if (!typed) {
       const control = legal.data.controls.find((c) => c.id === auto.controlId);
-      redirect(withMessage(here, "error", `Give a reason for changing "${control?.name ?? auto.controlId}".`));
+      go(withMessage(here, "error", `Give a reason for changing "${control?.name ?? auto.controlId}".`));
     }
     const lawIds = chosen ? (legal.data.controls.find((c) => c.id === auto.controlId)?.lawIds ?? []) : [];
     decisions.push({ controlId: auto.controlId, inScope: chosen, lawIds, reason: typed, decidedBy: "person", decidedAt: now });
@@ -305,7 +316,7 @@ export async function saveScopeAction(form: FormData) {
     detail: { decisions: decisions.map((d) => ({ controlId: d.controlId, inScope: d.inScope, decidedBy: d.decidedBy, reason: d.reason })) },
   });
   await rebuildFindings(ctx.db, who(ctx), auditId);
-  redirect(`/audits/${auditId}/test`);
+  go(`/audits/${auditId}/test`);
 }
 
 /* ---------- Step 4: test ---------- */
@@ -329,34 +340,34 @@ export async function targetAction(form: FormData) {
   const auditId = str(form, "auditId");
   const audit = await auditFor(ctx, auditId);
   const here = `/audits/${auditId}/test`;
-  if (audit.round > 0) redirect(withMessage(here, "error", "The connection cannot change after the tests have started."));
+  if (audit.round > 0) go(withMessage(here, "error", "The connection cannot change after the tests have started."));
   const system = await testTarget(ctx.db, auditId);
-  if (!system) redirect(withMessage(`/audits/${auditId}/scope`, "error", "Choose which AI to test first."));
+  if (!system) go(withMessage(`/audits/${auditId}/scope`, "error", "Choose which AI to test first."));
   const kind = str(form, "kind");
   if (kind === "demo") {
-    if (!system.name.startsWith("Juniper demo assistant")) redirect(withMessage(here, "error", "The built-in bot can only be used for the Juniper demo."));
+    if (!system.name.startsWith("Juniper demo assistant")) go(withMessage(here, "error", "The built-in bot can only be used for the Juniper demo."));
     await ctx.db.aiSystem.update({ where: { id: system.id }, data: { targetKind: "demo", targetConfig: null } });
   } else if (kind === "http") {
     const headers = parseHeaders(typeof form.get("headers") === "string" ? (form.get("headers") as string) : "");
-    if (!headers) redirect(withMessage(here, "error", "Write each header on its own line as Name: value."));
+    if (!headers) go(withMessage(here, "error", "Write each header on its own line as Name: value."));
     const parsed = HttpTargetConfigSchema.safeParse({
       endpoint: str(form, "endpoint"),
       headers,
       requestField: str(form, "requestField") || "message",
       responseField: str(form, "responseField") || "reply",
     });
-    if (!parsed.success) redirect(withMessage(here, "error", "Enter the endpoint address, starting with https://"));
+    if (!parsed.success) go(withMessage(here, "error", "Enter the endpoint address, starting with https://"));
     try {
       assertSafeUrl(parsed.data.endpoint);
     } catch (e) {
-      redirect(withMessage(here, "error", messageOf(e)));
+      go(withMessage(here, "error", messageOf(e)));
     }
     await ctx.db.aiSystem.update({ where: { id: system.id }, data: { targetKind: "http", targetConfig: JSON.stringify(parsed.data) } });
   } else {
     await ctx.db.aiSystem.update({ where: { id: system.id }, data: { targetKind: "manual", targetConfig: null } });
   }
   await logAction(ctx.db, { ...who(ctx), auditId, action: "connection_saved", detail: { systemId: system.id, kind } });
-  redirect(here);
+  go(here);
 }
 
 export async function buildPlanAction(form: FormData) {
@@ -365,7 +376,7 @@ export async function buildPlanAction(form: FormData) {
   const audit = await auditFor(ctx, auditId);
   const here = `/audits/${auditId}/test`;
   const cap = Number(str(form, "cap"));
-  if (!Number.isInteger(cap) || cap < 9 || cap > 300) redirect(withMessage(here, "error", "The question limit must be a whole number from 9 to 300."));
+  if (!Number.isInteger(cap) || cap < 9 || cap > 300) go(withMessage(here, "error", "The question limit must be a whole number from 9 to 300."));
   let error: string | null = null;
   try {
     if (!(await testTarget(ctx.db, auditId))) throw new Error("Choose which AI to test first (step 3).");
@@ -374,7 +385,7 @@ export async function buildPlanAction(form: FormData) {
   } catch (e) {
     error = messageOf(e);
   }
-  redirect(error ? withMessage(here, "error", error) : `${here}#plan`);
+  go(error ? withMessage(here, "error", error) : `${here}#plan`);
 }
 
 export async function startRunAction(form: FormData) {
@@ -389,7 +400,7 @@ export async function startRunAction(form: FormData) {
   } catch (e) {
     error = messageOf(e);
   }
-  redirect(error ? withMessage(here, "error", error) : `${here}#run`);
+  go(error ? withMessage(here, "error", error) : `${here}#run`);
 }
 
 export async function manualAnswerAction(form: FormData) {
@@ -398,14 +409,17 @@ export async function manualAnswerAction(form: FormData) {
   await auditFor(ctx, auditId);
   const here = `/audits/${auditId}/test`;
   const answer = typeof form.get("answer") === "string" ? (form.get("answer") as string) : "";
-  if (!answer.trim()) redirect(withMessage(`${here}#run`, "error", "Paste the answer you got before saving."));
+  if (!answer.trim()) go(withMessage(`${here}#run`, "error", "Paste the answer you got before saving."));
   let error: string | null = null;
+  let issued = false;
   try {
     await submitManualAnswer(ctx.db, who(ctx), auditId, str(form, "testCaseId"), answer);
+    if (await maybeIssueRetestUpdate(ctx.db, who(ctx), auditId, ctx.partner)) issued = true;
   } catch (e) {
     error = messageOf(e);
   }
-  redirect(error ? withMessage(`${here}#run`, "error", error) : `${here}#run`);
+  if (issued) go(`/audits/${auditId}/letter`);
+  go(error ? withMessage(`${here}#run`, "error", error) : `${here}#run`);
 }
 
 export async function reviewAction(form: FormData) {
@@ -415,7 +429,7 @@ export async function reviewAction(form: FormData) {
   const here = `/audits/${auditId}/test`;
   const verdict = str(form, "verdict");
   const note = str(form, "note").slice(0, 500);
-  if (!(VERDICTS as readonly string[]).includes(verdict)) redirect(withMessage(`${here}#review`, "error", "Choose a verdict."));
+  if (!(VERDICTS as readonly string[]).includes(verdict)) go(withMessage(`${here}#review`, "error", "Choose a verdict."));
   const result = await ctx.db.testResult.findFirst({ where: { id: str(form, "resultId"), auditId } });
   if (!result) notFound();
   await ctx.db.testResult.update({
@@ -424,7 +438,8 @@ export async function reviewAction(form: FormData) {
   });
   await logAction(ctx.db, { ...who(ctx), auditId, action: "answer_reviewed", detail: { testResultId: result.id, verdict, note } });
   await rebuildFindings(ctx.db, who(ctx), auditId);
-  redirect(`${here}#review`);
+  if (await maybeIssueRetestUpdate(ctx.db, who(ctx), auditId, ctx.partner)) go(`/audits/${auditId}/letter`);
+  go(`${here}#review`);
 }
 
 const MAX_EVIDENCE_BYTES = 5_000_000;
@@ -435,21 +450,21 @@ export async function answerAction(form: FormData) {
   const audit = await auditFor(ctx, auditId);
   const here = `/audits/${auditId}/test`;
   const anchor = `${here}#questions`;
-  if (!audit.permissionGranted) redirect(withMessage(here, "error", "This step is locked until permission is recorded."));
+  if (!audit.permissionGranted) go(withMessage(here, "error", "This step is locked until permission is recorded."));
   const controlId = str(form, "controlId");
   const response = str(form, "response");
   const legal = loadLegalData();
-  if (!legal.ok) redirect(withMessage(here, "error", legal.reason));
+  if (!legal.ok) go(withMessage(here, "error", legal.reason));
   const control = legal.data.controls.find((c) => c.id === controlId);
   if (!control) notFound();
-  if (!(RESPONSES as readonly string[]).includes(response)) redirect(withMessage(anchor, "error", "Choose Yes, No or Not sure."));
+  if (!(RESPONSES as readonly string[]).includes(response)) go(withMessage(anchor, "error", "Choose Yes, No or Not sure."));
   const note = str(form, "note").slice(0, 2000) || null;
   const existing = await ctx.db.answer.findFirst({ where: { auditId, controlId } });
   let fileName = existing?.fileName ?? null;
   let filePath = existing?.filePath ?? null;
   const file = form.get("file");
   if (file instanceof File && file.size > 0) {
-    if (file.size > MAX_EVIDENCE_BYTES) redirect(withMessage(anchor, "error", "The file must be smaller than 5 MB."));
+    if (file.size > MAX_EVIDENCE_BYTES) go(withMessage(anchor, "error", "The file must be smaller than 5 MB."));
     const safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80) || "file";
     const dir = path.join(dataDir(), "uploads", ctx.partnerId, auditId);
     await fs.mkdir(dir, { recursive: true });
@@ -463,7 +478,7 @@ export async function answerAction(form: FormData) {
   else await ctx.db.answer.create({ data: { partnerId: ctx.partnerId, auditId, controlId, ...data } });
   await logAction(ctx.db, { ...who(ctx), auditId, action: "question_answered", detail: { controlId, response, hasNote: Boolean(note), fileName } });
   await rebuildFindings(ctx.db, who(ctx), auditId);
-  redirect(`${here}#q-${controlId}`);
+  go(`${here}#q-${controlId}`);
 }
 
 /* ---------- Findings ---------- */
@@ -480,16 +495,16 @@ export async function dismissFindingAction(form: FormData) {
     await ctx.db.finding.update({ where: { id: finding.id }, data: { status: "open", dismissReason: null, dismissedBy: null, dismissedAt: null } });
     await logAction(ctx.db, { ...who(ctx), auditId, action: "finding_reopened", detail: { findingId: finding.id, title: finding.title } });
     await rebuildFindings(ctx.db, who(ctx), auditId);
-    redirect(`${here}#finding-${finding.id}`);
+    go(`${here}#finding-${finding.id}`);
   }
   const reason = str(form, "reason").slice(0, 1000);
-  if (reason.length < 3) redirect(withMessage(`${here}#finding-${finding.id}`, "error", "Give a reason for dismissing this finding."));
+  if (reason.length < 3) go(withMessage(`${here}#finding-${finding.id}`, "error", "Give a reason for dismissing this finding."));
   await ctx.db.finding.update({
     where: { id: finding.id },
     data: { status: "dismissed", dismissReason: reason, dismissedBy: ctx.user.id, dismissedAt: new Date() },
   });
   await logAction(ctx.db, { ...who(ctx), auditId, action: "finding_dismissed", detail: { findingId: finding.id, title: finding.title, reason } });
-  redirect(`${here}#finding-${finding.id}`);
+  go(`${here}#finding-${finding.id}`);
 }
 
 /* ---------- Letter and retest ---------- */
@@ -505,7 +520,7 @@ export async function issueLetterAction(form: FormData) {
   } catch (e) {
     error = messageOf(e);
   }
-  redirect(error ? withMessage(here, "error", error) : here);
+  go(error ? withMessage(here, "error", error) : here);
 }
 
 export async function retestAction(form: FormData) {
@@ -513,10 +528,13 @@ export async function retestAction(form: FormData) {
   const auditId = str(form, "auditId");
   const audit = await auditFor(ctx, auditId);
   let error: string | null = null;
+  let issued = false;
   try {
     await startRetest(ctx.db, who(ctx), audit);
+    issued = await maybeIssueRetestUpdate(ctx.db, who(ctx), auditId, ctx.partner);
   } catch (e) {
     error = messageOf(e);
   }
-  redirect(error ? withMessage(`/audits/${auditId}/letter`, "error", error) : `/audits/${auditId}/test#run`);
+  if (error) go(withMessage(`/audits/${auditId}/letter`, "error", error));
+  go(issued ? `/audits/${auditId}/letter` : `/audits/${auditId}/test#run`);
 }
