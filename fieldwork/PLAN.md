@@ -31,14 +31,14 @@ Every table except `Partner` carries `partnerId`. All reads and writes go throug
 | Partner | name, logo, accent color, keepTranscripts opt-in |
 | User | partner staff: email, password hash, name |
 | Client | name, website, jurisdictions, kinds of AI use |
-| Audit | one audit of one client: step, permission record, crawl summary, scope decisions, question cap, test run state, transcript purge date |
+| Audit | one audit of one client: step, permission record, crawl summary, scope decisions, question cap, test run state, share token, transcript purge date |
 | Rule | a published rule: category, statement, source URL, exact quote, status (proposed, confirmed, removed) |
 | AiSystem | a chat widget or AI in use: name, how it was found, confirmed flag, target kind and settings |
 | TestCase | one question: rule or fixed check, style (plain, edge, pushy), question text |
 | TestResult | one judged answer: round, verdict, cited rule, quoted answer, reason, review state, redacted transcript |
 | Answer | a questionnaire answer for a control: response, note, attached file |
 | Finding | what happened, what it breaks, evidence links, likely effect, fix, rating, status, dismiss reason |
-| Letter | issued letter or dated update: verdict, frozen content, share token |
+| Letter | issued letter or dated update: verdict, frozen content |
 | AuditLog | who did what and when, including dismissals and scope decisions |
 
 Scope decisions are stored as a list on `Audit` and each change is written to `AuditLog`,

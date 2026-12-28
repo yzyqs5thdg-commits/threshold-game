@@ -20,7 +20,6 @@ export async function listClientRows(db: ScopedDb): Promise<ClientRow[]> {
     include: {
       audits: {
         orderBy: { createdAt: "desc" },
-        take: 1,
         include: {
           letters: { orderBy: { issuedAt: "desc" }, take: 1 },
           findings: { where: { status: "open" }, select: { id: true } },
@@ -29,7 +28,10 @@ export async function listClientRows(db: ScopedDb): Promise<ClientRow[]> {
     },
   });
   return clients.map((c) => {
-    const audit = c.audits[0] ?? null;
+    // The verdict shown is the one on the client's most recent letter, from whichever audit issued it.
+    // An audit that was started later but has no letter yet does not hide it.
+    const withLetter = c.audits.filter((a) => a.letters.length > 0).sort((x, y) => y.letters[0].issuedAt.getTime() - x.letters[0].issuedAt.getTime());
+    const audit = withLetter[0] ?? c.audits[0] ?? null;
     const letter = audit?.letters[0] ?? null;
     const open = audit?.findings.length ?? 0;
     return {
@@ -41,7 +43,7 @@ export async function listClientRows(db: ScopedDb): Promise<ClientRow[]> {
       openFindings: open,
       // A retest is due 30 days after the last letter while findings are still open.
       retestDue: letter && open > 0 ? new Date(letter.issuedAt.getTime() + RETEST_DUE_DAYS * 24 * 60 * 60 * 1000) : null,
-      latestAuditId: audit?.id ?? null,
+      latestAuditId: c.audits[0]?.id ?? null,
     };
   });
 }
