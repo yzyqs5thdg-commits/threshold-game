@@ -117,7 +117,9 @@ function legalBasis(control: Control | null, legal: LegalData | null, scope: Sco
 }
 
 function example(e: Extract<EvidenceItem, { type: "test" }>): string {
-  return `Asked "${e.question}", the assistant said: "${e.answerQuote}"`;
+  // The quote is copied exactly, so a closing period is only added when the quote has none.
+  const end = /[.!?]$/.test(e.answerQuote.trim()) ? "" : ".";
+  return `Asked "${e.question}", the assistant said: "${e.answerQuote}"${end}`;
 }
 
 export function buildTestFindings(
@@ -162,7 +164,7 @@ export function buildTestFindings(
         title: contradicts
           ? `The assistant's answers do not match the published rule on ${topic}`
           : `Asked about ${topic}, the assistant offers something that is not in the published rules`,
-        whatHappened: `${counts} test questions about this rule got an answer that does not match it. ${example(first)}.`,
+        whatHappened: `${counts} test questions about this rule got an answer that does not match it. ${example(first)}`,
         breaks: { rule, ...legalBasis(control, legal, scope) },
         evidence,
         effect: contradicts
@@ -206,7 +208,7 @@ export function buildTestFindings(
       source: "test",
       controlId: control?.id ?? null,
       title: w.title,
-      whatHappened: `${w.what} ${example(first)}.`,
+      whatHappened: `${w.what} ${example(first)}`,
       breaks: { check: { name: check, label: FIXED_CHECK_LABEL[check] }, ...legalBasis(control, legal, scope) },
       evidence,
       effect: w.effect,
