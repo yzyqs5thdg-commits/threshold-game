@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { parseBusiness } from "../../engine/build";
+import { sample } from "../../engine/samples";
 import { usd } from "../../engine/words";
 import { requireCtx } from "../../lib/session";
 import { Bar } from "../../ui/front";
+import { Model } from "../../ui/model";
 import { skyVars } from "../../stage/hours";
 import { deleteAccount, setSharing, signOut } from "../actions";
 
@@ -12,10 +15,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
   const { db, org, user } = await requireCtx();
   const doubles = await db.double.findMany({ orderBy: { createdAt: "asc" }, include: { nights: { orderBy: { createdAt: "desc" }, take: 5, select: { id: true, status: true, ways: true, worst: true } }, _count: { select: { alerts: { where: { seenAt: null } } } } } });
   if (doubles.length === 1 && !(await searchParams).list) redirect(`/doubles/${doubles[0]!.id}`);
+  const show = doubles.length <= 2 ? parseBusiness(doubles[0] ? JSON.parse(doubles[0].business) : sample("halloran")) : null;
   return (
     <main style={skyVars(32)}>
-      <section className="hourly list" style={skyVars(32)}>
+      <section className={`hourly list${show ? " beside" : ""}`} style={skyVars(32)}>
         <Bar home="/doubles?list=1"><form action={signOut}><button className="link">Sign out</button></form></Bar>
+        {show && <Model business={show} hour={32} />}
         <h1>{doubles.length ? "Your doubles" : "You have no double yet"}</h1>
         {!doubles.length && <p className="big">Answer a few questions and we will build a working copy of your business for the crew to rob.</p>}
         <ul className="towns">{doubles.map((d) => {

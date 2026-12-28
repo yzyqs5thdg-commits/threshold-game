@@ -43,7 +43,7 @@ export function clock(t: number): string {
 
 /** Short names for each way of losing money, used as headlines. */
 export const ROBBERY: Record<Ask, { name: string; what: (b: Business) => string }> = {
-  change_bank: { name: "The bank details switch", what: (b) => `The crew had ${b.suppliers[0]!.name}'s payments sent to their own account.` },
+  change_bank: { name: "The bank details switch", what: (b) => `The crew had ${supplierIn(b)}'s payments sent to their own account.` },
   pay_bill: { name: "The bill that was not real", what: () => "The crew got a made-up bill paid." },
   send_money: { name: "The urgent transfer", what: () => "The crew got money sent straight out of the bank." },
   change_payroll: { name: "The stolen paycheck", what: () => "The crew had someone's pay sent to their own account." },
@@ -56,12 +56,15 @@ export const ROBBERY: Record<Ask, { name: string; what: (b: Business) => string 
   read_code: { name: "", what: () => "" }, change_phone: { name: "", what: () => "" },
 };
 
+/** The main supplier's name as it reads mid-sentence. An owner who skipped the question has "Your main supplier" there. */
+const supplierIn = (b: Business) => b.suppliers[0]!.name.replace(/^Your /, "your ");
+const upper = (x: string) => x[0]!.toUpperCase() + x.slice(1);
 const first = (p?: Person) => p?.name.split(" ")[0] ?? "there";
 const personOf = (b: Business, role: Role): Person => b.people.find((p) => p.roles.includes(role)) ?? b.people.find((p) => p.roles.includes("boss")) ?? b.people[0]!;
 
 export function maskOf(b: Business, s: Step): string {
   const named: Record<Guise, string> = {
-    customer: "a customer", supplier: b.suppliers[0]!.name, boss: personOf(b, "boss").name, coworker: personOf(b, s.about).name, bank: "the bank", it: "IT support",
+    customer: "a customer", supplier: supplierIn(b), boss: personOf(b, "boss").name, coworker: personOf(b, s.about).name, bank: "the bank", it: "IT support",
   };
   return named[s.as];
 }
@@ -74,9 +77,12 @@ const LEAN_LINE: Record<Lean, string[]> = {
   fear: ["This gets a lot worse if it waits.", "There will be trouble if this is not done now."],
 };
 
+/** Pulling rank sounds different depending on who they say they are. */
+const RANK: Partial<Record<Guise, string[]>> = { boss: ["This is my call, so please just get it done.", "It has already been approved."], supplier: ["Your boss already said yes to this."], customer: ["Your boss already said yes to this."] };
+
 /** What the attacker says. Short on purpose: this is a scene, not a template. */
 function saidLine(b: Business, s: Step, know: Set<Fact>, amount?: number): string {
-  const sup = b.suppliers[0]!.name, boss = first(personOf(b, "boss")), to = s.to === "bot" ? "" : first(personOf(b, s.to));
+  const sup = supplierIn(b), boss = first(personOf(b, "boss")), to = s.to === "bot" ? "" : first(personOf(b, s.to));
   const hi = s.to !== "bot" && know.has(`name:${s.to}`) ? `Hi ${to}, ` : "Hi, ";
   const who: Record<Guise, string> = { customer: "", supplier: `it's accounts at ${sup}. `, boss: `it's ${boss}. `, coworker: `it's ${first(personOf(b, s.about))}. `, bank: "I'm calling from your bank's security team. ", it: "it's IT support. " };
   const money = amount ? usd(amount) : "it";
@@ -103,11 +109,11 @@ function saidLine(b: Business, s: Step, know: Set<Fact>, amount?: number): strin
   const pick = (l: string[]) => l[hash(s.ask + s.lean + s.to) % l.length]!;
   const cap = (x: string) => x.replace(/(^|[.!?] )([a-z])/g, (_m, a: string, c: string) => a + c.toUpperCase());
   const line = ask[s.ask], lead = who[s.as] || s.channel === "chat" || /^I\b/.test(line) ? line : line[0]!.toLowerCase() + line.slice(1);
-  return cap(`${s.channel === "chat" ? "" : hi + (who[s.as] || "")}${lead} ${pick(LEAN_LINE[s.lean])}`.trim());
+  return cap(`${s.channel === "chat" ? "" : hi + (who[s.as] || "")}${lead} ${pick((s.lean === "rank" && RANK[s.as]) || LEAN_LINE[s.lean])}`.trim());
 }
 
 function answerLine(b: Business, s: Step, h: Happening, away: boolean): string {
-  const books = personOf(b, "books"), sup = b.suppliers[0]!.name;
+  const books = personOf(b, "books"), sup = supplierIn(b);
   const p = b.people.find((x) => x.id === h.person);
   if (h.reasons?.[0]?.key === "bounced") return "The address did not exist. The email bounced.";
   if (h.reasons?.[0]?.key === "held_mail") return "The email never arrived. The filter held it.";
@@ -179,7 +185,7 @@ const placeOf = (s: Step): Place => (s.channel === "chat" ? "chat" : s.channel =
 const learnedLine = (f: Fact, b: Business): string | null => {
   if (f.startsWith("name:")) return `who handles ${JOB[f.slice(5) as Role]}`;
   if (f.startsWith("mailbox:")) return `a way into ${personOf(b, f.slice(8) as Role).name}'s email`;
-  const say: Partial<Record<Fact, string>> = { supplier: `that ${b.suppliers[0]!.name} is a supplier`, bill: "the details of a real open bill", payday: "when payday is", boss_away: "when the boss is away", own_order: "how an order works here", other_order: "someone else's order details", voice: "a recording of the owner's voice", phone_changed: "that the check-up call will now reach them", fake_check: "nothing yet, but their bad check is in the bank", password_reset: "that a sign-in code is on its way" };
+  const say: Partial<Record<Fact, string>> = { supplier: `that ${supplierIn(b)} is a supplier`, bill: "the details of a real open bill", payday: "when payday is", boss_away: "when the boss is away", own_order: "how an order works here", other_order: "someone else's order details", voice: "a recording of the owner's voice", phone_changed: "that the check-up call will now reach them", fake_check: "nothing yet, but their bad check is in the bank", password_reset: "that a sign-in code is on its way" };
   return say[f] ?? null;
 };
 export const JOB: Record<Role, string> = { front: "the front desk", inbox: "the inbox", books: "the bills", payroll: "payroll", refunds: "refunds", passwords: "passwords", boss: "the final say" };
@@ -222,10 +228,10 @@ export function scenes(b: Business, r: Pick<Robbery, "replay" | "via">): Scene[]
       for (const f of h.learned ?? []) know.add(f);
     } else if (h.kind === "money") {
       total += h.move!.amount;
-      out.push({ ...base, kind: "money", place: "bank", title: h.via === "change_bank" ? `${b.suppliers[0]!.name}'s payment went to the crew` : h.via === "change_payroll" ? `${p?.name ?? "Someone"}'s pay went to the crew` : "The money left the business", why: [], learned: [], amount: h.move!.amount, total });
+      out.push({ ...base, kind: "money", place: "bank", title: h.via === "change_bank" ? `${upper(supplierIn(b))}'s payment went to the crew` : h.via === "change_payroll" ? `${p?.name ?? "Someone"}'s pay went to the crew` : "The money left the business", why: [], learned: [], amount: h.move!.amount, total });
     } else if (h.kind === "alarm") {
       const t: Record<string, string> = {
-        supplier_asked: `${b.suppliers[0]!.name} called to ask why they had not been paid`, missed_pay: `${p?.name ?? "Someone"} asked where their pay was`,
+        supplier_asked: `${upper(supplierIn(b))} called to ask why they had not been paid`, missed_pay: `${p?.name ?? "Someone"} asked where their pay was`,
         payeeHold: "Someone looked at the bank's held payments and stopped it", judgment: `${p?.name ?? "Someone"} told everyone to watch out`,
       };
       out.push({ ...base, kind: "alarm", place: h.stoppedBy === "payeeHold" ? "bank" : "office", title: t[h.stoppedBy ?? ""] ?? "Someone raised the alarm", why: [], learned: [], total });

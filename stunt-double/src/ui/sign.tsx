@@ -2,14 +2,19 @@
 import { useActionState } from "react";
 import type { FormState } from "../app/actions";
 import { skyVars } from "../stage/hours";
+import { sample } from "../engine/samples";
 import { Bar } from "./front";
+import { Model } from "./model";
+
+const BAKERY = sample("halloran");
 
 export function Sign({ mode, next, action }: { mode: "in" | "up"; next?: string; action: (s: FormState, f: FormData) => Promise<FormState> }) {
   const [state, submit, busy] = useActionState(action, undefined), up = mode === "up", keeping = next === "keep";
   const other = `${up ? "/sign-in" : "/sign-up"}${keeping ? "?next=keep" : ""}`;
   return (
-    <main className="sign" style={skyVars(20)}>
+    <main className="sign beside" style={skyVars(20)}>
       <Bar />
+      <Model business={BAKERY} hour={20} />
       <div>
         <h1>{up ? (keeping ? "Keep your double" : "Make an account") : "Sign in"}</h1>
         <p className="lead">{up ? "We will save your double and send the crew in every night. You see what they managed each morning." : "See what the crew managed last night."}</p>

@@ -55,7 +55,7 @@ Each person's request goes through `scopedDb` in `src/lib/db.ts`, which adds the
 
 ```
 npm test        # engine, data separation, worker, website reader
-npm run e2e     # full flows in a browser, on a production build
+npm run e2e     # full flows in a browser, on a production build (run "npx playwright install chromium" once first)
 ```
 
 ## Before putting it on the internet
@@ -64,3 +64,7 @@ npm run e2e     # full flows in a browser, on a production build
 - Sign-in limits are kept in memory, which suits one server. Several servers need a shared store.
 - The database is SQLite. Back up the `data` folder, or move to another database that Prisma supports.
 - There is no password reset yet, because the app does not send email.
+
+## A copy that needs no server
+
+`npm run hosted` writes `dist/hosted`: the front page and the builder as static files. Nights run in the visitor's browser and nothing is sent anywhere. It has no accounts, nightly runs, shared tricks or website reader.
