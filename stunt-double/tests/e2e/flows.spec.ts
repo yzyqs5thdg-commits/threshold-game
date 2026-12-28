@@ -20,7 +20,7 @@ const done = (p: Page) => expect(p.getByRole("heading", { name: "How they got in
 
 test("build a double, rob it, keep it, change something, and send the crew back in", async ({ page }, info) => {
   const errors = errorsOf(page);
-  await page.goto("/"); await expect(page).toHaveURL(/\/make$/); await build(page, "Hartwell Electric");
+  await page.goto("/"); await page.getByRole("link", { name: "Rob my business" }).click(); await expect(page).toHaveURL(/\/make$/); await build(page, "Hartwell Electric");
   await done(page);
   await page.getByRole("button", { name: "Keep it and run it every night" }).click();
   await expect(page.getByRole("heading", { name: "Keep your double" })).toBeVisible();
@@ -46,6 +46,21 @@ test("build a double, rob it, keep it, change something, and send the crew back 
   await expect(page.getByRole("button", { name: /Run it again|Try to rob/ })).toHaveCount(0);
   await page.goto(`${url}/sheet`); await expect(page.getByText("I will call you back")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("the website says what this is, moves through every way in, and fits a phone", async ({ page }) => {
+  const errors = errorsOf(page), missing: string[] = []; page.on("response", (r) => { if (r.url().includes("/films/") && r.status() >= 400) missing.push(r.url()); });
+  await page.goto("/"); await expect(page.getByRole("heading", { level: 1 })).toContainText("We rob a copy of your business");
+  await expect(page.getByRole("list", { name: "Ways in" }).getByRole("button")).toHaveCount(8);
+  await page.getByRole("button", { name: /The bank details switch/ }).click();
+  await expect(page.locator(".words article[data-on=true] h2")).toHaveText("The bank details switch");
+  await page.getByRole("button", { name: "Pause" }).click(); await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+  // The month ends on the fix that held.
+  await page.locator(".dial").evaluate((el) => scrollTo({ top: (el as HTMLElement).offsetTop + (el as HTMLElement).offsetHeight - innerHeight, behavior: "instant" }));
+  await expect(page.locator(".steps li[data-on=true]")).toContainText("This one held");
+  await page.setViewportSize({ width: 390, height: 844 }); await noSideways(page, "website at 390");
+  await page.getByRole("link", { name: "Make my copy" }).click(); await expect(page).toHaveURL(/\/make$/);
+  expect(missing).toEqual([]); expect(errors).toEqual([]);
 });
 
 test("the example opens in one click and reads as a full exchange", async ({ page }) => {

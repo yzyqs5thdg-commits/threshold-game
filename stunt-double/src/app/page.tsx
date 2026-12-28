@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
+import "@fontsource-variable/martian-mono";
 import { getCtx } from "../lib/session";
+import { FrontHere } from "../ui/front-here";
+import "../ui/front.css";
 
-/** The tool is the front door. Owners with a saved double go to it, everyone else starts one. */
-export default async function Page() { redirect((await getCtx()) ? "/doubles" : "/make"); }
+/** The website. Owners with a saved double go straight to it. */
+export default async function Page() { if (await getCtx()) redirect("/doubles"); return <FrontHere />; }

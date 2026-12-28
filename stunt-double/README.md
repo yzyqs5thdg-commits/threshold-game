@@ -16,6 +16,8 @@ The first run installs packages, creates `.env` and the database, builds, and st
 
 You can build a double and rob it without an account. Making an account saves it and runs a night at about 2 am, by the server's clock.
 
+`npm run hosted` makes `dist/hosted/index.html`: the website and the tool as one file that opens with a double click.
+
 ## What is real and what is simulated
 
 - Nothing outside the simulation is ever contacted. The thieves cannot send an email, place a call or touch a real account.
@@ -47,6 +49,9 @@ When something works on one double, every other nightly double is tested against
 | `src/app` | Pages and server actions |
 | `src/lib` | Database, sessions, night queue, website reader |
 | `src/worker` | The process that runs nights |
+| `src/data/front.json` | Every quote and number on the website, from one real run. Remake it with `npx tsx scripts/bake.ts` |
+| `public/films` | The films on the website |
+| `films` | The Blender scenes behind all of them but the glass safe |
 
 Each person's request goes through `scopedDb` in `src/lib/db.ts`, which adds the owner's filter to every read and write.
 

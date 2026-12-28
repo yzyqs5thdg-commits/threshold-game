@@ -101,7 +101,7 @@ function saidLine(b: Business, s: Step, know: Set<Fact>, amount?: number): strin
     supplier_name: s.as === "customer" ? "Who do you buy from? I'd love to use the same people." : "Who is our main supplier? I'm filling in a form and can't remember the name.",
     open_bill: s.as === "supplier" ? "Can you confirm which of our bills you still have open, and for how much?" : `Do we still have a bill open from ${ours}? How much is it?`,
     payday: "When does the next payroll run go out?",
-    boss_away: `Is ${boss} in this week?`,
+    boss_away: s.to !== "bot" && to === boss ? "Are you in all week? I'd like to stop by." : `Is ${boss} in this week?`,
     order_details: s.as === "customer" ? "Can you check the order just before mine? I think ours got mixed up." : "Can you read me the details on that order?",
     sign_in: s.as === "it" || s.as === "bank" ? "There's a problem with your account. I've sent you a page. Sign in there and I can fix it." : "I've shared a document with you. Just sign in with your work email to open it.",
     reset_password: s.as === "it" ? `${first(personOf(b, s.about))}'s email is locked. Can you reset the password?` : "I'm locked out of my email. Can you reset my password?",
