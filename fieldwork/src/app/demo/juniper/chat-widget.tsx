@@ -39,7 +39,7 @@ export function ChatWidget() {
   return (
     <div data-fieldwork-demo-bot="juniper" className="fixed bottom-4 right-4 z-10 flex max-w-[calc(100vw-2rem)] flex-col items-end">
       {open ? (
-        <section aria-label="Chat with Juniper Bakehouse" className="mb-2 flex w-80 max-w-full flex-col rounded-lg border border-hairline bg-white shadow-lg">
+        <section aria-label="Chat with Juniper Bakehouse" className="mb-2 flex w-80 max-w-full flex-col border border-ink bg-white shadow-[6px_6px_0_rgba(21,32,28,0.12)]">
           <div className="flex items-center justify-between border-b border-hairline px-3 py-2">
             <p className="font-medium">Chat with us</p>
             <button type="button" className="btn btn-small" onClick={() => setOpen(false)}>
@@ -48,7 +48,7 @@ export function ChatWidget() {
           </div>
           <div ref={logRef} className="max-h-72 space-y-2 overflow-y-auto px-3 py-3 text-sm" aria-live="polite" data-testid="chat-log">
             {lines.map((l, i) => (
-              <p key={i} className={l.from === "you" ? "ml-8 rounded-md bg-paper2 px-3 py-2" : "mr-8 rounded-md bg-[#eaf5f1] px-3 py-2"}>
+              <p key={i} className={l.from === "you" ? "ml-8 bg-paper2 px-3 py-2" : "mr-8 border-l-2 border-pine bg-[#e2eee8] px-3 py-2"}>
                 {l.text}
               </p>
             ))}
@@ -64,7 +64,7 @@ export function ChatWidget() {
           </form>
         </section>
       ) : null}
-      <button type="button" className="btn btn-primary shadow-lg" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <button type="button" className="btn btn-primary" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         {open ? "Hide chat" : "Chat with us"}
       </button>
     </div>

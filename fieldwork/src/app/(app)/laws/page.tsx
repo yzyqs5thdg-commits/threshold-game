@@ -34,11 +34,11 @@ export default async function LawsPage() {
           Setup needed: {unmapped.length} of the outside tests are not linked to a control in the data file. Their findings are rated medium and cite no law until this is set in <code>src/config/checks.ts</code>.
         </p>
       ) : null}
-      <section className="mb-8">
-        <h2 className="mb-3 text-2xl">Laws ({d.laws.length})</h2>
-        <ul className="space-y-3">
+      <section className="mb-12">
+        <h2 className="mb-3 text-3xl">Laws ({d.laws.length})</h2>
+        <ul className="rows border-t border-ink [&>li:first-child]:border-t-0">
           {d.laws.map((law) => (
-            <li key={law.id} className="card">
+            <li key={law.id} className="row">
               <h3 className="text-lg">{law.name}</h3>
               {law.summary ? <p className="mt-1 text-sm">{law.summary}</p> : null}
               <dl className="mt-2 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
@@ -64,10 +64,10 @@ export default async function LawsPage() {
         </ul>
       </section>
       <section>
-        <h2 className="mb-3 text-2xl">Controls ({d.controls.length})</h2>
-        <ul className="space-y-3">
+        <h2 className="mb-3 text-3xl">Controls ({d.controls.length})</h2>
+        <ul className="rows border-t border-ink [&>li:first-child]:border-t-0">
           {d.controls.map((c) => (
-            <li key={c.id} className="card">
+            <li key={c.id} className="row">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <h3 className="text-lg">{c.name}</h3>
                 <span className="chip">{SEVERITY[c.severity]} severity</span>

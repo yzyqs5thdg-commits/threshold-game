@@ -59,7 +59,7 @@ export function RunProgress({ auditId, total, done }: { auditId: string; total: 
           <p className="text-sm" role="status">
             Asking and judging: {state.done} of {state.total} done.
           </p>
-          <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-paper2" aria-hidden="true">
+          <div className="mt-2 h-[6px] w-full overflow-hidden bg-hairline" aria-hidden="true">
             <div className="h-full bg-pine transition-all" style={{ width: `${pct}%` }} />
           </div>
         </>

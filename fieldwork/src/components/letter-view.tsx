@@ -3,10 +3,10 @@ import { RatingChip } from "@/components/ui";
 import type { LetterContent } from "@/lib/audit";
 import { LETTER_VERDICT_LABEL, formatDate, type LetterVerdict } from "@/lib/types";
 
-const VERDICT_BOX: Record<LetterVerdict, string> = {
-  clean: "border-pine bg-[#eaf5f1] text-pine",
-  needs_work: "border-gold bg-[#f8f0dc] text-[#7a5a14]",
-  stop_and_fix: "border-red bg-[#fbeeec] text-red",
+const VERDICT_INK: Record<LetterVerdict, string> = {
+  clean: "text-pine",
+  needs_work: "text-[#7a5a14]",
+  stop_and_fix: "text-red",
 };
 
 const TOP_FINDINGS = 3;
@@ -28,15 +28,15 @@ export function LetterView({ content }: { content: LetterContent }) {
     : [];
   const accent = /^#[0-9a-f]{6}$/i.test(content.partner.accentColor) ? content.partner.accentColor : "#0f5d4d";
   return (
-    <article className="print-page letter mx-auto max-w-[8.5in] rounded-lg border border-hairline bg-white p-5 text-[13px] leading-snug sm:p-9" data-testid="letter">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <article className="print-page letter sheet mx-auto max-w-[8.5in] p-5 text-[13px] leading-snug sm:p-12" data-testid="letter">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {content.partner.logoDataUrl ? (
             // The logo is a small data URL the partner uploaded. It is not a remote image.
             // eslint-disable-next-line @next/next/no-img-element
             <img src={content.partner.logoDataUrl} alt="" className="h-10 w-auto max-w-[160px] object-contain" />
           ) : null}
-          <span className="serif text-xl" style={{ color: accent }}>
+          <span className="serif text-[22px] leading-none" style={{ color: accent }}>
             {content.partner.name}
           </span>
         </div>
@@ -44,36 +44,40 @@ export function LetterView({ content }: { content: LetterContent }) {
           {formatDate(content.issuedAt)}
         </p>
       </header>
-      <div className="mt-3 h-1 rounded-full" style={{ backgroundColor: accent }} />
+      <div className="mt-3 h-[3px]" style={{ backgroundColor: accent }} />
 
-      <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">
+      <p className="eyebrow mt-5">
         {content.kind === "update" ? `Update to the AI audit letter (retest, round ${content.round})` : "AI audit letter"}
       </p>
-      <h1 className="mt-1 text-[26px] leading-tight">{content.client.name}</h1>
+      <h1 className="mt-1 text-[30px] leading-tight">{content.client.name}</h1>
       <p className="break-words text-muted">{content.client.website}</p>
 
       {content.practice ? (
-        <p className="mt-3 rounded-md border border-gold bg-[#f8f0dc] px-3 py-1.5 text-xs" data-testid="practice-mark">
+        <p className="mt-3 border-l-[3px] border-gold bg-[#f8f0dc] px-3 py-1.5 text-xs print:bg-transparent" data-testid="practice-mark">
           Practice run. Answers were judged by the built-in stand-in, not by the AI judge. Do not rely on this letter.
         </p>
       ) : null}
 
-      <div className={`mt-4 rounded-lg border-2 px-4 py-3 ${VERDICT_BOX[content.verdict]}`}>
-        <p className="text-xs font-semibold uppercase tracking-wide">Verdict</p>
-        <p className="serif text-[26px] leading-tight" data-testid="letter-verdict">
-          {LETTER_VERDICT_LABEL[content.verdict]}
-        </p>
-        <p className="mt-0.5 text-ink">{content.verdictReason}</p>
-        {content.previousVerdict && content.previousVerdict !== content.verdict ? (
-          <p className="mt-0.5 text-ink">Before this retest the verdict was {LETTER_VERDICT_LABEL[content.previousVerdict]}.</p>
-        ) : null}
+      <div className="mt-4 border-y border-ink py-3 sm:grid sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)] sm:items-end sm:gap-x-8 print:grid print:grid-cols-[minmax(0,auto)_minmax(0,1fr)] print:items-end print:gap-x-8">
+        <div>
+          <p className="eyebrow">Verdict</p>
+          <p className={`serif text-[38px] leading-none ${VERDICT_INK[content.verdict]}`} data-testid="letter-verdict">
+            {LETTER_VERDICT_LABEL[content.verdict]}
+          </p>
+        </div>
+        <div className="mt-2 sm:mt-0 print:mt-0">
+          <p>{content.verdictReason}</p>
+          {content.previousVerdict && content.previousVerdict !== content.verdict ? (
+            <p className="mt-0.5">Before this retest the verdict was {LETTER_VERDICT_LABEL[content.previousVerdict]}.</p>
+          ) : null}
+        </div>
       </div>
 
       <p className="mt-3">{content.summary}</p>
 
       {content.changes ? (
         <div className="mt-3" data-testid="letter-changes">
-          <h2 className="text-base">What changed since the last letter</h2>
+          <h2 className="text-[17px]">What changed since the last letter</h2>
           <ul className="mt-1 list-disc pl-5">
             {changeLines.slice(0, MAX_CHANGE_LINES).map((line) => (
               <li key={line}>{line}</li>
@@ -86,7 +90,7 @@ export function LetterView({ content }: { content: LetterContent }) {
 
       <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 print:grid-cols-2">
         <div>
-          <h2 className="text-base">What we tested</h2>
+          <h2 className="text-[17px]">What we tested</h2>
           <ul className="mt-1 list-disc pl-5">
             {content.tested.map((t) => (
               <li key={t}>{t}</li>
@@ -94,7 +98,7 @@ export function LetterView({ content }: { content: LetterContent }) {
           </ul>
         </div>
         <div>
-          <h2 className="text-base">What we did not test</h2>
+          <h2 className="text-[17px]">What we did not test</h2>
           <ul className="mt-1 list-disc pl-5">
             {content.notTested.map((t) => (
               <li key={t}>{t}</li>
@@ -104,14 +108,14 @@ export function LetterView({ content }: { content: LetterContent }) {
       </div>
 
       <div className="mt-3">
-        <h2 className="text-base">{open.length > TOP_FINDINGS ? `Top findings (${TOP_FINDINGS} of ${open.length})` : "Findings"}</h2>
+        <h2 className="text-[17px]">{open.length > TOP_FINDINGS ? `Top findings (${TOP_FINDINGS} of ${open.length})` : "Findings"}</h2>
         {top.length === 0 ? (
           <p className="mt-1">No open findings.</p>
         ) : (
-          <ol className="mt-1 space-y-2">
+          <ol className="mt-1">
             {top.map((f, i) => (
-              <li key={f.id} className="break-inside-avoid" data-testid="letter-finding">
-                <p className="flex flex-wrap items-center gap-2 font-medium">
+              <li key={f.id} className="break-inside-avoid border-t border-hairline py-2 first:border-t-0 first:pt-1" data-testid="letter-finding">
+                <p className="flex flex-wrap items-baseline gap-x-3 font-medium">
                   <span>
                     {i + 1}. {f.title}
                   </span>
@@ -132,7 +136,7 @@ export function LetterView({ content }: { content: LetterContent }) {
         </p>
       </div>
 
-      <footer className="mt-4 border-t border-hairline pt-2 text-xs text-muted">
+      <footer className="mt-4 border-t border-ink pt-2 text-xs text-muted">
         {content.laws.length > 0 ? (
           <p>
             {content.laws.length} {content.laws.length === 1 ? "law was" : "laws were"} considered for this business. They are listed in the evidence appendix.

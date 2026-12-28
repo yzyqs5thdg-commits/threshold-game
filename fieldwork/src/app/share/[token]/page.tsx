@@ -52,7 +52,7 @@ export default async function SharePage({ params, searchParams }: { params: Prom
       </div>
       {letters.length > 1 ? (
         <section className="no-print mt-10">
-          <h2 className="text-xl">All letters for this audit</h2>
+          <h2 className="text-2xl">All letters for this audit</h2>
           <ul className="mt-2 divide-y divide-hairline">
             {letters.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">

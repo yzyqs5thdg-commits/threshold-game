@@ -43,8 +43,8 @@ export default async function ClientPage({ params }: { params: Promise<{ clientI
         }
       />
       {!legal.ok ? <LegalDataMissing reason={legal.reason} /> : null}
-      <section className="card mb-4">
-        <h2 className="text-xl">About this client</h2>
+      <section className="panel mb-10">
+        <h2 className="text-2xl">About this client</h2>
         <dl className="mt-3 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-muted">Where it operates</dt>
@@ -61,8 +61,8 @@ export default async function ClientPage({ params }: { params: Promise<{ clientI
           </div>
         ) : null}
       </section>
-      <section className="card">
-        <h2 className="text-xl">Audits</h2>
+      <section className="panel">
+        <h2 className="text-2xl">Audits</h2>
         {client.audits.length === 0 ? (
           <p className="mt-2 text-muted">No audits yet.</p>
         ) : (

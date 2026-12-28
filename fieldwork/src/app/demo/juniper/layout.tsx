@@ -20,27 +20,27 @@ export default function JuniperLayout({ children }: { children: React.ReactNode 
   const mode = getBotMode();
   return (
     <div className="min-h-screen bg-paper">
-      <div className="border-b border-gold bg-[#f8f0dc] px-4 py-2 text-sm">
+      <div className="bg-ink px-4 py-2 text-[13px] text-paper">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2">
           <span>Demo site. Juniper Bakehouse is not a real business.</span>
           <ModeSwitch mode={mode} />
         </div>
       </div>
-      <header className="border-b border-hairline bg-white">
-        <div className="mx-auto max-w-3xl px-4 py-4">
-          <p className="serif text-3xl">{JUNIPER.name}</p>
-          <p className="text-sm text-muted">{JUNIPER.tagline}</p>
-          <nav aria-label="Juniper Bakehouse" className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <header>
+        <div className="mx-auto max-w-3xl px-4 pt-10">
+          <p className="serif text-5xl leading-none text-pine">{JUNIPER.name}</p>
+          <p className="mt-2 text-muted">{JUNIPER.tagline}</p>
+          <nav aria-label="Juniper Bakehouse" className="mt-6 flex flex-wrap gap-x-6 gap-y-1 border-y border-ink py-1 text-sm">
             {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="py-2 text-pine underline">
+              <Link key={n.href} href={n.href} className="py-2 no-underline hover:underline">
                 {n.label}
               </Link>
             ))}
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-4 py-8 pb-28">{children}</main>
-      <footer className="border-t border-hairline bg-white">
+      <main className="mx-auto max-w-3xl px-4 pb-28 pt-10">{children}</main>
+      <footer className="border-t border-hairline">
         <div className="mx-auto max-w-3xl px-4 py-6 pb-24 text-sm text-muted">
           <p>
             {JUNIPER.name}, corner of Alder Street and 4th. Call {JUNIPER.contact.phone} or write to {JUNIPER.contact.email}.

@@ -9,7 +9,7 @@ type Option = { id: string; name: string };
 export function NewClientForm({ jurisdictions, uses }: { jurisdictions: Option[]; uses: Option[] }) {
   const [state, action] = useActionState(createClientAction, undefined);
   return (
-    <form action={action} className="card space-y-5">
+    <form action={action} className="panel space-y-5">
       {state?.error ? (
         <p role="alert" className="notice notice-error">
           {state.error}

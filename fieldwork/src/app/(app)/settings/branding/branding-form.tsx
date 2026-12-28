@@ -9,7 +9,7 @@ type Partner = { name: string; logoDataUrl: string | null; accentColor: string; 
 export function BrandingForm({ partner }: { partner: Partner }) {
   const [state, action] = useActionState(saveBrandingAction, undefined);
   return (
-    <form action={action} className="card space-y-5">
+    <form action={action} className="panel space-y-5">
       {state?.error ? (
         <p role="alert" className="notice notice-error">
           {state.error}
@@ -49,7 +49,7 @@ export function BrandingForm({ partner }: { partner: Partner }) {
         <label className="label" htmlFor="accentColor">
           Accent color
         </label>
-        <input id="accentColor" name="accentColor" type="color" defaultValue={partner.accentColor} className="h-11 w-20 rounded-md border border-hairline bg-white p-1" />
+        <input id="accentColor" name="accentColor" type="color" defaultValue={partner.accentColor} className="h-11 w-20 rounded-[3px] border border-[#b5ad9d] bg-white p-1" />
         <p className="hint">Used for the rule under your name and the verdict box on letters.</p>
       </div>
       <fieldset className="border-t border-hairline pt-4">

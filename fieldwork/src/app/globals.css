@@ -30,27 +30,31 @@ body {
 h1, h2, h3, .serif {
   font-family: var(--font-serif);
   font-weight: 500;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
 }
 
-a { text-underline-offset: 3px; }
+h1 { line-height: 1.05; }
+
+a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
 :focus-visible { outline: 2px solid var(--color-pine); outline-offset: 2px; }
+::selection { background: var(--color-mint); color: var(--color-ink); }
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-hairline bg-white px-4 py-2 text-sm font-medium text-ink no-underline transition-colors hover:bg-paper2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] border border-ink bg-transparent px-4 py-2 text-sm font-medium text-ink no-underline transition-colors hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-ink;
   }
   .btn-primary {
-    @apply border-pine bg-pine text-white hover:bg-[#0c4a3d];
+    @apply border-pine bg-pine text-white hover:border-ink hover:bg-ink hover:text-white disabled:hover:border-pine disabled:hover:bg-pine disabled:hover:text-white;
   }
   .btn-danger {
-    @apply border-red text-red hover:bg-[#fbeeec];
+    @apply border-red text-red hover:bg-red hover:text-white disabled:hover:text-red;
   }
   .btn-small {
     @apply min-h-9 px-3 py-1 text-sm;
   }
   .input {
-    @apply block min-h-11 w-full rounded-md border border-hairline bg-white px-3 py-2 text-base text-ink placeholder:text-muted;
+    @apply block min-h-11 w-full rounded-[3px] border border-[#b5ad9d] bg-white px-3 py-2 text-base text-ink placeholder:text-[#8b918b] focus:border-pine;
   }
   .label {
     @apply mb-1 block text-sm font-medium text-ink;
@@ -58,26 +62,49 @@ a { text-underline-offset: 3px; }
   .hint {
     @apply mt-1 text-sm text-muted;
   }
-  .card {
-    @apply rounded-lg border border-hairline bg-white p-4 sm:p-6;
+  /* A section of a page: a ruled-off block, like a section of a report. No box. */
+  .panel {
+    @apply border-t border-ink pt-5;
   }
+  /* One line of a list: a hairline above it, nothing around it. */
+  .row {
+    @apply border-t border-hairline py-4;
+  }
+  .rows {
+    @apply border-b border-hairline;
+  }
+  /* A small label: a colored square and a word. Not a pill. */
   .chip {
-    @apply inline-flex items-center rounded-full border border-hairline bg-paper2 px-2.5 py-0.5 text-xs font-medium text-ink whitespace-nowrap;
+    @apply inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase leading-5 tracking-[0.07em] text-muted whitespace-nowrap;
+  }
+  .chip::before {
+    content: "";
+    @apply inline-block size-[7px] shrink-0 bg-current;
+  }
+  .chip-good { @apply text-pine; }
+  .chip-warn { @apply text-[#7a5a14]; }
+  .chip-bad { @apply text-red; }
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.09em] text-muted;
   }
   .notice {
-    @apply rounded-md border border-hairline bg-paper2 px-4 py-3 text-sm text-ink;
+    @apply border-l-[3px] border-muted bg-paper2 px-4 py-3 text-sm text-ink;
   }
   .notice-error {
-    @apply border-red bg-[#fbeeec] text-ink;
+    @apply border-red bg-[#f5e2dd];
   }
   .notice-ok {
-    @apply border-pine bg-[#eaf5f1] text-ink;
+    @apply border-pine bg-[#e2eee8];
   }
   .link {
     @apply text-pine underline;
   }
   .table-wrap {
     @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
+  }
+  /* The letter on screen is a sheet of paper lying on the desk. */
+  .sheet {
+    @apply bg-white shadow-[0_1px_0_#d8d1c4,0_12px_32px_-18px_rgba(21,32,28,0.35)];
   }
 }
 

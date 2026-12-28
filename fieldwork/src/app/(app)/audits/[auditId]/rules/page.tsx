@@ -14,15 +14,15 @@ type RuleRow = { id: string; category: string; statement: string; sourceUrl: str
 
 function RuleCard({ rule, auditId, locked }: { rule: RuleRow; auditId: string; locked: boolean }) {
   return (
-    <li id={`rule-${rule.id}`} className="card scroll-mt-4" data-status={rule.status}>
-      <div className="flex flex-wrap items-center gap-2">
+    <li id={`rule-${rule.id}`} className="row scroll-mt-4" data-status={rule.status}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
         <span className="chip">{CATEGORY_LABEL[rule.category as RuleCategory] ?? rule.category}</span>
-        {rule.status === "confirmed" ? <span className="chip border-pine bg-[#eaf5f1] text-pine">Confirmed</span> : null}
-        {rule.status === "proposed" ? <span className="chip border-gold bg-[#f8f0dc] text-[#7a5a14]">To review</span> : null}
+        {rule.status === "confirmed" ? <span className="chip chip-good">Confirmed</span> : null}
+        {rule.status === "proposed" ? <span className="chip chip-warn">To review</span> : null}
         {rule.edited ? <span className="chip">Edited</span> : null}
       </div>
-      <p className="mt-2 font-medium">{rule.statement}</p>
-      <blockquote className="mt-2 border-l-4 border-hairline pl-3 text-sm">&ldquo;{rule.quote}&rdquo;</blockquote>
+      <p className="mt-1 max-w-3xl text-lg leading-6">{rule.statement}</p>
+      <blockquote className="mt-2 max-w-3xl border-l-2 border-ink pl-3 text-sm">&ldquo;{rule.quote}&rdquo;</blockquote>
       <p className="mt-1 text-sm text-muted">
         Source:{" "}
         <a className="link" href={rule.sourceUrl} target="_blank" rel="noreferrer noopener">
@@ -105,8 +105,8 @@ export default async function RulesPage({ params, searchParams }: { params: Prom
         </p>
       ) : null}
 
-      <section className="card mb-4">
-        <h2 className="text-xl">The site</h2>
+      <section className="panel mb-10">
+        <h2 className="text-2xl">The site</h2>
         <p className="mt-1 text-sm">
           {audit.client.website}. Up to 25 public pages, one request a second. Pages that robots.txt puts off limits are skipped.
         </p>
@@ -165,9 +165,9 @@ export default async function RulesPage({ params, searchParams }: { params: Prom
           </div>
           {locked ? <p className="notice mb-3">The test plan exists, so the rules are locked.</p> : null}
           {active.length === 0 ? (
-            <p className="card text-muted">No rules were found on the pages that were read.</p>
+            <p className="row text-muted">No rules were found on the pages that were read.</p>
           ) : (
-            <ul className="space-y-3" data-testid="rule-list">
+            <ul className="rows" data-testid="rule-list">
               {active.map((r) => (
                 <RuleCard key={r.id} rule={r} auditId={audit.id} locked={locked} />
               ))}
@@ -178,7 +178,7 @@ export default async function RulesPage({ params, searchParams }: { params: Prom
               <summary className="link cursor-pointer py-2">Removed rules ({removed.length})</summary>
               <ul className="mt-2 space-y-2">
                 {removed.map((r) => (
-                  <li key={r.id} className="card flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <li key={r.id} className="row flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span className="text-muted">{r.statement}</span>
                     {!locked ? (
                       <form action={ruleAction}>

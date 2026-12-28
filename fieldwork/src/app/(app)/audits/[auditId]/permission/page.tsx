@@ -31,7 +31,7 @@ export default async function PermissionPage({ params, searchParams }: { params:
             : "Recorded: no permission yet. Only the public pages will be read."}
         </p>
       ) : null}
-      <form action={savePermissionAction} className="card space-y-5">
+      <form action={savePermissionAction} className="panel space-y-5">
         <input type="hidden" name="auditId" value={audit.id} />
         <fieldset disabled={locked} className="space-y-5">
           <fieldset>

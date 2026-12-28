@@ -33,7 +33,7 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
       <>
         <PageTitle title="Letter" lead="One page for the client, with one verdict: Clean, Needs work, or Stop and fix." />
         <ErrorNotice message={error} />
-        <div className="card">
+        <div className="panel">
           {check.ok ? (
             <>
               <p>Everything needed for the letter is in place.</p>
@@ -72,7 +72,7 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
             </Link>
           </p>
         ) : null}
-        <div className="card mb-6 space-y-4">
+        <div className="panel mb-10 space-y-4">
           <div className="flex flex-wrap gap-3">
             <PrintButton />
             <Link className="btn" href={`/audits/${audit.id}/letter/evidence${isLatest ? "" : `?letter=${shown.id}`}`}>
@@ -120,7 +120,7 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
 
       {letters.length > 1 ? (
         <section className="no-print mt-8">
-          <h2 className="text-xl">All letters for this audit</h2>
+          <h2 className="text-2xl">All letters for this audit</h2>
           <ul className="mt-2 divide-y divide-hairline" data-testid="letter-history">
             {letters.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">

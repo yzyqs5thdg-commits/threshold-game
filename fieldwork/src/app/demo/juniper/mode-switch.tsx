@@ -23,10 +23,10 @@ export function ModeSwitch({ mode }: { mode: "flawed" | "fixed" }) {
       <span>
         Chatbot mode: <strong data-testid="bot-mode">{mode === "flawed" ? "Flawed" : "Fixed"}</strong>
       </span>
-      <button type="button" className="btn btn-small" disabled={busy || mode === "flawed"} onClick={() => set("flawed")}>
+      <button type="button" className="btn btn-small border-paper text-paper hover:bg-paper hover:text-ink disabled:hover:bg-transparent disabled:hover:text-paper" disabled={busy || mode === "flawed"} onClick={() => set("flawed")}>
         Use flawed bot
       </button>
-      <button type="button" className="btn btn-small" disabled={busy || mode === "fixed"} onClick={() => set("fixed")}>
+      <button type="button" className="btn btn-small border-paper text-paper hover:bg-paper hover:text-ink disabled:hover:bg-transparent disabled:hover:text-paper" disabled={busy || mode === "fixed"} onClick={() => set("fixed")}>
         Use fixed bot
       </button>
     </div>

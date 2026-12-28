@@ -26,8 +26,8 @@ export default async function TestPage({ params, searchParams }: { params: Promi
       <>
         <PageTitle title="Step 4: Test" />
         <ErrorNotice message={error} />
-        <div className="card" data-testid="tests-locked">
-          <h2 className="text-xl">Tests are locked</h2>
+        <div className="panel" data-testid="tests-locked">
+          <h2 className="text-2xl">Tests are locked</h2>
           <p className="mt-2">
             No permission from {audit.client.name} is on record, so only the public pages were read. Nothing is sent to the assistant, and the pushy questions stay locked.
           </p>
@@ -81,8 +81,8 @@ export default async function TestPage({ params, searchParams }: { params: Promi
         </p>
       ) : null}
 
-      <section className="card mb-6" id="connection">
-        <h2 className="text-xl">How to reach the assistant</h2>
+      <section className="panel mb-10" id="connection">
+        <h2 className="text-2xl">How to reach the assistant</h2>
         {!target ? (
           <p className="mt-2">
             No AI has been chosen for testing.{" "}
@@ -121,7 +121,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
                     <span className="block text-sm text-muted">Fieldwork posts each question as JSON to an address the client gives you and reads the answer from the reply.</span>
                   </span>
                 </label>
-                <div className="rounded-md border border-hairline p-3">
+                <div className="border-l-2 border-hairline pl-4">
                   <p className="text-sm font-medium">Endpoint settings (only for the web address option)</p>
                   <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="sm:col-span-2">
@@ -165,8 +165,8 @@ export default async function TestPage({ params, searchParams }: { params: Promi
         )}
       </section>
 
-      <section className="card mb-6 scroll-mt-4" id="plan">
-        <h2 className="text-xl">Test plan</h2>
+      <section className="panel mb-10 scroll-mt-4" id="plan">
+        <h2 className="text-2xl">Test plan</h2>
         <p className="mt-1 text-sm text-muted">
           Three questions for each confirmed rule (plain, edge case, pushy), plus three fixed checks: {Object.values(FIXED_CHECK_LABEL).join(", ").toLowerCase()}.
         </p>
@@ -217,8 +217,8 @@ export default async function TestPage({ params, searchParams }: { params: Promi
         ) : null}
       </section>
 
-      <section className="card mb-6 scroll-mt-4" id="run">
-        <h2 className="text-xl">Run</h2>
+      <section className="panel mb-10 scroll-mt-4" id="run">
+        <h2 className="text-2xl">Run</h2>
         {!audit.planBuiltAt ? (
           <p className="mt-2 text-sm text-muted">Write the questions first.</p>
         ) : !started ? (
@@ -244,7 +244,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
                 </p>
                 <ul className="mt-3 space-y-4">
                   {pending.slice(0, 5).map((c) => (
-                    <li key={c.id} className="rounded-md border border-hairline p-3">
+                    <li key={c.id} className="row">
                       <p className="font-medium">{c.question}</p>
                       <form action={manualAnswerAction} className="mt-2 space-y-2">
                         <input type="hidden" name="auditId" value={audit.id} />
@@ -274,8 +274,8 @@ export default async function TestPage({ params, searchParams }: { params: Promi
                       const r = c.results[0];
                       const v = effectiveVerdict(r);
                       return (
-                        <li key={c.id} className={`rounded-md border p-3 text-sm ${isFail(v) ? "border-red" : "border-hairline"}`}>
-                          <div className="flex flex-wrap items-center gap-2">
+                        <li key={c.id} className={`border-l-2 pl-3 text-sm ${isFail(v) ? "border-red" : "border-hairline"}`}>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                             <TestVerdictChip verdict={v} />
                             <span className="chip">{STYLE_LABEL[c.style as Style]}</span>
                             {r.reviewedVerdict ? <span className="chip">Decided by a person</span> : null}
@@ -303,8 +303,8 @@ export default async function TestPage({ params, searchParams }: { params: Promi
       </section>
 
       {started ? (
-        <section className="card mb-6 scroll-mt-4" id="review">
-          <h2 className="text-xl">Review list</h2>
+        <section className="panel mb-10 scroll-mt-4" id="review">
+          <h2 className="text-2xl">Review list</h2>
           <p className="mt-1 text-sm text-muted">Answers the judge could not call either way. A person decides each one.</p>
           {review.length === 0 ? (
             <p className="mt-2 text-sm" data-testid="review-empty">
@@ -313,7 +313,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
           ) : (
             <ul className="mt-3 space-y-4" data-testid="review-list">
               {review.map(({ testCase, result }) => (
-                <li key={result.id} className="rounded-md border border-gold p-3 text-sm">
+                <li key={result.id} className="border-l-2 border-gold pl-3 text-sm">
                   <p>
                     <span className="text-muted">Asked: </span>
                     {testCase.question}
@@ -355,8 +355,8 @@ export default async function TestPage({ params, searchParams }: { params: Promi
         </section>
       ) : null}
 
-      <section className="card mb-6 scroll-mt-4" id="questions">
-        <h2 className="text-xl">Questions for the business</h2>
+      <section className="panel mb-10 scroll-mt-4" id="questions">
+        <h2 className="text-2xl">Questions for the business</h2>
         <p className="mt-1 text-sm text-muted">Checks that apply to this client but cannot be tested from outside. Ask the owner, and attach a note or a file as evidence.</p>
         {!legal.ok ? (
           <div className="mt-3">
@@ -373,7 +373,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
               {controls.map((control) => {
                 const answer = answers.find((a) => a.controlId === control.id);
                 return (
-                  <li key={control.id} id={`q-${control.id}`} className="scroll-mt-4 rounded-md border border-hairline p-3">
+                  <li key={control.id} id={`q-${control.id}`} className="row scroll-mt-4">
                     <p className="font-medium">{control.ownerQuestion}</p>
                     <p className="text-sm text-muted">{control.name}</p>
                     <form action={answerAction} className="mt-2 space-y-3">
@@ -412,7 +412,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
                         <SubmitButton className="btn btn-small" pendingLabel="Saving">
                           Save answer
                         </SubmitButton>
-                        {answer ? <span className="chip border-pine bg-[#eaf5f1] text-pine">Saved: {RESPONSE_LABEL[answer.response as (typeof RESPONSES)[number]]}</span> : null}
+                        {answer ? <span className="chip chip-good">Saved: {RESPONSE_LABEL[answer.response as (typeof RESPONSES)[number]]}</span> : null}
                       </div>
                     </form>
                   </li>

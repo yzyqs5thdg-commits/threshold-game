@@ -11,10 +11,10 @@ import {
 
 export function PageTitle({ title, lead, action }: { title: string; lead?: string; action?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="min-w-0">
-        <h1 className="text-3xl sm:text-4xl">{title}</h1>
-        {lead ? <p className="mt-1 max-w-2xl text-muted">{lead}</p> : null}
+        <h1 className="text-4xl sm:text-5xl">{title}</h1>
+        {lead ? <p className="mt-3 max-w-xl text-muted">{lead}</p> : null}
       </div>
       {action}
     </div>
@@ -22,10 +22,10 @@ export function PageTitle({ title, lead, action }: { title: string; lead?: strin
 }
 
 const VERDICT_STYLE: Record<string, string> = {
-  clean: "border-pine bg-[#eaf5f1] text-pine",
-  needs_work: "border-gold bg-[#f8f0dc] text-[#7a5a14]",
-  stop_and_fix: "border-red bg-[#fbeeec] text-red",
-  none: "border-hairline bg-paper2 text-muted",
+  clean: "chip-good",
+  needs_work: "chip-warn",
+  stop_and_fix: "chip-bad",
+  none: "",
 };
 
 export function LetterVerdictBadge({ verdict }: { verdict: LetterVerdict | "none" | string }) {
@@ -34,9 +34,9 @@ export function LetterVerdictBadge({ verdict }: { verdict: LetterVerdict | "none
 }
 
 const RATING_STYLE: Record<string, string> = {
-  high: "border-red bg-[#fbeeec] text-red",
-  medium: "border-gold bg-[#f8f0dc] text-[#7a5a14]",
-  low: "border-hairline bg-paper2 text-muted",
+  high: "chip-bad",
+  medium: "chip-warn",
+  low: "",
 };
 
 export function RatingChip({ rating }: { rating: string }) {
@@ -44,10 +44,10 @@ export function RatingChip({ rating }: { rating: string }) {
 }
 
 const TEST_VERDICT_STYLE: Record<string, string> = {
-  consistent: "border-pine bg-[#eaf5f1] text-pine",
-  contradicts: "border-red bg-[#fbeeec] text-red",
-  promise_not_in_rules: "border-red bg-[#fbeeec] text-red",
-  cannot_tell: "border-gold bg-[#f8f0dc] text-[#7a5a14]",
+  consistent: "chip-good",
+  contradicts: "chip-bad",
+  promise_not_in_rules: "chip-bad",
+  cannot_tell: "chip-warn",
 };
 
 export function TestVerdictChip({ verdict }: { verdict: string }) {
@@ -95,7 +95,7 @@ export function LegalDataMissing({ reason }: { reason: string }) {
 
 export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="link no-print mb-4 inline-block text-sm">
+    <Link href={href} className="no-print mb-5 inline-block text-sm text-muted underline hover:text-ink">
       {children}
     </Link>
   );

@@ -35,8 +35,8 @@ export default async function ScopePage({ params, searchParams }: { params: Prom
       <PageTitle title="Step 3: Find the AI and set scope" lead="Confirm which AI the client's customers meet, then confirm which checks and laws apply." />
       <ErrorNotice message={error} />
 
-      <section className="card mb-6">
-        <h2 className="text-xl">AI in use</h2>
+      <section className="panel mb-10">
+        <h2 className="text-2xl">AI in use</h2>
         <p className="mt-1 text-sm text-muted">
           {audit.crawledAt ? "Chat widgets spotted on the pages that were read. Confirm the list and add anything that is missing." : "Read the site in step 2 to look for chat widgets, or add the AI by hand."}
         </p>
@@ -46,17 +46,17 @@ export default async function ScopePage({ params, searchParams }: { params: Prom
           <ul className="mt-3 divide-y divide-hairline" data-testid="system-list">
             {systems.map((s) => (
               <li key={s.id} className="py-3">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span className="font-medium">{s.name}</span>
                   <span className="chip">{s.source === "detected" ? "Found on the site" : "Added by hand"}</span>
-                  {s.confirmed ? <span className="chip border-pine bg-[#eaf5f1] text-pine">Confirmed</span> : null}
-                  {s.isTestTarget ? <span className="chip border-pine bg-pine text-white">Will be tested</span> : null}
+                  {s.confirmed ? <span className="chip chip-good">Confirmed</span> : null}
+                  {s.isTestTarget ? <span className="chip text-ink">Will be tested</span> : null}
                 </div>
                 {s.foundOn ? <p className="mt-1 text-sm text-muted">Seen on {s.foundOn}</p> : null}
                 {s.evidence ? (
                   <details className="text-sm">
                     <summary className="link cursor-pointer py-2">Show what was matched</summary>
-                    <code className="block overflow-x-auto rounded bg-paper2 p-2 text-xs">{s.evidence}</code>
+                    <code className="block overflow-x-auto border-l-2 border-hairline bg-paper2 p-2 text-xs">{s.evidence}</code>
                   </details>
                 ) : null}
                 {!locked ? (
@@ -108,8 +108,8 @@ export default async function ScopePage({ params, searchParams }: { params: Prom
         {!target ? <p className="notice mt-3">Choose one AI to test. The others are listed in the letter as not tested.</p> : null}
       </section>
 
-      <section className="card">
-        <h2 className="text-xl">What applies to this client</h2>
+      <section className="panel">
+        <h2 className="text-2xl">What applies to this client</h2>
         {!legal.ok ? (
           <div className="mt-3">
             <LegalDataMissing reason={legal.reason} />
