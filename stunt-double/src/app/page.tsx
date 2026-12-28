@@ -1,7 +1,5 @@
+import { redirect } from "next/navigation";
 import { getCtx } from "../lib/session";
-import { Bar, Front } from "../ui/front";
 
-export default async function Page() {
-  const signedIn = !!(await getCtx());
-  return <Front makeHref="/make" bar={<Bar><a href="#how">How it works</a>{signedIn ? <a href="/doubles" className="keep">Your doubles</a> : <a href="/sign-in" className="keep">Sign in</a>}</Bar>} />;
-}
+/** The tool is the front door. Owners with a saved double go to it, everyone else starts one. */
+export default async function Page() { redirect((await getCtx()) ? "/doubles" : "/make"); }

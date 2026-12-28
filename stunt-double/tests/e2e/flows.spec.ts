@@ -15,13 +15,13 @@ async function build(p: Page, name: string) {
   await p.getByLabel("Plumber, electrician or builder").check(); await p.getByLabel("What is it called?").fill(name);
   await p.getByRole("button", { name: /Guess the rest/ }).click();
 }
-const morning = (p: Page) => p.getByRole("button", { name: /7 am/ });
+/** The report is on screen. */
+const done = (p: Page) => expect(p.getByRole("heading", { name: "How they got in" })).toBeVisible({ timeout: 60_000 });
 
 test("build a double, rob it, keep it, change something, and send the crew back in", async ({ page }, info) => {
   const errors = errorsOf(page);
-  await page.goto("/"); await page.getByRole("link", { name: /double/i }).first().waitFor();
-  await page.goto("/make"); await build(page, "Hartwell Electric");
-  await morning(page).click({ timeout: 45_000 });
+  await page.goto("/"); await expect(page).toHaveURL(/\/make$/); await build(page, "Hartwell Electric");
+  await done(page);
   await page.getByRole("button", { name: "Keep it and run it every night" }).click();
   await expect(page.getByRole("heading", { name: "Keep your double" })).toBeVisible();
   await page.getByLabel("Email").fill(email(info.workerIndex)); await page.getByLabel("Password").fill("a long password");
@@ -29,13 +29,13 @@ test("build a double, rob it, keep it, change something, and send the crew back 
 
   // The draft is saved without asking again, and the worker runs its first night.
   await page.waitForURL(/\/doubles\/[a-z0-9]+$/); const url = page.url();
-  await morning(page).click({ timeout: 45_000 });
+  await done(page);
   await expect(page.locator(".nights tbody tr")).toHaveCount(1);
   await page.locator(".todo").getByRole("button", { name: "We did this" }).first().click();
   await expect(page.locator(".todo").getByRole("button", { name: "Done" })).toHaveCount(1);
   await expect(page.locator(".made li")).toHaveCount(1);
 
-  await page.getByRole("button", { name: "Send the crew back in" }).click();
+  await page.getByRole("button", { name: "Run it again" }).click();
   await expect(page.locator(".nights tbody tr")).toHaveCount(2, { timeout: 45_000 });
   await expect(page.locator(".nights tbody tr").first()).toContainText("After:");
 
@@ -43,15 +43,25 @@ test("build a double, rob it, keep it, change something, and send the crew back 
   await page.goto(url); await expect(page.locator(".made li")).toHaveCount(1);
   await page.locator(".made").getByRole("button", { name: "Undo" }).click(); await expect(page.locator(".made li")).toHaveCount(0);
   await page.locator(".nights tbody a").last().click(); await page.waitForURL(/\/nights\//);
-  await expect(page.getByRole("button", { name: /Send the crew|Run another/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Run it again|Try to rob/ })).toHaveCount(0);
   await page.goto(`${url}/sheet`); await expect(page.getByText("I will call you back")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("the example opens in one click and reads as a full exchange", async ({ page }) => {
+  await page.goto("/make"); await page.getByRole("button", { name: /made-up bakery/ }).click(); await done(page);
+  const first = page.locator(".robberies details").first();
+  await expect(first.locator(".them").first()).toBeVisible(); await expect(first.locator(".us").first()).toBeVisible();
+  await first.getByRole("button", { name: "Read how they got round it" }).first().click(); await expect(first.locator(".fixes .script")).toBeVisible();
+  // An example is never saved as the owner's own business.
+  await expect(page.getByRole("button", { name: /Keep/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Now try your business" }).click(); await expect(page.getByLabel("What is it called?")).toHaveValue("Your business");
 });
 
 test("one owner cannot open, run or read another owner's double", async ({ browser }, info) => {
   const a = await browser.newPage(), b = await browser.newPage();
   await signUp(a, info.workerIndex); await a.waitForURL(/\/doubles/); await a.goto("/make"); await build(a, "Private Plumbing");
-  await morning(a).click({ timeout: 45_000 }); await a.getByRole("button", { name: "Keep this double" }).click(); await a.waitForURL(/\/doubles\/[a-z0-9]+$/);
+  await done(a); await a.getByRole("button", { name: "Keep this double" }).click(); await a.waitForURL(/\/doubles\/[a-z0-9]+$/);
   await expect(a.locator(".nights tbody tr")).toHaveCount(1, { timeout: 60_000 });
   const url = a.url(), night = (await a.locator(".nights tbody a").first().getAttribute("href"))!, nightId = night.split("/").pop()!;
   expect((await a.request.get(`/api/nights/${nightId}`)).status()).toBe(200);
@@ -69,16 +79,15 @@ test("one owner cannot open, run or read another owner's double", async ({ brows
   await out.close(); await a.close(); await b.close();
 });
 
-test("everything works on a phone, with motion turned down and no 3D", async ({ browser }, info) => {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce", hasTouch: true, isMobile: true });
-  await ctx.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind.startsWith("webgl") ? null : (get as (...x: unknown[]) => unknown).call(this, kind, ...rest); } as never; });
+test("everything works on a phone, from start to finish", async ({ browser }, info) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const p = await ctx.newPage(), errors = errorsOf(p);
-  await p.goto("/"); await noSideways(p, "front");
+  await p.goto("/"); await noSideways(p, "start");
   await signUp(p, info.workerIndex); await p.waitForURL(/\/doubles/); await noSideways(p, "no doubles");
   await p.goto("/make"); await noSideways(p, "build"); await build(p, "Pocket Plumbing");
-  await expect(p.getByText(/Robbery 1 of/)).toBeVisible({ timeout: 45_000 }); await noSideways(p, "robbery");
-  await p.getByRole("button", { name: "What happened next" }).click();
-  await morning(p).click(); await noSideways(p, "morning");
+  await done(p); await noSideways(p, "results");
+  for (const s of await p.locator(".robberies summary").all()) if (!(await s.evaluate((e) => (e.parentElement as HTMLDetailsElement).open))) await s.click();
+  await noSideways(p, "every robbery open");
   await p.getByRole("button", { name: "Keep this double" }).click(); await p.waitForURL(/\/doubles\/[a-z0-9]+$/);
   await expect(p.locator(".nights tbody tr")).toHaveCount(1, { timeout: 60_000 }); await noSideways(p, "double");
   const url = p.url();

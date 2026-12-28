@@ -2,22 +2,19 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { JOBS, KINDS, QUESTIONS, businessSchema, dropPerson, giveJob, known, newPerson, newSupplier, readFact, rekind, starter, writeFact } from "../engine/build";
 import { ROLES, type Business, type FactKey } from "../engine/types";
-import { Model } from "./model";
-import { skyVars } from "../stage/hours";
 
 /** One thing found on the business's own website, with where it was found. */
 export interface Seen { key: FactKey; value: boolean; says: string; page: string; excerpt: string }
 export interface SiteReading { ok: boolean; message?: string; name?: string; pages: number; seen: Seen[] }
 
 const STEPS = ["The business", "The people", "The money", "What strangers see", "House rules"] as const;
-/** Evening falls as the owner answers. These hours skip the few where neither light nor dark text reads well. */
-export const DUSK = [17, 17.5, 19.3, 19.8, 20.6] as const;
-const LOOKS = ["all", "office", "bank", "chat", "all"] as const;
 
 export interface BuilderProps {
   initial?: Business;
   bar?: ReactNode;
   doneLabel: string;
+  /** Shown under the first heading, before anything is filled in. */
+  start?: ReactNode;
   onDone: (b: Business) => void;
   /** Kept up to date as the owner answers, so nothing is lost on a reload. */
   onChange?: (b: Business) => void;
@@ -28,14 +25,14 @@ export interface BuilderProps {
   problem?: string;
 }
 
-export function Builder({ initial, bar, doneLabel, onDone, onChange, readSite, busy, problem: told }: BuilderProps) {
+export function Builder({ initial, bar, start, doneLabel, onDone, onChange, readSite, busy, problem: told }: BuilderProps) {
   const [b, setB] = useState<Business>(() => initial ?? starter("shop"));
   const [at, setAt] = useState(0);
   const [problem, setProblem] = useState("");
   const top = useRef<HTMLHeadingElement>(null), moved = useRef(false);
   const change = (next: Business) => { setB(next); setProblem(""); onChange?.(next); };
   const go = (k: number) => { moved.current = true; setAt(k); };
-  useEffect(() => { if (moved.current) { top.current?.focus({ preventScroll: true }); scrollTo({ top: 0, behavior: "smooth" }); } }, [at]);
+  useEffect(() => { if (moved.current) { top.current?.focus({ preventScroll: true }); scrollTo(0, 0); } }, [at]);
   const finish = () => {
     const r = businessSchema.safeParse(b);
     if (r.success) { onDone(r.data as Business); return; }
@@ -45,26 +42,23 @@ export function Builder({ initial, bar, doneLabel, onDone, onChange, readSite, b
   };
   const k = known(b), last = at === STEPS.length - 1;
   return (
-    <section className="theater builder" data-view="build" style={skyVars(DUSK[at]!)}>
+    <section className="page builder">
       {bar}
-      <Model business={b} hour={DUSK[at]!} look={LOOKS[at]!} />
-      <div className="theater-panel">
         <ol className="where" aria-label="Steps">{STEPS.map((s, i) => <li key={s}><button aria-current={i === at ? "step" : undefined} onClick={() => go(i)}>{s}</button></li>)}</ol>
         {(problem || told) && <p className="problem" role="alert">{problem || told}</p>}
         <div className="form" key={at}>
-          {at === 0 && <About b={b} set={change} head={top} readSite={readSite} />}
+          {at === 0 && <About b={b} set={change} head={top} readSite={readSite} start={start} />}
           {at === 1 && <People b={b} set={change} head={top} />}
           {at === 2 && <Money b={b} set={change} head={top} />}
           {at === 3 && <Outside b={b} set={change} head={top} />}
           {at === 4 && <House b={b} set={change} head={top} />}
         </div>
         <div className="controls">
-          {at > 0 && <button className="btn btn-quiet" onClick={() => go(at - 1)}>Back</button>}
-          {!last && <button className="btn" onClick={() => go(at + 1)}>Next</button>}
-          {last ? <button className="btn btn-crew" onClick={finish} disabled={busy}>{doneLabel}</button> : <button className="link" onClick={finish} disabled={busy}>Guess the rest</button>}
+          {at > 0 && <button className="btn" onClick={() => go(at - 1)}>Back</button>}
+          {!last && <button className="btn btn-main" onClick={() => go(at + 1)}>Next</button>}
+          {last ? <button className="btn btn-main" onClick={finish} disabled={busy}>{doneLabel}</button> : <button className="link" onClick={finish} disabled={busy}>Guess the rest</button>}
         </div>
-        <p className="note">{k.told === 0 ? "Everything is still a guess." : `You have told us ${k.told} of ${k.asked} things.`} Anything you skip is guessed, and each robbery will say which guesses it rests on.</p>
-      </div>
+        <p className="note">{k.told === 0 ? "Everything is still a guess." : `You have told us ${k.told} of ${k.asked} things.`} Anything you skip is guessed, and the results say which guesses matter.</p>
     </section>
   );
 }
@@ -95,12 +89,12 @@ function Choice<T,>({ ask, why, options, value, onChange }: { ask: string; why?:
 }
 const Fact = ({ b, set, k, ask, why, yes = "Yes", no = "No" }: { b: Business; set: (b: Business) => void; k: FactKey; ask: string; why?: string; yes?: string; no?: string }) => <Choice ask={ask} why={why} options={[{ label: yes, value: true }, { label: no, value: false }]} value={b.source[k] ? (readFact(b, k) as boolean) : null} onChange={(v) => set(writeFact(b, k, v))} />;
 
-function About({ b, set, head, readSite }: Part & { readSite?: BuilderProps["readSite"] }) {
+function About({ b, set, head, readSite, start }: Part & { readSite?: BuilderProps["readSite"]; start?: ReactNode }) {
   return (
     <>
-      <Head r={head} sub="We will build a small working copy of it. The real one is never touched.">What kind of business is it?</Head>
-      <fieldset className="kinds"><legend className="sr">Kind of business</legend>{KINDS.map((k) => <label key={k.id}><input type="radio" name="kind" checked={b.kind === k.id} onChange={() => set(rekind(b, k.id))} /><span>{k.label}</span></label>)}</fieldset>
-      <Text label="What is it called?" value={b.name} onChange={(name) => set({ ...b, name })} hint="It goes on the sign. A made-up name works just as well." />
+      {start ? <header><h1 ref={head} tabIndex={-1}>Find out how your business could be robbed</h1>{start}</header> : <Head r={head} sub="These answers build the copy. The real business is never touched.">Your business</Head>}
+      <fieldset className="kinds"><legend style={{ marginBottom: 8 }}>What kind of business is it?</legend>{KINDS.map((k) => <label key={k.id}><input type="radio" name="kind" checked={b.kind === k.id} onChange={() => set(rekind(b, k.id))} /><span>{k.label}</span></label>)}</fieldset>
+      <Text label="What is it called?" value={b.name} onChange={(name) => set({ ...b, name })} hint="A made-up name works just as well." />
       {readSite && <Site b={b} set={set} readSite={readSite} />}
     </>
   );
@@ -118,8 +112,8 @@ function Site({ b, set, readSite }: { b: Business; set: (b: Business) => void; r
   };
   return (
     <form className="site" onSubmit={(e) => { e.preventDefault(); if (url.trim()) void read(); }}>
-      <div className="field"><label htmlFor={id}>Its website, if you want us to look</label><span className="pair"><input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourbusiness.com" inputMode="url" autoComplete="url" /><button className="btn btn-small" disabled={busy || !url.trim()}>{busy ? "Reading" : "Read it"}</button></span>
-        <p>We read a few public pages, the way the crew would, and fill in what they give away.</p></div>
+      <div className="field"><label htmlFor={id}>Its website, if you want us to look</label><span className="pair"><input id={id} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="yourbusiness.com" inputMode="url" autoComplete="url" /><button className="btn" disabled={busy || !url.trim()}>{busy ? "Reading" : "Read it"}</button></span>
+        <p>We read a few public pages, the way a thief would, and fill in what they give away.</p></div>
       <div role="status">{got && !got.ok && <p>{got.message}</p>}
         {got?.ok && <><p>{got.seen.length ? `We read ${got.pages} page${got.pages === 1 ? "" : "s"} and filled in ${got.seen.length} thing${got.seen.length === 1 ? "" : "s"}. Change any that are wrong.` : `We read ${got.pages} page${got.pages === 1 ? "" : "s"} and found nothing that gives much away.`}</p>
           <ul className="seen">{got.seen.map((s) => <li key={s.key}><b>{s.says}</b>{s.excerpt && <q>{s.excerpt}</q>}<span>{s.page}</span></li>)}</ul></>}
@@ -132,14 +126,14 @@ function People({ b, set, head }: Part) {
   const edit = (id: string, p: Partial<Business["people"][number]>) => set({ ...b, people: b.people.map((x) => (x.id === id ? { ...x, ...p } : x)) });
   return (
     <>
-      <Head r={head} sub="The crew picks who to call by what they can do. First names or made-up names are fine.">Who does what?</Head>
+      <Head r={head} sub="Thieves pick who to call by what they can do. First names or made-up names are fine.">Who does what?</Head>
       <ul className="people">{b.people.map((p) => (
         <li key={p.id}>
           <div className="two"><Text label="Name" value={p.name} max={40} onChange={(name) => edit(p.id, { name })} /><Text label="Job title" value={p.title} max={40} onChange={(title) => edit(p.id, { title })} /></div>
           <div className="jobs" role="group" aria-label={`What ${p.name || "this person"} does`}>{ROLES.map((r) => <button key={r} type="button" title={JOBS[r].hint} aria-pressed={p.roles.includes(r)} onClick={() => set(giveJob(b, p.id, r, !p.roles.includes(r)))}>{JOBS[r].label}</button>)}</div>
           {b.people.length > 1 && <button type="button" className="link small" onClick={() => set(dropPerson(b, p.id))}>Remove {p.name || "this person"}</button>}
         </li>))}</ul>
-      {b.people.length < 6 && <button type="button" className="btn btn-quiet btn-small add" onClick={() => set({ ...b, people: [...b.people, newPerson(b)] })}>Add someone</button>}
+      {b.people.length < 6 && <button type="button" className="btn add" onClick={() => set({ ...b, people: [...b.people, newPerson(b)] })}>Add someone</button>}
       <p className="note">Each job belongs to one person. A job nobody has goes to the boss.</p>
     </>
   );
@@ -156,7 +150,7 @@ function Money({ b, set, head }: Part) {
           <div className="two"><Num label="A usual bill" money value={s.bill} min={20} max={500_000} onChange={(bill) => edit(s.id, { bill })} /><Num label="Bills a month" value={s.perMonth} min={1} max={20} onChange={(perMonth) => edit(s.id, { perMonth })} /></div>
           {b.suppliers.length > 1 && <button type="button" className="link small" onClick={() => set({ ...b, suppliers: b.suppliers.filter((x) => x.id !== s.id) })}>Remove {s.name || "this supplier"}</button>}
         </li>))}</ul>
-      {b.suppliers.length < 5 && <button type="button" className="btn btn-quiet btn-small add" onClick={() => set({ ...b, suppliers: [...b.suppliers, newSupplier()] })}>Add a supplier</button>}
+      {b.suppliers.length < 5 && <button type="button" className="btn add" onClick={() => set({ ...b, suppliers: [...b.suppliers, newSupplier()] })}>Add a supplier</button>}
       <div className="two"><Num label="Usually in the bank" money value={b.cash} max={50_000_000} onChange={(cash) => set({ ...b, cash })} /><Num label="A usual sale" money value={b.order} min={1} max={100_000} onChange={(order) => set({ ...b, order })} /></div>
       <Num label="Customers on file" value={b.customers} max={5_000_000} onChange={(customers) => set({ ...b, customers })} />
       <Fact b={b} set={set} k="takesChecks" ask="Do you accept checks?" />
@@ -167,7 +161,7 @@ function Money({ b, set, head }: Part) {
 function Outside({ b, set, head }: Part) {
   return (
     <>
-      <Head r={head} sub="The crew starts by looking. These are the things they look for.">What can strangers see?</Head>
+      <Head r={head} sub="Thieves look before they call. This is what they look for.">What can strangers see?</Head>
       <Fact b={b} set={set} k="website.namesStaff" ask="Does your website or social media name your staff?" />
       <Fact b={b} set={set} k="website.namesSuppliers" ask="Can someone tell who your suppliers are?" why="A logo wall, a thank-you post or a label on the shelf counts." />
       <Fact b={b} set={set} k="website.bossOnVideo" ask="Is there a video or recording of the boss talking?" why="A short clip is enough to copy a voice." />

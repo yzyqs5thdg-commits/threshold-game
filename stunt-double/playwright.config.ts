@@ -12,6 +12,6 @@ export default defineConfig({
   workers: 2,
   fullyParallel: true,
   reporter: [["list"]],
-  use: { baseURL: ORIGIN, trace: "off", viewport: { width: 1280, height: 860 }, launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } },
+  use: { baseURL: ORIGIN, trace: "off", viewport: { width: 1280, height: 860 }, launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined } },
   webServer: { command: `node tests/e2e/prepare.mjs && node scripts/build.mjs && node scripts/serve.mjs ${PORT}`, url: `${ORIGIN}/sign-in`, timeout: 240_000, reuseExistingServer: false, env: E2E_ENV, stdout: "ignore", stderr: "pipe" },
 });

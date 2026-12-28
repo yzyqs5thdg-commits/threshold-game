@@ -7,7 +7,7 @@ import { QUESTIONS } from "../engine/build";
 import type { Business } from "../engine/types";
 import { Builder } from "./builder";
 import { Make, forgetDraft } from "./make";
-import { Theater } from "./theater";
+import { NightView } from "./night-view";
 
 /** The build page when there is a server behind it. */
 export function MakeHere({ bar, signedIn, keepNow }: { bar: ReactNode; signedIn: boolean; keepNow: boolean }) {
@@ -30,7 +30,7 @@ async function follow(id: string, onProgress: (p: Progress) => void): Promise<Ni
     if (r.status === "failed") throw new Error("That night did not finish. Please run it again.");
     const p = JSON.stringify(r.progress);
     if (r.progress && p !== shown) { shown = p; onProgress(r.progress); }
-    if (r.status === "queued" && ++queued > 150) throw new Error("The crew is busy with other businesses. This night is in line and will be here when you come back.");
+    if (r.status === "queued" && ++queued > 150) throw new Error("Other businesses are ahead of yours. This run is in line and will be here when you come back.");
     await wait(400);
   }
 }
@@ -40,13 +40,12 @@ export function DoubleHere({ id, business, report, running, adopted, bar, notice
   useEffect(() => { forgetDraft(); }, []);
   useEffect(() => { setDone(adopted); }, [adopted]);
   return (
-    <Theater business={business} report={report} auto={!report && running} bar={bar} notice={notice} startLabel="Send the crew in"
-      intro={<><h1>{business.name}</h1><p>The double is ready. The crew has not been in yet.</p></>}
+    <NightView business={business} report={report} auto={!report && running} bar={bar} notice={notice} startLabel="Try to rob it"
       onStart={async (onProgress) => follow(await startNight(id), onProgress)} onReport={() => router.refresh()}
       adopted={done} onAdopt={(c) => { setDone((x) => [...x, c]); go(() => didThis(id, c)); }} />
   );
 }
-export const NightHere = ({ report, bar }: { report: NightReport; bar: ReactNode }) => <Theater business={report.business} report={report} bar={bar} replayOnly />;
+export const NightHere = ({ report, bar }: { report: NightReport; bar: ReactNode }) => <NightView business={report.business} report={report} bar={bar} readOnly />;
 
 /** The questions that would change last night's result the most. */
 export function Guesses({ id, keys }: { id: string; keys: string[] }) {
@@ -55,7 +54,7 @@ export function Guesses({ id, keys }: { id: string; keys: string[] }) {
     <ul className="guesses">{QUESTIONS.filter((q) => keys.includes(q.key)).map((q) => (
       <li key={q.key}><h3>{q.ask}</h3>
         {said[q.key] ? <p role="status">{said[q.key]}. The double now works that way.</p>
-          : <div className="row">{q.options.map((o) => <button key={o.label} className="btn btn-quiet btn-small" disabled={busy} onClick={() => go(async () => { await answerThis(id, q.key, o.value); setSaid((x) => ({ ...x, [q.key]: o.label })); })}>{o.label}</button>)}</div>}
+          : <div className="row">{q.options.map((o) => <button key={o.label} className="btn" disabled={busy} onClick={() => go(async () => { await answerThis(id, q.key, o.value); setSaid((x) => ({ ...x, [q.key]: o.label })); })}>{o.label}</button>)}</div>}
       </li>))}</ul>
   );
 }

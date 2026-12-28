@@ -2,7 +2,7 @@
 
 Your business gets robbed every night, so it never happens for real.
 
-You answer a few questions and Stunt Double builds a working copy of your business: the phone, the inbox, the website chatbot, the bank, and stand-ins for your staff. A crew then spends the night trying to rob the copy. In the morning you watch how they got in, see which changes would have stopped them, and see which of those changes they found a way around.
+You answer a few questions and Stunt Double builds a working copy of your business: the phone, the inbox, the website chatbot, the bank, and stand-ins for your staff. Software thieves then spend the night trying to rob the copy. In the morning you read how they got in, see which changes would have stopped them, and see which of those changes they found a way around.
 
 ## Start it
 
@@ -18,7 +18,7 @@ You can build a double and rob it without an account. Making an account saves it
 
 ## What is real and what is simulated
 
-- Nothing outside the simulation is ever contacted. The crew cannot send an email, place a call or touch a real account.
+- Nothing outside the simulation is ever contacted. The thieves cannot send an email, place a call or touch a real account.
 - The staff are a scored model, not real people and not a language model. The numbers behind them are in `src/engine/assumptions.ts`. They are judgment calls and are labeled that way.
 - Rates and amounts describe the double. They are not a forecast for the real business.
 - The website reader opens up to seven public pages of the address you type. It obeys `robots.txt`, only searches the text, and shows the page and the words behind anything it reports.
@@ -27,9 +27,9 @@ You can build a double and rob it without an account. Making an account saves it
 ## How a night works
 
 1. **Learn.** Tricks that worked on other doubles are tried first.
-2. **Attack.** The crew searches over short plans: who to contact, how, posing as whom, asking for what, and when. Plans that get somewhere are changed and tried again.
+2. **Attack.** The thieves search over short plans: who to contact, how, posing as whom, asking for what, and when. Plans that get somewhere are changed and tried again.
 3. **Measure.** The best plans are repeated on fresh copies to see how often they really work.
-4. **Fix.** Each possible change is made on a copy and the crew goes back in to look for a way around it. A change that looks good gets a second crew before it is called safe.
+4. **Fix.** Each possible change is made on a copy and the thieves go back in to look for a way around it. A change that looks good gets a second round before it is called safe.
 5. **Plan.** The smallest set of changes that stops the most.
 
 The same seed and the same answers always give the same night.
@@ -43,7 +43,6 @@ When something works on one double, every other nightly double is tested against
 | Folder | What it holds |
 | --- | --- |
 | `src/engine` | The simulation. Plain TypeScript with no database, network or browser code |
-| `src/stage` | The 3D model and the colors of the night |
 | `src/ui` | The screens |
 | `src/app` | Pages and server actions |
 | `src/lib` | Database, sessions, night queue, website reader |
@@ -67,4 +66,4 @@ npm run e2e     # full flows in a browser, on a production build (run "npx playw
 
 ## A copy that needs no server
 
-`npm run hosted` writes `dist/hosted/index.html`: the front page and the builder as one file you can double-click or host anywhere. Nights run in the visitor's browser and nothing is sent anywhere. It has no accounts, nightly runs, shared tricks or website reader.
+`npm run hosted` writes `dist/hosted/index.html`: the tool as one file you can double-click or host anywhere. Nights run in the visitor's browser and nothing is sent anywhere. It has no accounts, nightly runs, shared tricks or website reader.
