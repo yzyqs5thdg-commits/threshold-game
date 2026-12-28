@@ -1,10 +1,10 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { control } from "../engine/controls";
 import { replayWith, type FixTest, type NightReport, type Progress, type Robbery } from "../engine/night";
 import type { Business } from "../engine/types";
 import { ROBBERY, STOPPER, outOfTen, pct, planLine, scenes, usd, type Scene } from "../engine/words";
-import { skyAt } from "../stage/hours";
+import { skyVars } from "../stage/hours";
 import type { Stage } from "../stage/stage";
 import { runNightHere } from "./run-night";
 
@@ -15,7 +15,6 @@ const STAGES: Record<Progress["stage"], string> = {
 /** Where each part of the work sits in the night. Hours past 24 are the next morning. */
 const HOURS: Record<Progress["stage"], [number, number]> = { learn: [18, 19], attack: [19, 25], measure: [25, 26], fix: [26, 29], plan: [29, 30] };
 const wall = (h: number) => { const m = Math.round((h % 24) * 60), hh = Math.floor(m / 60); return `${hh % 12 || 12}:${String(Math.floor((m % 60) / 5) * 5).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}`; };
-export const skyVars = (h: number) => { const s = skyAt(h); return { "--ground": s.ground, "--ink": s.ink, "--soft": s.soft, "--line": s.line, "--hour": h } as CSSProperties; };
 const loss = (r: { records: number; taken: number }) => (r.records ? `${r.records.toLocaleString("en-US")} records` : usd(r.taken));
 
 export interface TheaterProps {
@@ -32,17 +31,23 @@ export interface TheaterProps {
   adopted?: string[];
   onAdopt?: (controlId: string) => void;
   after?: ReactNode;
+  /** Something new to say above everything else. */
+  notice?: ReactNode;
+  /** An old night: it can be watched but not run again. */
+  replayOnly?: boolean;
+  /** Start the night as soon as the page opens. */
+  auto?: boolean;
   /** The top bar, drawn inside so it takes the color of the hour. */
   bar?: ReactNode;
 }
 type View = { at: "idle" } | { at: "working"; p: Progress | null } | { at: "robbery"; i: number; scene: number } | { at: "stop"; i: number; round: number | null; scene: number } | { at: "morning" };
 
-export function Theater({ business, report: given, intro, startLabel = "Start the night", onStart, onReport, adopted = [], onAdopt, after, bar }: TheaterProps) {
+export function Theater({ business, report: given, intro, startLabel = "Start the night", onStart, onReport, adopted = [], onAdopt, after, auto, bar, notice, replayOnly }: TheaterProps) {
   const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<Stage | null>(null), box = useRef<HTMLElement>(null);
   const [report, setReport] = useState<NightReport | null>(given ?? null);
   const [view, setView] = useState<View>(given ? (given.robberies.length ? { at: "robbery", i: 0, scene: 0 } : { at: "morning" }) : { at: "idle" });
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   const stopper = useRef<(() => void) | null>(null);
 
   const all = useMemo(() => report?.robberies.map((r) => scenes(report.business, r)) ?? [], [report]);
@@ -75,7 +80,8 @@ export function Theater({ business, report: given, intro, startLabel = "Start th
     // The model is rebuilt only when it would look different.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [business.id, business.name, business.kind, business.people.length, business.chatbot.on]);
-  useEffect(() => () => stopper.current?.(), []);
+  // React mounts twice while developing, so the job is only stopped once the page has really gone.
+  useEffect(() => { const el = canvas.current; return () => { const stop = stopper.current; setTimeout(() => { if (!el?.isConnected) stop?.(); }, 0); }; }, []);
 
   // Keep the model beside the words on a wide screen, and above them on a narrow one.
   useEffect(() => {
@@ -99,7 +105,7 @@ export function Theater({ business, report: given, intro, startLabel = "Start th
   }, [scene]);
 
   const start = useCallback(async () => {
-    setFailed(false); setView({ at: "working", p: null });
+    setFailed(""); setView({ at: "working", p: null });
     box.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     // The work takes a few seconds. Progress is shown a little slower than it arrives, so the night can be seen.
     let shownAt = performance.now(), queue = Promise.resolve();
@@ -114,8 +120,11 @@ export function Theater({ business, report: given, intro, startLabel = "Start th
       await queue;
       setReport(r); onReport?.(r);
       setView(r.robberies.length ? { at: "robbery", i: 0, scene: 0 } : { at: "morning" });
-    } catch { setFailed(true); setView({ at: "idle" }); }
+    } catch (e) { setFailed(e instanceof Error && onStart ? e.message : "The night stopped partway through. Please try again."); setView({ at: "idle" }); }
   }, [business, onStart, onReport]);
+
+  const begun = useRef(false);
+  useEffect(() => { if (auto && !begun.current) { begun.current = true; void start(); } }, [auto, start]);
 
   const step = useCallback((d: 1 | -1) => setView((x) => {
     if (x.at === "robbery") { const n = all[x.i]!.length; const s = x.scene + d; return s < 0 ? x : s >= n ? { at: "stop", i: x.i, round: null, scene: 0 } : { ...x, scene: s }; }
@@ -137,13 +146,14 @@ export function Theater({ business, report: given, intro, startLabel = "Start th
       {bar}
       <canvas ref={canvas} className="theater-model" data-ready={ready} aria-hidden="true" />
       <div className="theater-panel">
-        {view.at === "idle" && <div className="idle">{intro}<div className="row"><button className="btn btn-crew" onClick={() => void start()}>{startLabel}</button></div>{failed && <p role="alert">The night stopped partway through. Please try again.</p>}</div>}
+        {notice && view.at !== "working" && notice}
+        {view.at === "idle" && <div className="idle">{intro}<div className="row"><button className="btn btn-crew" onClick={() => void start()}>{startLabel}</button></div>{failed && <p role="alert">{failed}</p>}</div>}
         {view.at === "working" && <Working p={view.p} hour={hour} name={business.name} />}
         {view.at === "robbery" && report && scene && <Watch biz={biz} r={report.robberies[view.i]!} i={view.i} n={report.robberies.length} list={all[view.i]!} scene={scene} at={view.scene} step={step} jump={(s) => setView({ ...view, scene: s })} />}
         {view.at === "stop" && report && (view.round !== null && rounds && scene
           ? <Around biz={biz} fix={report.robberies[view.i]!.fixes[view.round]!} scene={scene} at={view.scene} n={rounds.length} step={step} />
           : <Stop biz={biz} r={report.robberies[view.i]!} last={view.i === report.robberies.length - 1} back={() => setView({ at: "robbery", i: view.i, scene: 0 })} watch={(k) => setView({ at: "stop", i: view.i, round: k, scene: 0 })} next={() => setView(view.i === report.robberies.length - 1 ? { at: "morning" } : { at: "robbery", i: view.i + 1, scene: 0 })} />)}
-        {view.at === "morning" && report && <Morning report={report} adopted={adopted} onAdopt={onAdopt} again={() => void start()} after={after} />}
+        {view.at === "morning" && report && <Morning report={report} adopted={adopted} onAdopt={onAdopt} again={replayOnly ? undefined : () => void start()} after={after} />}
       </div>
       {report && view.at !== "working" && view.at !== "idle" && (
         <nav className="shelf" aria-label="What the crew managed">
@@ -232,7 +242,7 @@ function Stop({ biz, r, last, back, watch, next }: { biz: Business; r: Robbery; 
   );
 }
 
-function Morning({ report, adopted, onAdopt, again, after }: { report: NightReport; adopted: string[]; onAdopt?: (id: string) => void; again: () => void; after?: ReactNode }) {
+function Morning({ report, adopted, onAdopt, again, after }: { report: NightReport; adopted: string[]; onAdopt?: (id: string) => void; again?: () => void; after?: ReactNode }) {
   const { plan, robberies } = report, worst = [...robberies].sort((a, b) => b.taken - a.taken)[0];
   return (
     <div className="morning">
@@ -248,8 +258,9 @@ function Morning({ report, adopted, onAdopt, again, after }: { report: NightRepo
         ); })}
       </ol>
       {robberies.length > 0 && <div className="why"><h4>What the crew could still do after that</h4>{plan.left.length ? <ul>{plan.left.slice(0, 4).map((l) => <li key={l.via}>{ROBBERY[l.via].name}: {loss(l)}, {outOfTen(l.rate)}.</li>)}</ul> : <p>Nothing that kept working.</p>}</div>}
+      {onAdopt && adopted.length > 0 && <p>You changed {adopted.length === 1 ? "one thing" : `${adopted.length} things`} since this night. The next crew will try to get round {adopted.length === 1 ? "it" : "them"}.</p>}
       <p className="note">These numbers describe the double, not a forecast for the real business. The staff in it are simulated.</p>
-      <div className="controls">{after}<button className="btn btn-quiet" onClick={again}>Run another night</button></div>
+      <div className="controls">{after}{again && <button className={onAdopt && adopted.length ? "btn btn-crew btn-small" : "btn btn-quiet"} onClick={again}>{onAdopt && adopted.length ? "Send the crew back in" : "Run another night"}</button>}</div>
     </div>
   );
 }

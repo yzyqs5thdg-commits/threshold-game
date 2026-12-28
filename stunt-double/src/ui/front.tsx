@@ -4,7 +4,8 @@ import data from "../data/front.json";
 import { sample } from "../engine/samples";
 import type { Ask } from "../engine/types";
 import { ROBBERY, outOfTen, pct, usd } from "../engine/words";
-import { Theater, skyVars } from "./theater";
+import { Theater } from "./theater";
+import { skyVars } from "../stage/hours";
 
 export function Bar({ children, home = "/" }: { children?: ReactNode; home?: string }) {
   return (

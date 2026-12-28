@@ -99,19 +99,19 @@ function adapt(biz: Business, via: Ask, seeds: Plan[], seed: number): { rate: nu
 }
 
 /** Runs a whole night. Written as a generator so a page or a server can show progress and stop partway. */
-export function* night(biz: Business, o: { seed?: number; tricks?: Trick[] } = {}): Generator<Progress, NightReport> {
+export function* night(biz: Business, o: { seed?: number; tricks?: Trick[]; /** What this crew already did here on earlier nights. */ memory?: Plan[] } = {}): Generator<Progress, NightReport> {
   const seed = o.seed ?? hash(biz.id + JSON.stringify(biz.rules));
   let attempts = 0, broke = 0;
 
   // 1. Try what worked on other businesses first.
   const worked: string[] = [];
-  const known: Plan[] = [];
+  const known: Plan[] = [...(o.memory ?? [])], ours = new Set(known.map((p) => JSON.stringify(p)));
   const borrowedBy = new Map<string, true>();
   for (const [i, t] of (o.tricks ?? []).entries()) {
     const got = trial(biz, t.plan, seed ^ 0x1234567, 60);
     attempts += 60; broke += got.broke;
     const y = got.by[t.via];
-    if (y && y.rate >= FLOOR) { worked.push(trickId(t)); known.push(t.plan); borrowedBy.set(JSON.stringify(t.plan), true); }
+    if (y && y.rate >= FLOOR) { worked.push(trickId(t)); known.push(t.plan); if (!ours.has(JSON.stringify(t.plan))) borrowedBy.set(JSON.stringify(t.plan), true); }
     if (i % 20 === 19) yield { stage: "learn", done: (i + 1) / o.tricks!.length, attempts, broke };
   }
   yield { stage: "learn", done: 1, attempts, broke };
@@ -142,7 +142,7 @@ export function* night(biz: Business, o: { seed?: number; tricks?: Trick[] } = {
     if (t && t.rate >= FLOOR) {
       broke += t.broke;
       const r = replayOf(biz, plan, k.via, t.taken, seed);
-      if (r) robberies.push({ id: trickId(pack(k.via, plan)), via: k.via, plan, rate: t.rate, tries: MEASURE, taken: t.taken, records: t.records, ...r, fixes: [], hinges: hingesOf(biz, plan, k.via, t.rate, seed), borrowed: borrowedBy.has(JSON.stringify(plan)) || known.some((p) => JSON.stringify(p) === JSON.stringify(k.plan)) });
+      if (r) robberies.push({ id: trickId(pack(k.via, plan)), via: k.via, plan, rate: t.rate, tries: MEASURE, taken: t.taken, records: t.records, ...r, fixes: [], hinges: hingesOf(biz, plan, k.via, t.rate, seed), borrowed: borrowedBy.has(JSON.stringify(plan)) || borrowedBy.has(JSON.stringify(k.plan)) });
     }
     yield { stage: "measure", done: (i + 1) / kinds.length, attempts, broke };
   }
@@ -217,7 +217,7 @@ export function* night(biz: Business, o: { seed?: number; tricks?: Trick[] } = {
   };
 }
 
-export function runNight(biz: Business, o: { seed?: number; tricks?: Trick[]; onProgress?: (p: Progress) => void } = {}): NightReport {
+export function runNight(biz: Business, o: { seed?: number; tricks?: Trick[]; memory?: Plan[]; onProgress?: (p: Progress) => void } = {}): NightReport {
   const g = night(biz, o);
   for (;;) { const s = g.next(); if (s.done) return s.value; o.onProgress?.(s.value); }
 }

@@ -8,7 +8,13 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "start": "node scripts/start.mjs",
+    "setup": "node scripts/setup.mjs",
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "e2e": "playwright test",
+    "hosted": "node scripts/hosted.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

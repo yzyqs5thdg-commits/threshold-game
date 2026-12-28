@@ -20,6 +20,8 @@ export interface Stage {
   tilt(x: number, y: number): void;
   resize(): void;
   still(): void;
+  /** Starts moving again after `still`. */
+  wake(): void;
   dispose(): void;
 }
 
@@ -275,6 +277,7 @@ export function createStage(canvas: HTMLCanvasElement, biz: Business, opts: { st
       camera.setViewOffset(w, h, -offset.x * w, -offset.y * h, w, h); camera.updateProjectionMatrix(); dirty = true;
     },
     still() { still = true; tweens.forEach((t) => { t.run(1); t.end?.(); }); tweens = []; dirty = true; },
+    wake() { still = false; },
     dispose() { gone = true; cancelAnimationFrame(raf); threadGeo.value?.dispose(); trash.forEach((t) => t.dispose()); coins.dispose(); papers.dispose(); motes.dispose(); renderer.dispose(); },
   };
 
@@ -298,7 +301,7 @@ export function createStage(canvas: HTMLCanvasElement, biz: Business, opts: { st
     // An old computer keeps the right speed and gives up sharpness instead.
     if (tweens.length || swarming) {
       slow = gap > 0.045 && gap < 1 ? slow + 1 : Math.max(0, slow - 1);
-      if (slow > 14 && quality > 0.5) { quality = quality > 1 ? 1 : 0.5; slow = 0; if (quality === 0.5) sun.castShadow = false; stage.resize(); }
+      if (slow > 14 && quality > 0.8) { quality = quality > 1 ? 1 : 0.8; slow = 0; if (quality === 0.8) sun.castShadow = false; stage.resize(); }
     }
     if (tweens.length) {
       dirty = true;

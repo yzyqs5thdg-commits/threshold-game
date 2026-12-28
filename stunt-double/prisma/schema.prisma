@@ -1,0 +1,125 @@
+// Stunt Double data model. SQLite has no enum or JSON columns here, so enums are strings checked by
+// zod and structured values are JSON text checked by zod on the way in and out.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Org {
+  id        String   @id @default(cuid())
+  /// Whether tricks that work on this org's doubles are passed on. Only the shape of a trick ever is.
+  shares    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  users   User[]
+  doubles Double[]
+  nights  Night[]
+  changes Change[]
+  alerts  Alert[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  orgId        String
+  org          Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  @@index([orgId])
+}
+
+model Double {
+  id        String   @id @default(cuid())
+  orgId     String
+  org       Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name      String
+  /// The whole business as JSON, checked by businessSchema.
+  business  String
+  nightly   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  nights  Night[]
+  changes Change[]
+  alerts  Alert[]
+
+  @@index([orgId])
+}
+
+model Night {
+  id         String    @id @default(cuid())
+  orgId      String
+  org        Org       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  doubleId   String
+  double     Double    @relation(fields: [doubleId], references: [id], onDelete: Cascade)
+  /// queued, running, done or failed
+  status     String    @default("queued")
+  seed       Int
+  /// Where the work has got to, as JSON, while it runs.
+  progress   String?
+  /// The full report as JSON once done.
+  report     String?
+  ways       Int       @default(0)
+  worst      Int       @default(0)
+  attempts   Int       @default(0)
+  tries      Int       @default(0)
+  createdAt  DateTime  @default(now())
+  startedAt  DateTime?
+  /// Moves while the worker is alive. A night whose heartbeat stops is picked up again.
+  heartbeat  DateTime?
+  finishedAt DateTime?
+
+  @@index([orgId])
+  @@index([doubleId, createdAt])
+  @@index([status])
+}
+
+/// Something the owner says they changed, and what the rules were before.
+model Change {
+  id        String   @id @default(cuid())
+  orgId     String
+  org       Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  doubleId  String
+  double    Double   @relation(fields: [doubleId], references: [id], onDelete: Cascade)
+  control   String
+  before    String
+  createdAt DateTime @default(now())
+
+  @@index([orgId])
+  @@index([doubleId])
+}
+
+/// The shared pool. On purpose there is no org, no double and no business here: a trick is words
+/// from a fixed list and nothing else, so nobody can tell where it came from.
+model Trick {
+  id        String   @id
+  via       String
+  body      String
+  worked    Int      @default(1)
+  createdAt DateTime @default(now())
+}
+
+/// A trick from somewhere else that also works on this double.
+model Alert {
+  id        String    @id @default(cuid())
+  orgId     String
+  org       Org       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  doubleId  String
+  double    Double    @relation(fields: [doubleId], references: [id], onDelete: Cascade)
+  trickId   String
+  via       String
+  rate      Float
+  taken     Int
+  records   Int
+  createdAt DateTime  @default(now())
+  seenAt    DateTime?
+
+  @@unique([doubleId, trickId])
+  @@index([orgId])
+}

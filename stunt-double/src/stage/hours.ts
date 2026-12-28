@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 /**
  * The whole product runs on one idea: a single night. The hour sets the sky, the page color, the
  * ink and the light inside the model, so where you are in the story is something you can see.
@@ -38,3 +39,5 @@ export function skyAt(hour: number): Sky {
 }
 
 export const COLORS = { crew: "#ff3b1f", money: "#ffcf2e", safe: "#12b886" } as const;
+/** The colors of an hour, as CSS variables. Kept out of the client files so server pages can use it too. */
+export const skyVars = (h: number) => { const s = skyAt(h); return { "--ground": s.ground, "--ink": s.ink, "--soft": s.soft, "--line": s.line, "--hour": h } as CSSProperties; };
