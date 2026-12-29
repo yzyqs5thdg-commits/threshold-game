@@ -23,7 +23,7 @@ void main(){
   vec3 A=film(a,q+flow*mixing*.55+vec2(0.,mixing*.08),split),B=film(b,q-flow*(1.-mixing)*.55-vec2(0.,(1.-mixing)*.08),split);
   vec3 c=mix(A,B,m);float rim=smoothstep(.0,.5,m)*smoothstep(1.,.5,m);c+=rim*hump*mix(vec3(.16,.2,.32),vec3(.36,.12,.07),w)*.55*(.3+length(A+B)*.5);
   /* Dark where the menu, the words and the timeline sit. */
-  float wide=step(1.,asp);c*=mix(mix(.0,1.,smoothstep(.36,.62,u.y)),mix(.16,1.,smoothstep(.14,.52,u.x+max(0.,u.y-.62)*.8)),wide);c*=mix(.1,1.,smoothstep(.08,.33,u.y))*mix(.16,1.,smoothstep(.02,.15,1.-u.y));
+  float wide=step(1.,asp);c*=mix(mix(.0,1.,smoothstep(.36,.62,u.y)),mix(.1,1.,smoothstep(.27,.55,u.x+max(0.,u.y-.52)*.9)),wide);c*=mix(.1,1.,smoothstep(.08,.33,u.y))*mix(.16,1.,smoothstep(.02,.15,1.-u.y));
   gl_FragColor=vec4(c,1.);}`;
 
 export function screen(canvas: HTMLCanvasElement): Screen | null {
