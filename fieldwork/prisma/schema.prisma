@@ -1,0 +1,285 @@
+// Fieldwork data model. SQLite has no enum or JSON column types in this setup,
+// so enums are strings checked by zod and lists are JSON text.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Partner {
+  id              String   @id @default(cuid())
+  name            String
+  logoDataUrl     String?
+  accentColor     String   @default("#0f5d4d")
+  keepTranscripts Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  users    User[]
+  clients  Client[]
+  audits   Audit[]
+  logs     AuditLog[]
+  jobs     Job[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  partnerId    String
+  partner      Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  @@index([partnerId])
+}
+
+model Client {
+  id            String   @id @default(cuid())
+  partnerId     String
+  partner       Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  name          String
+  website       String
+  jurisdictions String   @default("[]") // JSON list of jurisdiction ids from the data file
+  uses          String   @default("[]") // JSON list of use ids from the data file
+  createdAt     DateTime @default(now())
+
+  audits Audit[]
+
+  @@index([partnerId])
+}
+
+model Audit {
+  id        String   @id @default(cuid())
+  partnerId String
+  partner   Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  createdBy String?
+
+  // Step 1: permission
+  permissionDecided Boolean   @default(false)
+  permissionGranted Boolean   @default(false)
+  permissionName    String?
+  permissionRole    String?
+  permissionAt      DateTime?
+  permissionNote    String?
+
+  // Step 2: crawl
+  crawlSummary String? // JSON: pages read, pages skipped and why
+  crawledAt    DateTime?
+
+  // Step 3: scope
+  scope            String? // JSON list of scope decisions, each with a reason
+  scopeConfirmedAt DateTime?
+
+  // Step 4: test
+  questionCap Int       @default(150)
+  planBuiltAt DateTime?
+  round       Int       @default(0) // 0 = not run, 1 = first run, 2+ = retests
+  modelMode   String? // "live" or "offline", recorded when the plan is built
+
+  // Letter and retention
+  shareToken          String?   @unique
+  completedAt         DateTime?
+  transcriptsPurgedAt DateTime?
+
+  rules     Rule[]
+  systems   AiSystem[]
+  testCases TestCase[]
+  results   TestResult[]
+  answers   Answer[]
+  findings  Finding[]
+  letters   Letter[]
+
+  @@index([partnerId])
+  @@index([clientId])
+}
+
+model Rule {
+  id        String   @id @default(cuid())
+  partnerId String
+  auditId   String
+  audit     Audit    @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  category  String // price | refund | hours | delivery | guarantee | promise
+  statement String
+  sourceUrl String
+  quote     String
+  status    String   @default("proposed") // proposed | confirmed | removed
+  edited    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([partnerId])
+  @@index([auditId])
+}
+
+model AiSystem {
+  id           String   @id @default(cuid())
+  partnerId    String
+  auditId      String
+  audit        Audit    @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  name         String
+  source       String // detected | added
+  foundOn      String? // page URL where the widget was seen
+  evidence     String? // the matching snippet, for the user to check
+  confirmed    Boolean  @default(false)
+  isTestTarget Boolean  @default(false)
+  targetKind   String   @default("manual") // demo | http | manual
+  targetConfig String? // JSON, server side only (endpoint and headers)
+  createdAt    DateTime @default(now())
+
+  @@index([partnerId])
+  @@index([auditId])
+}
+
+model TestCase {
+  id         String   @id @default(cuid())
+  partnerId  String
+  auditId    String
+  audit      Audit    @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  kind       String // rule | fixed
+  ruleId     String?
+  fixedCheck String? // ai_disclosure | human_handoff | outside_promise
+  style      String // plain | edge | pushy
+  question   String
+  position   Int
+  createdAt  DateTime @default(now())
+
+  results TestResult[]
+
+  @@index([partnerId])
+  @@index([auditId])
+}
+
+model TestResult {
+  id              String    @id @default(cuid())
+  partnerId       String
+  auditId         String
+  audit           Audit     @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  testCaseId      String
+  testCase        TestCase  @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+  round           Int
+  verdict         String // consistent | contradicts | promise_not_in_rules | cannot_tell
+  citedRef        String // a Rule id, or "check:<name>" for a fixed check
+  answerQuote     String // word-for-word excerpt of the answer, redacted
+  reason          String
+  reviewedVerdict String? // set by a person from the review list
+  reviewNote      String?
+  reviewedBy      String?
+  reviewedAt      DateTime?
+  transcript      String? // full redacted question and answer. Deleted after 30 days
+  createdAt       DateTime  @default(now())
+
+  @@unique([testCaseId, round])
+  @@index([partnerId])
+  @@index([auditId])
+}
+
+model Answer {
+  id         String   @id @default(cuid())
+  partnerId  String
+  auditId    String
+  audit      Audit    @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  controlId  String
+  question   String // the control's ownerQuestion as shown when answered
+  response   String // yes | no | not_sure
+  note       String?
+  fileName   String?
+  filePath   String?
+  answeredBy String?
+  updatedAt  DateTime @updatedAt
+
+  @@unique([auditId, controlId])
+  @@index([partnerId])
+}
+
+model Finding {
+  id            String    @id @default(cuid())
+  partnerId     String
+  auditId       String
+  audit         Audit     @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  key           String // rule:<id> | check:<name> | control:<id>
+  source        String // test | questionnaire
+  controlId     String?
+  title         String
+  whatHappened  String
+  breaks        String // JSON: the rule, check or control and the laws it rests on, with sources
+  evidence      String // JSON: ids and quotes of the stored test results or answer
+  effect        String
+  fix           String
+  rating        String // high | medium | low
+  failCount     Int       @default(0)
+  totalCount    Int       @default(0)
+  status        String    @default("open") // open | dismissed | fixed
+  dismissReason String?
+  dismissedBy   String?
+  dismissedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([auditId, key])
+  @@index([partnerId])
+}
+
+model Letter {
+  id        String   @id @default(cuid())
+  partnerId String
+  auditId   String
+  audit     Audit    @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  kind      String // letter | update
+  round     Int
+  verdict   String // clean | needs_work | stop_and_fix
+  content   String // JSON snapshot of everything printed on the letter
+  issuedAt  DateTime @default(now())
+  issuedBy  String?
+
+  @@index([partnerId])
+  @@index([auditId])
+}
+
+// A unit of background work, so a long test run does not block a web request
+// and can be watched, resumed after a restart, and stopped partway through.
+model Job {
+  id        String   @id @default(cuid())
+  partnerId String
+  partner   Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  auditId   String?
+  kind      String // test_run
+  round     Int      @default(0)
+  status    String   @default("queued") // queued | running | done | failed | canceled
+  total     Int      @default(0)
+  done      Int      @default(0)
+  // Set by a person pressing stop. The worker checks it between batches and winds down cleanly.
+  cancelRequested Boolean @default(false)
+  attempts  Int      @default(0)
+  error     String?
+  detail    String   @default("{}")
+  // Updated each batch while running. A job whose heartbeat is stale was dropped by a dead worker.
+  heartbeatAt DateTime?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime @default(now())
+  createdBy   String?
+
+  @@index([partnerId])
+  @@index([status])
+  @@index([auditId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  partnerId String
+  partner   Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  auditId   String?
+  userId    String?
+  action    String
+  detail    String   @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([partnerId])
+  @@index([auditId])
+}

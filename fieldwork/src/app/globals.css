@@ -1,0 +1,249 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #15201c;
+  --color-paper: #f4f7f6;
+  --color-paper2: #e6edea;
+  --color-pine: #0f5d4d;
+  --color-gold: #b08327;
+  --color-mint: #7fd0bd;
+  --color-muted: #55615c;
+  --color-hairline: #cfd9d5;
+  --color-red: #c03b2d;
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", Newsreader, Georgia, "Times New Roman", serif;
+}
+
+html {
+  --ground: var(--color-paper);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+h1, h2, h3, .serif {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+h1 { line-height: 1.05; }
+
+a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
+:focus-visible { outline: 2px solid var(--color-pine); outline-offset: 2px; }
+::selection { background: var(--color-mint); color: var(--color-ink); }
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-ink bg-transparent px-5 py-2 text-sm font-medium text-ink no-underline transition-colors hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent disabled:hover:text-ink;
+  }
+  .btn-primary {
+    @apply border-pine bg-pine text-white hover:border-ink hover:bg-ink hover:text-white disabled:hover:border-pine disabled:hover:bg-pine disabled:hover:text-white;
+  }
+  .btn-danger {
+    @apply border-red text-red hover:bg-red hover:text-white disabled:hover:text-red;
+  }
+  .btn-small {
+    @apply min-h-9 px-3 py-1 text-sm;
+  }
+  .input {
+    @apply block min-h-11 w-full rounded-[10px] border border-[#9fb0a9] bg-white px-3.5 py-2 text-base text-ink placeholder:text-[#8b918b] focus:border-pine;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-ink;
+  }
+  .hint {
+    @apply mt-1 text-sm text-muted;
+  }
+  /* A section of a page: a ruled-off block, like a section of a report. No box. */
+  .panel {
+    @apply border-t border-ink pt-6;
+  }
+  /* One line of a list: a hairline above it, nothing around it. */
+  .row {
+    @apply border-t border-hairline py-4;
+  }
+  .rows {
+    @apply border-b border-hairline;
+  }
+  /* A small label: a colored square and a word. Not a pill. */
+  .chip {
+    @apply inline-flex items-center gap-1.5 text-[13px] font-medium leading-5 text-muted whitespace-nowrap;
+  }
+  .chip::before {
+    content: "";
+    @apply inline-block size-[8px] shrink-0 rounded-full bg-current;
+  }
+  .chip-good { @apply text-pine; }
+  .chip-warn { @apply text-[#7a5a14]; }
+  .chip-bad { @apply text-red; }
+  .eyebrow {
+    @apply text-[13px] font-normal text-muted;
+  }
+  .notice {
+    @apply rounded-[10px] bg-[#e1e8f6] px-4 py-3 text-sm text-ink;
+  }
+  .notice-error {
+    @apply bg-[#f6cfc6];
+  }
+  .notice-ok {
+    @apply bg-[#cfe9e0];
+  }
+  .link {
+    @apply text-pine underline;
+  }
+  .table-wrap {
+    @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
+  }
+  /* The letter on screen is a sheet of paper lying on the desk. */
+  .sheet {
+    @apply bg-white shadow-[0_40px_70px_-40px_rgba(10,16,14,0.6)];
+  }
+}
+
+@layer components {
+/* ---------- App ---------- */
+
+.big { font-size: clamp(2.7rem, 7.4vw, 6rem); line-height: 0.96; letter-spacing: -0.04em; }
+.mast { position: relative; }
+.mast::before { content: ""; position: absolute; z-index: -1; inset: -1200px -50vw 0; background: var(--tone); }
+.mast-mint { --tone: #cfe9e0; }
+.mast-lavender { --tone: #dbe2f6; }
+.mast-yellow { --tone: #ffe08a; }
+.mast-sky { --tone: #c5e0f5; }
+.mast-teal { --tone: #7fd0bd; }
+.mast-blush { --tone: #f6cfc6; }
+.mast-sand { --tone: #f5d98e; }
+.object { animation: rise 0.8s 0.12s cubic-bezier(0.2, 1.2, 0.3, 1) backwards; }
+@media (width < 640px) { .beads .verdict-field { grid-template-columns: repeat(12, 1fr); gap: 4px; } }
+.slip-card { background: #fff; border-radius: 5px; box-shadow: 0 26px 44px -30px rgb(21 32 28 / 0.55); }
+.pile { display: grid; padding: 8px 0; }
+.pile > * { grid-column: 1; transition: transform 0.5s cubic-bezier(0.2, 1.3, 0.3, 1); }
+.pile > :nth-child(1) { transform: rotate(-3deg); }
+.pile > :nth-child(2) { transform: translate(18px, -14px) rotate(2deg); }
+.pile > :nth-child(3) { transform: translate(-6px, -26px) rotate(-1deg); }
+.pile:hover > * { transform: none; }
+
+/* The demo bakery is somebody else's website, so it has its own colors. */
+.juniper { --color-paper: #ffe3a3; --color-paper2: #ffd47a; --color-ink: #4a1d0f; --color-pine: #a5341c; --color-muted: #7a4427; --color-hairline: #e3b562; background: var(--color-paper); color: var(--color-ink); }
+
+.seal { transform-origin: 50% 50%; }
+.client-row { transition: background-color 0.3s; }
+.marker { background: linear-gradient(transparent 12%, #ffe08a 12% 88%, transparent 88%); padding-inline: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+/* A verdict fills the room, edge to edge. */
+.room { padding-block: clamp(28px, 6vw, 88px); box-shadow: 0 0 0 100vmax var(--room); clip-path: inset(0 -100vmax); background: var(--room); }
+.room-pine { --room: #0f5d4d; }
+.room-gold { --room: #d9a53a; }
+.room-red { --room: #c03b2d; }
+
+/* ---------- Front page ---------- */
+
+.rise { animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
+/* A chatbot's typing dots. They run together, and the drop comes out of the middle. */
+.typing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: clamp(10px, 1.6vw, 22px); pointer-events: none; }
+.typing i { width: clamp(16px, 2vw, 26px); aspect-ratio: 1; border-radius: 50%; background: var(--color-ink); animation: type 0.42s ease-in-out 2 alternate both, gather 0.42s cubic-bezier(0.6, 0, 0.9, 0.4) 0.95s forwards; }
+.typing i:nth-child(1) { --to: calc(clamp(16px, 2vw, 26px) + clamp(10px, 1.6vw, 22px)); }
+.typing i:nth-child(2) { animation-delay: 0.12s, 0.95s; --to: 0px; }
+.typing i:nth-child(3) { animation-delay: 0.24s, 0.95s; --to: calc(-1 * (clamp(16px, 2vw, 26px) + clamp(10px, 1.6vw, 22px))); }
+
+.read-row { padding-block: 10px; }
+.read-row[data-bad="yes"] { padding-block: 34px; }
+.read-a { margin-top: 6px; }
+@media (width >= 768px) { .read-a { margin-top: 0; } }
+.read-q { color: var(--color-ink); transition: color 0.4s; }
+.read-a { opacity: 0; translate: -28px 0; color: var(--color-muted); transition: opacity 0.35s, translate 0.6s cubic-bezier(0.2, 0.9, 0.2, 1); }
+.read-row[data-done="yes"] .read-q { color: var(--color-muted); }
+.read-row[data-done="yes"] .read-a { opacity: 1; translate: 0 0; }
+.read-row[data-done="yes"][data-bad="yes"] .read-q { color: var(--color-ink); }
+
+/* The room the letter is opened in: words and button beside the sheet, or above and below it on a phone. */
+.letter-room { grid-template-columns: minmax(0, 500px); }
+@media (width >= 1024px) {
+  .letter-room { grid-template-columns: minmax(0, 25rem) minmax(0, 500px); grid-template-rows: auto auto; }
+  .letter-say { align-self: end; }
+  .letter-act { align-self: start; grid-column: 1; margin-top: 12px; }
+  .letter-sheet { grid-column: 2; grid-row: 1 / span 2; }
+}
+.spotlit { background: radial-gradient(60vmax 46vmax at 50% 44%, rgb(255 255 255 / 0.13), transparent 70%); }
+
+.scene-card { background: #fff; border-radius: 6px; box-shadow: 0 30px 60px -34px rgb(21 32 28 / 0.45); }
+.signature { stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 1.5s cubic-bezier(0.5, 0, 0.3, 1); }
+.step[data-here="no"] .signature { stroke-dashoffset: 1; }
+.lifted { transition: opacity 0.4s 0.45s, translate 0.7s cubic-bezier(0.2, 1.3, 0.3, 1) 0.45s; }
+.step[data-here="no"] .lifted { opacity: 0; translate: 0 26px; }
+.ring-out { animation: ring-out 2.2s ease-out infinite; }
+.chat-in { transition: opacity 0.4s, translate 0.7s cubic-bezier(0.2, 1.2, 0.3, 1); transform-origin: bottom; }
+.step[data-here="no"] .chat-in { opacity: 0; translate: 0 30px; }
+
+/* The glass draws the seal and the full stop. Without WebGL these plain shapes show instead. */
+[data-glass="on"] .seal-plain { background: transparent !important; }
+
+.fold { transform-origin: top; transform-style: preserve-3d; margin-top: -1px; }
+.fold-a { transform: rotateX(var(--fold-a, 0deg)); }
+.fold-b { transform: rotateX(var(--fold-b, 0deg)); }
+.fold-face { position: relative; height: 190px; backface-visibility: visible; }
+.fold-shade { position: absolute; inset: 0; background: var(--color-ink); pointer-events: none; }
+
+/* The bead map: one glass bead for each question asked. */
+.verdict-field { overflow: clip; overflow-clip-margin: 6px; display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; }
+.verdict-cell { position: relative; aspect-ratio: 1; border-radius: 50%; transition: transform 0.25s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.verdict-cell.is-in {
+  animation: land 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+  background-image: radial-gradient(circle at 32% 26%, rgb(255 255 255 / 0.85) 0 7%, transparent 17%), radial-gradient(circle at 62% 80%, rgb(255 255 255 / 0.38), transparent 46%), radial-gradient(circle at 50% 50%, transparent 58%, rgb(21 32 28 / 0.28));
+}
+.verdict-cell a { border-radius: 50%; }
+.verdict-cell:has(a):hover { transform: scale(1.35); z-index: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .object { animation: none; }
+  .typing { display: none; }
+  .ring-out { animation: none; }
+  .read-a, .step *, .signature { transition: none !important; }
+  .verdict-cell, .verdict-cell.is-in { animation: none; transition: none; }
+}
+}
+
+@keyframes rise {
+  from { translate: 0 0.35em; opacity: 0; }
+}
+
+@keyframes type {
+  to { transform: translateY(-55%); }
+}
+
+@keyframes gather {
+  70% { transform: translateX(var(--to)); opacity: 1; }
+  100% { transform: translateX(var(--to)) scale(0.2); opacity: 0; }
+}
+
+@keyframes ring-out {
+  to { transform: scale(2.1); opacity: 0; }
+}
+
+@keyframes land {
+  from { transform: translateY(-26px) scale(1.5); opacity: 0; }
+}
+
+@media print {
+  @page { size: letter; margin: 12mm; }
+  html, body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .room { padding: 0 !important; background: none !important; box-shadow: none !important; clip-path: none !important; }
+  .seal { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-page { border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  a { color: inherit; text-decoration: none; }
+  main { padding: 0 !important; max-width: none !important; }
+  /* The letter must fit on one sheet. */
+  .letter { font-size: 11px !important; line-height: 1.35 !important; }
+  .letter .chip, .letter .eyebrow { font-size: 11px; }
+}

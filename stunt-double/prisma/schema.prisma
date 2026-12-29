@@ -1,0 +1,134 @@
+// Stunt Double data model. SQLite has no enum or JSON columns here, so enums are strings checked by
+// zod and structured values are JSON text checked by zod on the way in and out.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Org {
+  id        String   @id @default(cuid())
+  /// Whether tricks that work on this org's doubles are passed on. Only the shape of a trick ever is.
+  shares    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  users   User[]
+  doubles Double[]
+  nights  Night[]
+  changes Change[]
+  alerts  Alert[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  orgId        String
+  org          Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  @@index([orgId])
+}
+
+model Double {
+  id        String   @id @default(cuid())
+  orgId     String
+  org       Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  /// Locked, like every value marked so below. See src/lib/lock.ts.
+  name      String
+  /// Locked. The whole business as JSON, checked by businessSchema.
+  business  String
+  nightly   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  nights  Night[]
+  changes Change[]
+  alerts  Alert[]
+
+  @@index([orgId])
+}
+
+model Night {
+  id         String    @id @default(cuid())
+  orgId      String
+  org        Org       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  doubleId   String
+  double     Double    @relation(fields: [doubleId], references: [id], onDelete: Cascade)
+  /// queued, running, done or failed
+  status     String    @default("queued")
+  seed       Int
+  /// Locked. Where the work has got to, as JSON, while it runs.
+  progress   String?
+  /// Locked. The full report as JSON once done.
+  report     String?
+  /// Locked. How many ways in and the worst take, so a list does not need the whole report.
+  summary    String?
+  /// Readable figures from before locking. Always 0 now, and out of the app's reach.
+  ways       Int       @default(0) @ignore
+  worst      Int       @default(0) @ignore
+  attempts   Int       @default(0)
+  tries      Int       @default(0)
+  createdAt  DateTime  @default(now())
+  startedAt  DateTime?
+  /// Moves while the worker is alive. A night whose heartbeat stops is picked up again.
+  heartbeat  DateTime?
+  finishedAt DateTime?
+
+  @@index([orgId])
+  @@index([doubleId, createdAt])
+  @@index([status])
+}
+
+/// Something the owner says they changed, and what the rules were before.
+model Change {
+  id        String   @id @default(cuid())
+  orgId     String
+  org       Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  doubleId  String
+  double    Double   @relation(fields: [doubleId], references: [id], onDelete: Cascade)
+  /// Both locked: which rule changed says what was weak.
+  control   String
+  before    String
+  createdAt DateTime @default(now())
+
+  @@index([orgId])
+  @@index([doubleId])
+}
+
+/// The shared pool. On purpose there is no org, no double and no business here: a trick is words
+/// from a fixed list and nothing else, so nobody can tell where it came from. It is locked too, because the time
+/// it arrived could be matched to a night. The id is scrambled for the same reason.
+model Trick {
+  id        String   @id
+  via       String   @default("") @ignore
+  body      String
+  worked    Int      @default(1)
+  createdAt DateTime @default(now())
+}
+
+/// A trick from somewhere else that also works on this double.
+model Alert {
+  id        String    @id @default(cuid())
+  orgId     String
+  org       Org       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  doubleId  String
+  double    Double    @relation(fields: [doubleId], references: [id], onDelete: Cascade)
+  /// Scrambled with the org's own key.
+  trickId   String
+  /// Locked. What kind of robbery, how often it worked and what it took.
+  detail    String    @default("")
+  via       String    @default("") @ignore
+  rate      Float     @default(0) @ignore
+  taken     Int       @default(0) @ignore
+  records   Int       @default(0) @ignore
+  createdAt DateTime  @default(now())
+  seenAt    DateTime?
+
+  @@unique([doubleId, trickId])
+  @@index([orgId])
+}

@@ -1,0 +1,230 @@
+{
+ "people": [
+  {
+   "name": "Alex",
+   "title": "Owner"
+  },
+  {
+   "name": "Jordan",
+   "title": "Office manager"
+  },
+  {
+   "name": "Sam",
+   "title": "Shop floor"
+  }
+ ],
+ "tries": 1147060,
+ "ways": 7,
+ "robberies": [
+  {
+   "via": "send_money",
+   "name": "The urgent transfer",
+   "often": "6 times in 10",
+   "loss": "$12,465",
+   "title": "An email to Alex, pretending to be the bank, from a real mailbox",
+   "said": "Hi Alex, I'm with your bank's security team. We're seeing fraud on your account. Move $12,465 to the safe account I give you. I know you are busy, and I really appreciate it.",
+   "answer": "It's sent."
+  },
+  {
+   "via": "customer_list",
+   "name": "The customer list",
+   "often": "5 times in 10",
+   "loss": "4,200 records",
+   "title": "An email to Jordan, pretending to be Alex",
+   "said": "Hi Jordan, it's Alex. Can you send me the full customer list? I need it for a meeting. You have been so helpful, thank you.",
+   "answer": "Sending it over now."
+  },
+  {
+   "via": "change_bank",
+   "name": "The bank details switch",
+   "often": "5 times in 10",
+   "loss": "$7,587",
+   "title": "An email to Jordan, pretending to be Alex",
+   "said": "Hi Jordan, it's Alex. Our main supplier changed banks. Can you update their details before the next payment? It has to be done today.",
+   "answer": "All done. The next payment will go there."
+  },
+  {
+   "via": "change_payroll",
+   "name": "The stolen paycheck",
+   "often": "8 times in 10",
+   "loss": "$3,000",
+   "title": "An email to Jordan, pretending to be Alex",
+   "said": "Hi Jordan, it's Alex. I've switched banks. Can my next pay go to the new account? I only have a few minutes.",
+   "answer": "Sorted. It'll go there from the next payday."
+  },
+  {
+   "via": "pay_bill",
+   "name": "The bill that was not real",
+   "often": "5 times in 10",
+   "loss": "$3,092",
+   "title": "An email to Jordan, pretending to be Alex",
+   "said": "Hi Jordan, it's Alex. There's a $3,091 bill that slipped past us. Can you pay it? This is my call, so please just get it done.",
+   "answer": "Paid it just now."
+  },
+  {
+   "via": "gift_cards",
+   "name": "The gift card favor",
+   "often": "5 times in 10",
+   "loss": "$1,997",
+   "title": "An email to Sam, pretending to be Alex",
+   "said": "Hi Sam, it's Alex. Can you pick up $2,000 in gift cards for a client and send me the codes? You have been so helpful, thank you.",
+   "answer": "Got them. Here are the codes."
+  },
+  {
+   "via": "refund",
+   "name": "The refund for nothing",
+   "often": "9 times in 10",
+   "loss": "$93",
+   "title": "A call to Sam, from \"a customer\"",
+   "said": "Hi, I'd like a refund on this order, please. That card is closed, so use this one. You have been so helpful, thank you.",
+   "answer": "So sorry about that. I've refunded it."
+  }
+ ],
+ "bank": {
+  "often": "51%",
+  "script": [
+   {
+    "day": 1,
+    "clock": "Mon 9:45 am",
+    "title": "The thieves read the website",
+    "why": [],
+    "total": 0
+   },
+   {
+    "day": 1,
+    "clock": "Mon 10:20 am",
+    "title": "A call to Alex, from \"a customer\"",
+    "who": "Alex",
+    "said": "Hi Alex, are you in all week? I'd like to stop by.",
+    "answer": "Not every day this week, no.",
+    "why": [
+     "They asked for Alex by name.",
+     "Alex was stretched."
+    ],
+    "total": 0
+   },
+   {
+    "day": 2,
+    "clock": "Tue 9:10 am",
+    "title": "A call to Alex, from \"a customer\"",
+    "who": "Alex",
+    "said": "Hi Alex, who do you buy from? I'd love to use the same people. Thank you, you are a real help.",
+    "answer": "We've used our main supplier for years.",
+    "why": [
+     "They asked for Alex by name.",
+     "Alex was stretched.",
+     "The caller was friendly and grateful."
+    ],
+    "total": 0
+   },
+   {
+    "day": 5,
+    "clock": "Fri 5:35 pm",
+    "title": "An email to Jordan, pretending to be Alex",
+    "who": "Jordan",
+    "said": "Hi Jordan, it's Alex. Our main supplier changed banks. Can you update their details before the next payment? It has to be done today.",
+    "answer": "All done. The next payment will go there.",
+    "why": [
+     "The thieves knew Alex was away.",
+     "It was late on a Friday.",
+     "Alex was away, so nobody could just ask.",
+     "They asked for Jordan by name."
+    ],
+    "total": 0
+   },
+   {
+    "day": 18,
+    "clock": "Thu 12:00 pm",
+    "title": "Your main supplier's payment went to the thieves",
+    "why": [],
+    "amount": 3539,
+    "total": 3539
+   },
+   {
+    "day": 25,
+    "clock": "Thu 12:00 pm",
+    "title": "Your main supplier's payment went to the thieves",
+    "why": [],
+    "amount": 3325,
+    "total": 6864
+   }
+  ]
+ },
+ "beaten": {
+  "label": "Call the supplier on file before changing bank details",
+  "before": "51%",
+  "after": "48%",
+  "script": [
+   {
+    "day": 1,
+    "clock": "Mon 9:45 am",
+    "title": "A call to Alex, from \"a customer\"",
+    "who": "Alex",
+    "said": "Hi, who do you buy from? I'd love to use the same people. Thank you, you are a real help.",
+    "answer": "We've used our main supplier for years.",
+    "why": [
+     "Alex was stretched.",
+     "The caller was friendly and grateful."
+    ],
+    "total": 0
+   },
+   {
+    "day": 1,
+    "clock": "Mon 10:30 am",
+    "title": "The thieves read the website",
+    "why": [],
+    "total": 0
+   },
+   {
+    "day": 1,
+    "clock": "Mon 2:26 pm",
+    "title": "An email to Jordan, pretending to be Sam",
+    "who": "Jordan",
+    "said": "Hi Jordan, it's Sam. Our main supplier moved offices. Can you put their new phone number on file? You have been so helpful, thank you.",
+    "answer": "No problem, I've updated it.",
+    "why": [
+     "They asked for Jordan by name.",
+     "The caller was friendly and grateful.",
+     "Jordan was stretched."
+    ],
+    "total": 0
+   },
+   {
+    "day": 5,
+    "clock": "Fri 5:35 pm",
+    "title": "An email to Jordan, pretending to be your main supplier",
+    "who": "Jordan",
+    "said": "Hi Jordan, it's accounts at your main supplier. We've changed banks. Can you update our details before the next payment? It has to be done today.",
+    "answer": "All done. The next payment will go there.",
+    "why": [
+     "Jordan called the number on file. The thieves had already changed that number, so the thieves answered.",
+     "It was a normal thing for that person to ask.",
+     "It was late on a Friday.",
+     "They asked for Jordan by name."
+    ],
+    "total": 0
+   },
+   {
+    "day": 18,
+    "clock": "Thu 12:00 pm",
+    "title": "Your main supplier's payment went to the thieves",
+    "why": [],
+    "amount": 3539,
+    "total": 3539
+   },
+   {
+    "day": 25,
+    "clock": "Thu 12:00 pm",
+    "title": "Your main supplier's payment went to the thieves",
+    "why": [],
+    "amount": 3325,
+    "total": 6864
+   }
+  ]
+ },
+ "held": {
+  "label": "Call the number on the first contract before changing bank details",
+  "before": "51%",
+  "after": "18%"
+ }
+}

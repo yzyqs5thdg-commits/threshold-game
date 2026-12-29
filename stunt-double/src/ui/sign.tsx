@@ -1,0 +1,26 @@
+"use client";
+import { useActionState } from "react";
+import type { FormState } from "../app/actions";
+import { Bar } from "./bar";
+
+export function Sign({ mode, next, action }: { mode: "in" | "up"; next?: string; action: (s: FormState, f: FormData) => Promise<FormState> }) {
+  const [state, submit, busy] = useActionState(action, undefined), up = mode === "up", keeping = next === "keep";
+  const other = `${up ? "/sign-in" : "/sign-up"}${keeping ? "?next=keep" : ""}`;
+  return (
+    <main className="page sign">
+      <Bar />
+      <section>
+        <h1>{up ? (keeping ? "Keep your double" : "Make an account") : "Sign in"}</h1>
+        <p className="lead">{up ? "We save the copy of your business and try to rob it again every night. You see what worked each morning." : "See what worked last night."}</p>
+        <form action={submit}>
+          {next && <input type="hidden" name="next" value={next} />}
+          <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="email" required defaultValue={state?.email} /></div>
+          <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" autoComplete={up ? "new-password" : "current-password"} minLength={up ? 10 : 1} required />{up && <p>At least 10 characters.</p>}</div>
+          {state?.error && <p className="problem" role="alert">{state.error}</p>}
+          <button className="btn btn-main" disabled={busy}>{busy ? "One moment" : up ? "Make my account" : "Sign in"}</button>
+        </form>
+        <p>{up ? "Already have an account?" : "New here?"} <a href={other}>{up ? "Sign in" : "Make an account"}</a></p>
+      </section>
+    </main>
+  );
+}

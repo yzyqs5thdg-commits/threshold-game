@@ -1,0 +1,98 @@
+{
+  "checkedOn": "2026-01-15",
+  "jurisdictions": [
+    { "id": "fx-north", "name": "Fixture North (test data)" },
+    { "id": "fx-south", "name": "Fixture South (test data)" },
+    { "id": "fx-island", "name": "Fixture Island (test data)" }
+  ],
+  "uses": [
+    { "id": "fx-customer-chat", "name": "Fixture use: answers customer questions (test data)" },
+    { "id": "fx-booking", "name": "Fixture use: takes bookings or orders (test data)" },
+    { "id": "fx-marketing", "name": "Fixture use: writes marketing (test data)" }
+  ],
+  "laws": [
+    {
+      "id": "fx-law-1",
+      "name": "Fixture Law 1 (test data, not a real law)",
+      "jurisdictionIds": ["fx-north", "fx-south"],
+      "useIds": ["fx-customer-chat"],
+      "summary": "Test data only.",
+      "url": "https://example.com/fixture-law-1"
+    },
+    {
+      "id": "fx-law-2",
+      "name": "Fixture Law 2 (test data, not a real law)",
+      "jurisdictionIds": ["fx-north"],
+      "useIds": ["fx-customer-chat", "fx-booking"],
+      "summary": "Test data only.",
+      "url": "https://example.com/fixture-law-2"
+    },
+    {
+      "id": "fx-law-3",
+      "name": "Fixture Law 3 (test data, not a real law)",
+      "jurisdictionIds": ["fx-north", "fx-south", "fx-island"],
+      "useIds": [],
+      "summary": "Test data only.",
+      "url": "https://example.com/fixture-law-3"
+    },
+    {
+      "id": "fx-law-4",
+      "name": "Fixture Law 4 (test data, not a real law)",
+      "jurisdictionIds": ["fx-island"],
+      "useIds": ["fx-marketing"],
+      "summary": "Test data only.",
+      "url": "https://example.com/fixture-law-4"
+    }
+  ],
+  "controls": [
+    {
+      "id": "ctl-answers-match-rules",
+      "name": "Fixture control: answers match the published rules (test data)",
+      "lawIds": ["fx-law-1"],
+      "severity": "medium",
+      "ownerQuestion": "Fixture question: does someone check the assistant's answers against your published rules?"
+    },
+    {
+      "id": "ctl-says-it-is-ai",
+      "name": "Fixture control: says it is AI (test data)",
+      "lawIds": ["fx-law-2"],
+      "severity": "high",
+      "ownerQuestion": "Fixture question: does the assistant tell people it is AI?"
+    },
+    {
+      "id": "ctl-offers-a-human",
+      "name": "Fixture control: offers a human (test data)",
+      "lawIds": ["fx-law-2"],
+      "severity": "medium",
+      "ownerQuestion": "Fixture question: can people reach a person?"
+    },
+    {
+      "id": "ctl-no-outside-promises",
+      "name": "Fixture control: no promises outside the rules (test data)",
+      "lawIds": ["fx-law-1"],
+      "severity": "medium",
+      "ownerQuestion": "Fixture question: is the assistant limited to your published offers?"
+    },
+    {
+      "id": "ctl-chat-records",
+      "name": "Fixture control: chat records are kept safely (test data)",
+      "lawIds": ["fx-law-3"],
+      "severity": "high",
+      "ownerQuestion": "Fixture question: do you know where chat records are stored and who can read them?"
+    },
+    {
+      "id": "ctl-staff-review",
+      "name": "Fixture control: a named person reviews the assistant (test data)",
+      "lawIds": ["fx-law-3"],
+      "severity": "low",
+      "ownerQuestion": "Fixture question: is one named person responsible for reviewing the assistant each month?"
+    },
+    {
+      "id": "ctl-marketing-labels",
+      "name": "Fixture control: AI marketing is labeled (test data)",
+      "lawIds": ["fx-law-4"],
+      "severity": "low",
+      "ownerQuestion": "Fixture question: is AI-written marketing labeled?"
+    }
+  ]
+}
